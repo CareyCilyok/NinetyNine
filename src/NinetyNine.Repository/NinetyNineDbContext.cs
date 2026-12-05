@@ -71,6 +71,9 @@ public sealed class NinetyNineDbContext : INinetyNineDbContext
     public IMongoCollection<Match> Matches =>
         _database.GetCollection<Match>("matches");
 
+    public IMongoCollection<Rack> Racks =>
+        _database.GetCollection<Rack>("racks");
+
     public IMongoDatabase Database => _database;
 
     /// <summary>
@@ -82,6 +85,7 @@ public sealed class NinetyNineDbContext : INinetyNineDbContext
         EnsurePlayerIndexes();
         EnsureVenueIndexes();
         EnsureGameIndexes();
+        EnsureRackIndexes();
 
         // Friends + Communities — plan Sprint 0 S0.3 (15 indexes) + Sprint 2 S2.1 (5 more)
         EnsureFriendshipIndexes();
@@ -353,6 +357,38 @@ public sealed class NinetyNineDbContext : INinetyNineDbContext
         };
 
         games.Indexes.CreateMany(indexModels);
+    }
+
+    /// <summary>
+    /// Indexes for the multi-discipline <c>racks</c> collection.
+    ///
+    /// <para>
+    /// The collection is empty until a discipline other than NinetyNine ships,
+    /// so these cost nothing today — but every rack read is by match, and the
+    /// scoring path calls <c>GetActiveForMatchAsync</c> once per turn. Adding
+    /// them alongside the repository rather than after the first slow query.
+    /// </para>
+    /// </summary>
+    private void EnsureRackIndexes()
+    {
+        var racks = Racks;
+        var indexModels = new List<CreateIndexModel<Rack>>
+        {
+            // Serves both "all racks of a match, in order" and, as a prefix,
+            // the plain match lookup.
+            new(Builders<Rack>.IndexKeys
+                    .Ascending(r => r.MatchId)
+                    .Ascending(r => r.RackNumber),
+                new CreateIndexOptions { Name = "idx_racks_matchId_rackNumber" }),
+
+            // The live rack: CompletedAt == null, hit once per recorded turn.
+            new(Builders<Rack>.IndexKeys
+                    .Ascending(r => r.MatchId)
+                    .Ascending(r => r.CompletedAt),
+                new CreateIndexOptions { Name = "idx_racks_matchId_completedAt" }),
+        };
+
+        racks.Indexes.CreateMany(indexModels);
     }
 
     // ── Sprint 9 S9.1 indexes ──────────────────────────────────────

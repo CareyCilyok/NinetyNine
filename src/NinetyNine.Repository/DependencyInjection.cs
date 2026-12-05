@@ -68,6 +68,10 @@ public static class DependencyInjection
         // Sprint 10 S10.1
         services.AddScoped<IMatchRepository, MatchRepository>();
 
+        // Multi-discipline aggregate. NinetyNine still writes Games; the
+        // racks collection stays empty until a non-NinetyNine discipline ships.
+        services.AddScoped<IRackRepository, RackRepository>();
+
         return services;
     }
 }

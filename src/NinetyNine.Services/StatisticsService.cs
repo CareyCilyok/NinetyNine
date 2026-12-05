@@ -208,14 +208,32 @@ public sealed class StatisticsService(
             .GroupBy(DisciplineOf)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<Game>)g.ToList());
 
+        // Fan out over PLAYABLE disciplines, not every enum member.
+        //
+        // GameDiscipline now declares the disciplines the Rack/Turn aggregate
+        // is being validated against (8-ball, one-pocket, straight pool and
+        // the rest), none of which can be started yet. Enumerating the enum
+        // here would put a zero-rating row on every profile for each of them.
+        //
+        // A discipline the player has actually played is always included, even
+        // if it is no longer offered — a rating already earned should not
+        // vanish from a profile because the discipline was retired.
         var result = new Dictionary<GameDiscipline, NinetyNineRating>();
-        foreach (GameDiscipline d in Enum.GetValues<GameDiscipline>())
+
+        foreach (var d in DisciplineRules.Playable)
         {
             var games = byDiscipline.TryGetValue(d, out var list)
                 ? list
                 : Array.Empty<Game>();
             result[d] = ComputeRating(d, games);
         }
+
+        foreach (var (discipline, list) in byDiscipline)
+        {
+            if (!result.ContainsKey(discipline))
+                result[discipline] = ComputeRating(discipline, list);
+        }
+
         return result;
     }
 

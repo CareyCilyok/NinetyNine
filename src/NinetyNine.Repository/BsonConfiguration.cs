@@ -74,6 +74,11 @@ public static class BsonConfiguration
 
         // Sprint 10 S10.1
         RegisterMatchClassMap();
+
+        // Multi-discipline aggregate. Registered so racks round-trip, but
+        // NinetyNine still writes Game + Frame — see RegisterRackClassMap.
+        RegisterRackClassMap();
+        RegisterTurnClassMap();
     }
 
     private static void RegisterPlayerClassMap()
@@ -154,6 +159,81 @@ public static class BsonConfiguration
             cm.UnmapProperty(g => g.BestFrame);
             cm.UnmapProperty(g => g.PerfectFrames);
             cm.UnmapProperty(g => g.IsPerfectGame);
+        });
+    }
+
+    /// <summary>
+    /// Class map for the multi-discipline <see cref="Rack"/> aggregate.
+    ///
+    /// <para>
+    /// Registering this does NOT switch NinetyNine over. Nine-frame games
+    /// still write <see cref="Game"/> + <see cref="Frame"/>, which hold live
+    /// production data; the <c>racks</c> collection starts empty and only
+    /// non-NinetyNine disciplines will write to it. A NinetyNine game can be
+    /// READ as racks on demand via <c>RackProjection</c>, so statistics and
+    /// UI can treat both storage shapes uniformly without a data rewrite.
+    /// </para>
+    ///
+    /// <para>
+    /// <see cref="Rack.Turns"/> is embedded rather than a separate collection:
+    /// turns are only ever read with their rack, a rack is bounded (a long
+    /// one-pocket rack is dozens of turns, not thousands), and embedding keeps
+    /// a rack atomically writable.
+    /// </para>
+    /// </summary>
+    private static void RegisterRackClassMap()
+    {
+        if (BsonClassMap.IsClassMapRegistered(typeof(Rack))) return;
+
+        BsonClassMap.RegisterClassMap<Rack>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIdMember(cm.GetMemberMap(r => r.RackId));
+            cm.GetMemberMap(r => r.RackId)
+              .SetSerializer(new GuidSerializer(BsonType.String));
+            cm.GetMemberMap(r => r.MatchId)
+              .SetSerializer(new GuidSerializer(BsonType.String));
+
+            // Computed — derived from Turns / CompletedAt on read.
+            cm.UnmapProperty(r => r.IsComplete);
+            cm.UnmapProperty(r => r.SeatsPlayed);
+            cm.UnmapProperty(r => r.IsSingleTurnRack);
+
+            // Disciplines will keep being appended; a rack written by a newer
+            // build must still deserialize on an older one during a rolling
+            // deploy rather than throwing.
+            cm.SetIgnoreExtraElements(true);
+        });
+    }
+
+    /// <summary>
+    /// Class map for <see cref="Turn"/>, embedded inside <see cref="Rack"/>.
+    /// </summary>
+    private static void RegisterTurnClassMap()
+    {
+        if (BsonClassMap.IsClassMapRegistered(typeof(Turn))) return;
+
+        BsonClassMap.RegisterClassMap<Turn>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIdMember(cm.GetMemberMap(t => t.TurnId));
+            cm.GetMemberMap(t => t.TurnId)
+              .SetSerializer(new GuidSerializer(BsonType.String));
+            cm.GetMemberMap(t => t.RackId)
+              .SetSerializer(new GuidSerializer(BsonType.String));
+
+            // Nullable because a seat can be a guest with no account —
+            // matching how Match.WinnerPlayerId is handled.
+            cm.GetMemberMap(t => t.PlayerId)
+              .SetSerializer(new NullableSerializer<Guid>(
+                  new GuidSerializer(BsonType.String)));
+
+            // Computed.
+            cm.UnmapProperty(t => t.TotalScore);
+            cm.UnmapProperty(t => t.IsComplete);
+            cm.UnmapProperty(t => t.RetainedTable);
+
+            cm.SetIgnoreExtraElements(true);
         });
     }
 
