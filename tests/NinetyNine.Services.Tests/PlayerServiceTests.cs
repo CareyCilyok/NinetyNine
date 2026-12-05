@@ -140,7 +140,8 @@ public class PlayerServiceTests(MongoFixture fixture)
         var pngBytes = Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
         using var stream = new MemoryStream(pngBytes);
-        await svc.SetAvatarAsync(player.PlayerId, stream, "image/png");
+        var result = await svc.SetAvatarAsync(player.PlayerId, stream, "image/png");
+        result.Success.Should().BeTrue(result.ErrorMessage);
 
         // Verify avatar ref was persisted by loading the player from the repository
         var repo = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
@@ -158,8 +159,9 @@ public class PlayerServiceTests(MongoFixture fixture)
         var player = await svc.RegisterAsync("AvatarRejectType", "Google", Guid.NewGuid().ToString());
 
         using var stream = new MemoryStream(new byte[] { 0x00, 0x01 });
-        var act = async () => await svc.SetAvatarAsync(player.PlayerId, stream, "application/octet-stream");
-        await act.Should().ThrowAsync<ArgumentException>("unsupported content type must be rejected");
+        var result = await svc.SetAvatarAsync(player.PlayerId, stream, "application/octet-stream");
+        result.Success.Should().BeFalse("unsupported content type must be rejected");
+        result.ErrorCode.Should().Be(AvatarService.ErrorUnsupportedType);
     }
 
     [Fact]
@@ -171,8 +173,59 @@ public class PlayerServiceTests(MongoFixture fixture)
         // Create a seekable stream > 2MB
         var oversized = new byte[3 * 1024 * 1024]; // 3MB
         using var stream = new MemoryStream(oversized);
-        var act = async () => await svc.SetAvatarAsync(player.PlayerId, stream, "image/png");
-        await act.Should().ThrowAsync<ArgumentException>("images > 2MB must be rejected");
+        var result = await svc.SetAvatarAsync(player.PlayerId, stream, "image/png");
+        result.Success.Should().BeFalse("images > 2MB must be rejected");
+        result.ErrorCode.Should().Be(AvatarService.ErrorTooLarge);
+    }
+
+    [Fact]
+    public async Task SetAvatarAsync_RejectedUpload_LeavesExistingAvatarIntact()
+    {
+        // Regression: the old implementation deleted the current avatar BEFORE
+        // processing the new one, so a rejected upload left the player pointing
+        // at a deleted blob.
+        var svc = CreateService(out var ctx);
+        var player = await svc.RegisterAsync("AvatarKeepOld", "Google", Guid.NewGuid().ToString());
+        var pngBytes = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        using (var good = new MemoryStream(pngBytes))
+            (await svc.SetAvatarAsync(player.PlayerId, good, "image/png")).Success.Should().BeTrue();
+
+        var repo = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
+        var original = (await repo.GetByIdAsync(player.PlayerId))!.Avatar!;
+
+        using var bad = new MemoryStream("not an image"u8.ToArray());
+        var result = await svc.SetAvatarAsync(player.PlayerId, bad, "image/png");
+
+        result.Success.Should().BeFalse();
+        var after = (await repo.GetByIdAsync(player.PlayerId))!.Avatar;
+        after.Should().NotBeNull();
+        after!.StorageKey.Should().Be(original.StorageKey, "a rejected upload must not replace the avatar");
+        var store = new GridFsAvatarStore(ctx, NullLogger<GridFsAvatarStore>.Instance);
+        (await store.DownloadAsync(original.StorageKey)).Should().NotBeNull(
+            "the existing avatar's blob must survive a rejected upload");
+    }
+
+    [Fact]
+    public async Task SetAvatarAsync_Replacement_DeletesThePreviousBlob()
+    {
+        var svc = CreateService(out var ctx);
+        var player = await svc.RegisterAsync("AvatarReplace", "Google", Guid.NewGuid().ToString());
+        var pngBytes = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        using (var first = new MemoryStream(pngBytes))
+            (await svc.SetAvatarAsync(player.PlayerId, first, "image/png")).Success.Should().BeTrue();
+        var repo = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
+        var firstKey = (await repo.GetByIdAsync(player.PlayerId))!.Avatar!.StorageKey;
+
+        using (var second = new MemoryStream(pngBytes))
+            (await svc.SetAvatarAsync(player.PlayerId, second, "image/png")).Success.Should().BeTrue();
+
+        var secondKey = (await repo.GetByIdAsync(player.PlayerId))!.Avatar!.StorageKey;
+        secondKey.Should().NotBe(firstKey);
+        var store = new GridFsAvatarStore(ctx, NullLogger<GridFsAvatarStore>.Instance);
+        (await store.DownloadAsync(firstKey)).Should().BeNull("the replaced blob is deleted");
+        (await store.DownloadAsync(secondKey)).Should().NotBeNull();
     }
 
     [Fact]
@@ -185,7 +238,7 @@ public class PlayerServiceTests(MongoFixture fixture)
         var pngBytes = Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
         using var stream = new MemoryStream(pngBytes);
-        await svc.SetAvatarAsync(player.PlayerId, stream, "image/png");
+        (await svc.SetAvatarAsync(player.PlayerId, stream, "image/png")).Success.Should().BeTrue();
 
         // Now remove it
         await svc.RemoveAvatarAsync(player.PlayerId);

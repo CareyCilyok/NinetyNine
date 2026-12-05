@@ -109,7 +109,7 @@ public sealed partial class PlayerService(
         return !await playerRepository.DisplayNameExistsAsync(displayName, ct);
     }
 
-    public async Task SetAvatarAsync(
+    public async Task<ServiceResult> SetAvatarAsync(
         Guid playerId, Stream imageContent, string contentType, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(imageContent);
@@ -117,16 +117,32 @@ public sealed partial class PlayerService(
 
         var player = await GetRequiredPlayerAsync(playerId, ct);
 
-        // Remove old avatar if present
-        if (player.Avatar is not null)
+        // Store the new avatar BEFORE touching the old one. Deleting first meant a
+        // rejected upload left the player pointing at a deleted blob — a broken avatar.
+        var stored = await avatarService.ProcessAndStoreAsync(player, imageContent, contentType, ct);
+        if (!stored.Success)
+            return ServiceResult.Fail(stored.ErrorCode!, stored.ErrorMessage!);
+
+        var previous = player.Avatar;
+        player.Avatar = stored.Value;
+        await playerRepository.UpdateAsync(player, ct);
+
+        // The player now references the new blob, so the old one is unreachable.
+        // A failure here only leaks an orphaned blob; it must not fail the upload.
+        if (previous is not null)
         {
-            logger.LogDebug("Removing old avatar {StorageKey} for player {PlayerId}",
-                player.Avatar.StorageKey, playerId);
-            await avatarStore.DeleteAsync(player.Avatar.StorageKey, ct);
+            try
+            {
+                await avatarStore.DeleteAsync(previous.StorageKey, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Failed to delete replaced avatar {StorageKey} for player {PlayerId}",
+                    previous.StorageKey, playerId);
+            }
         }
 
-        player.Avatar = await avatarService.ProcessAndStoreAsync(player, imageContent, contentType, ct);
-        await playerRepository.UpdateAsync(player, ct);
+        return ServiceResult.Ok();
     }
 
     public async Task RemoveAvatarAsync(Guid playerId, CancellationToken ct = default)

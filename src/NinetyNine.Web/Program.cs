@@ -114,6 +114,15 @@ builder.Services.AddRateLimiter(options =>
         limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
         limiterOptions.QueueLimit = 0;
     });
+    // Avatar upload/remove: each upload is a native image decode, so it gets its
+    // own budget rather than sharing "auth". Like "auth", this window is global,
+    // not per-user — adequate for the beta's handful of players.
+    options.AddFixedWindowLimiter(NinetyNine.Web.Auth.AvatarEndpoint.RateLimitPolicy, limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 20;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueLimit = 0;
+    });
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 

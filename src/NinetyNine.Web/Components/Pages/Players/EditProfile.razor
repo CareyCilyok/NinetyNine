@@ -62,6 +62,12 @@
                  aria-label="Avatar">
             <h2 class="nn-edit-profile-page__card-title">Avatar</h2>
 
+            @if (AvatarMessage is var (isSuccess, message))
+            {
+                <div class="alert @(isSuccess ? "alert-success" : "alert-danger")"
+                     role="@(isSuccess ? "status" : "alert")">@message</div>
+            }
+
             <div class="nn-edit-profile-page__avatar-row">
                 <div class="nn-edit-profile-page__avatar-preview">
                     @if (_player is not null)
@@ -73,22 +79,18 @@
                 </div>
 
                 <div class="nn-edit-profile-page__avatar-controls">
-                    @* Avatar upload uses a separate multipart form that posts directly to
-                       the upload API endpoint. Static-SSR forms cannot handle
-                       multipart/form-data through [SupplyParameterFromForm], so the file
-                       upload lives in its own HTML form with enctype="multipart/form-data".
-                       The endpoint reads the IFormFile, calls IPlayerService.SetAvatarAsync,
-                       and redirects back to this page. *@
+                    @* Avatar upload is a plain multipart HTML form, not an EditForm:
+                       static SSR cannot bind multipart/form-data through
+                       [SupplyParameterFromForm]. It posts to AvatarEndpoint
+                       (Auth/AvatarEndpoint.cs), which validates the antiforgery token
+                       itself, calls IPlayerService.SetAvatarAsync, and redirects back
+                       here with ?avatar=<status> — rendered above as AvatarMessage. *@
                     <form method="post"
                           action="/api/avatars/upload"
                           enctype="multipart/form-data"
                           class="nn-edit-profile-page__upload-form">
-                        @* Antiforgery token injected via the AntiforgeryToken tag helper;
-                           for a plain HTML form outside EditForm we use the IAntiforgery
-                           service — but the simplest approach for SSR is to include the
-                           token via hidden input rendered from the Antiforgery service.
-                           The endpoint validates it via [ValidateAntiForgeryToken] or
-                           the UseAntiforgery middleware already applied globally. *@
+                        @* Token from IAntiforgery in OnInitialized. A plain form gets no
+                           automatic token, and AvatarEndpoint rejects a request without one. *@
                         <input type="hidden" name="__RequestVerificationToken"
                                value="@_antiforgeryToken" />
 
@@ -303,6 +305,27 @@
 
     [SupplyParameterFromForm(FormName = "dismiss-migration-banner")]
     private EmptyModel _dismissModel { get; set; } = new();
+
+    /// <summary>Outcome of an avatar POST, set by AvatarEndpoint's redirect.</summary>
+    [SupplyParameterFromQuery(Name = "avatar")]
+    private string? AvatarStatus { get; set; }
+
+    /// <summary>
+    /// Message for <see cref="AvatarStatus"/>; null when there is nothing to show.
+    /// Keys are AvatarEndpoint.Status values.
+    /// </summary>
+    private (bool IsSuccess, string Message)? AvatarMessage => AvatarStatus switch
+    {
+        AvatarEndpoint.Status.Updated     => (true,  "Avatar updated."),
+        AvatarEndpoint.Status.Removed     => (true,  "Avatar removed."),
+        AvatarEndpoint.Status.Missing     => (false, "Choose an image file first."),
+        AvatarEndpoint.Status.TooLarge    => (false, "That image is over 2 MB. Choose a smaller one."),
+        AvatarEndpoint.Status.Unsupported => (false, "Use a PNG, JPEG, or WebP image."),
+        AvatarEndpoint.Status.Dimensions  => (false, "That image's dimensions are too large. Try one under 25 megapixels."),
+        AvatarEndpoint.Status.Invalid     => (false, "That file couldn't be read as an image."),
+        AvatarEndpoint.Status.Expired     => (false, "The page had expired. Try the upload again."),
+        _ => null,
+    };
 
     private Player? _player;
     private string? _avatarUrl;

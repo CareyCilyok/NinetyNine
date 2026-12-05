@@ -1,7 +1,7 @@
 # ─── Stage 1: build ───────────────────────────────────────────────────────────
 # Use the full SDK image (not alpine) for the build stage. Alpine-based SDK images
 # can fail with certain NuGet packages that rely on native code (e.g. MongoDB
-# driver native libraries, ImageSharp). The build stage is discarded after
+# driver native libraries, SkiaSharp). The build stage is discarded after
 # publish, so its size does not affect the final image.
 # SDK pinned to an exact patch, for reproducibility. The floating `10.0` tag
 # moved from .302 to .400 mid-session, which is exactly the kind of drift that
@@ -38,17 +38,25 @@ WORKDIR /src
 COPY NinetyNine.sln .
 COPY src/ src/
 
-RUN dotnet restore src/NinetyNine.Web/NinetyNine.Web.csproj
+# Restore and publish for the one runtime the image runs on. Without a RID,
+# publish ships native libraries for every platform any package supports —
+# measured at 471 MB of runtimes/ (Windows builds alone ~320 MB), against
+# ~13 MB for linux-musl-x64 (libSkiaSharp.so for avatar processing).
+# Restore and publish must agree on the RID, or --no-restore fails.
+ARG RID=linux-musl-x64
+RUN dotnet restore src/NinetyNine.Web/NinetyNine.Web.csproj -r $RID
 
 # ── Publish ───────────────────────────────────────────────────────────────────
 
 RUN dotnet publish src/NinetyNine.Web/NinetyNine.Web.csproj \
         -c Release \
+        -r $RID \
+        --self-contained false \
         -o /app/publish \
         --no-restore
 
 # ─── Stage 2: runtime ─────────────────────────────────────────────────────────
-# aspnet:8.0-alpine produces an image ~100-130 MB vs ~220 MB for the Debian
+# aspnet:10.0-alpine produces an image ~100-130 MB vs ~220 MB for the Debian
 # variant. The official Microsoft aspnet images ship with a pre-created non-root
 # user whose UID is exposed via the $APP_UID build argument (default 1654).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime

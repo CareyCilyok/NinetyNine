@@ -38,7 +38,7 @@ Dependency flow is strictly one-directional: `Model ← Repository ← Services 
 - **SignalR** — `NotificationHub` at `/hubs/notifications`, fed by `NotificationPollerService`.
 - **Microsoft.Extensions.Identity.Core 10.0.0** — `PasswordHasher<Player>` (PBKDF2) only; not full Identity.
 - **MailKit 4.16.0** — verification email delivery. Console provider in Development.
-- **SixLabors.ImageSharp 3.1.12** — avatar processing.
+- **SkiaSharp 4.159.0** — avatar processing (MIT; replaced ImageSharp, whose 3.2+ license check fails Release builds — DEF-013/014). `SkiaSharp.NativeAssets.Linux.NoDependencies` supplies the Alpine/musl native library.
 - **Tests** — xUnit + FluentAssertions + coverlet; bUnit for components; Testcontainers.MongoDb for
   repository/service integration tests; JsonSchema.Net for mock-data schema validation.
 
@@ -405,9 +405,11 @@ TD-1 backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-010. Only **DEF-010** (MailKit advisory
-GHSA-9j88-vvj5-vhgr) is marked Open. DEF-001's status line still reads "Partially fixed" but
-predates the S6.1 seeder reconcile rewrite — verify before acting on it.
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-014. Only **DEF-011** (BL0008, suppressed
+via `NoWarn`) is Open. DEF-010 and DEF-013 were NuGet advisories escalated to build errors by
+`TreatWarningsAsErrors` — expect that class of break again whenever a new advisory publishes.
+DEF-001's status line still reads "Partially fixed" but predates the S6.1 seeder reconcile
+rewrite — verify before acting on it.
 
 ### Smoke tests
 
