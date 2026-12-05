@@ -87,18 +87,16 @@ public sealed class MatchService(
             return ServiceResult<Match>.Fail(
                 "MatchNotInProgress", "This match is not in progress.");
 
-        // Tally wins so far from all constituent games.
-        var wins = new Dictionary<Guid, int>();
-        foreach (var playerId in match.PlayerIds)
-            wins[playerId] = 0;
-
+        // Load the constituent games in play order — TallySequentialWins
+        // depends on that order to pair them into rounds.
+        var gamesInOrder = new List<Game>(match.GameIds.Count);
         foreach (var gameId in match.GameIds)
         {
             var game = await games.GetByIdAsync(gameId, ct);
-            if (game is null || game.GameState != GameState.Completed) continue;
-            if (wins.ContainsKey(game.PlayerId))
-                wins[game.PlayerId]++;
+            if (game is not null) gamesInOrder.Add(game);
         }
+
+        var wins = TallySequentialWins(match, gamesInOrder);
 
         var winsNeeded = WinsRequired(match);
         var leader = wins.OrderByDescending(kv => kv.Value).First();
@@ -129,9 +127,22 @@ public sealed class MatchService(
         Guid nextBreakerId;
         if (match.BreakMethod == BreakMethod.PreviousLoserBreaks)
         {
-            // The loser of the completed game breaks the next.
-            var loserId = match.PlayerIds.FirstOrDefault(p => p != completedGame.PlayerId);
-            nextBreakerId = loserId != Guid.Empty ? loserId : match.PlayerIds[0];
+            // The loser of the last DECIDED round breaks next.
+            //
+            // This previously read "whoever does not own the completed game",
+            // which silently assumed the game's owner had won it. A Game's
+            // PlayerId is its breaker, not its winner, so that handed the
+            // break to the wrong player whenever the breaker lost — and to an
+            // arbitrary player mid-round, when only one of the two runs was in.
+            var loserId = LastDecidedRoundLoser(match, gamesInOrder);
+
+            // No decided round yet (first round still in progress, or it was
+            // tied): fall back to alternating so play can continue.
+            nextBreakerId = loserId
+                ?? match.PlayerIds.FirstOrDefault(p => p != completedGame.PlayerId);
+
+            if (nextBreakerId == Guid.Empty)
+                nextBreakerId = match.PlayerIds[0];
         }
         else
         {
@@ -368,4 +379,105 @@ public sealed class MatchService(
         MatchFormat.BestOf => (match.Target / 2) + 1,
         _ => 1,
     };
+
+    // ── Sequential round scoring ─────────────────────────────────────────────
+
+    /// <summary>
+    /// Tallies ROUND wins for a <see cref="MatchRotation.Sequential"/> match.
+    ///
+    /// <para>
+    /// In NinetyNine a <see cref="Game"/> is one player's own nine frames —
+    /// there is no shared rack — and <see cref="Game.PlayerId"/> is the
+    /// player who shot it, not the player who won. A head-to-head round is
+    /// therefore a PAIR of games, one each, decided by the higher
+    /// <see cref="Game.TotalScore"/>. Games are paired positionally from
+    /// <see cref="Match.GameIds"/>: (0,1), (2,3), and so on.
+    /// </para>
+    ///
+    /// <para>
+    /// This replaces a tally that incremented on <c>game.PlayerId</c> for
+    /// every completed game, which counted games PLAYED rather than won.
+    /// Because breaks strictly alternate, that made a race-to-N always
+    /// resolve in favour of whoever broke first, whatever the scores. The
+    /// path had no UI and so no user ever hit it.
+    /// </para>
+    ///
+    /// <para>
+    /// A round with equal totals is a push: neither player banks it and play
+    /// continues into the next round. An incomplete round (either game still
+    /// in progress) counts for nobody yet.
+    /// </para>
+    /// </summary>
+    /// <param name="match">The match whose players form the tally keys.</param>
+    /// <param name="gamesInOrder">
+    /// Constituent games in <see cref="Match.GameIds"/> order. Order is
+    /// load-bearing — it determines the pairing.
+    /// </param>
+    public static IReadOnlyDictionary<Guid, int> TallySequentialWins(
+        Match match, IReadOnlyList<Game> gamesInOrder)
+    {
+        var wins = new Dictionary<Guid, int>();
+        foreach (var playerId in match.PlayerIds)
+            wins[playerId] = 0;
+
+        foreach (var (first, second) in CompletedRounds(gamesInOrder))
+        {
+            if (first.TotalScore == second.TotalScore)
+                continue;   // push — replayed, banked by neither
+
+            var winnerId = first.TotalScore > second.TotalScore
+                ? first.PlayerId
+                : second.PlayerId;
+
+            if (wins.ContainsKey(winnerId))
+                wins[winnerId]++;
+        }
+
+        return wins;
+    }
+
+    /// <summary>
+    /// The player who lost the most recent decided round, or null when no
+    /// round has been decided yet (none complete, or every one a push).
+    /// </summary>
+    private static Guid? LastDecidedRoundLoser(
+        Match match, IReadOnlyList<Game> gamesInOrder)
+    {
+        Guid? loser = null;
+
+        foreach (var (first, second) in CompletedRounds(gamesInOrder))
+        {
+            if (first.TotalScore == second.TotalScore)
+                continue;
+
+            loser = first.TotalScore > second.TotalScore
+                ? second.PlayerId
+                : first.PlayerId;
+        }
+
+        return loser is not null && match.PlayerIds.Contains(loser.Value)
+            ? loser
+            : null;
+    }
+
+    /// <summary>
+    /// Consecutive game pairs where both games have finished, in play order.
+    /// </summary>
+    private static IEnumerable<(Game First, Game Second)> CompletedRounds(
+        IReadOnlyList<Game> gamesInOrder)
+    {
+        for (int i = 0; i + 1 < gamesInOrder.Count; i += 2)
+        {
+            var first = gamesInOrder[i];
+            var second = gamesInOrder[i + 1];
+
+            if (first.GameState != GameState.Completed ||
+                second.GameState != GameState.Completed)
+            {
+                continue;
+            }
+
+            yield return (first, second);
+        }
+    }
 }
