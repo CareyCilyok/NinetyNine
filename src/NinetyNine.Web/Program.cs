@@ -167,27 +167,6 @@ else
         seedModeRaw);
 }
 
-// ── Seeded-credential guard ─────────────────────────────────────────────────
-// Every seeded account was created with the dev password, which is in this
-// public repo. Outside Development, replace it: configured beta testers get
-// their own password (Seed:BetaTesterPasswordsBase64, from the
-// BETA_TESTER_PASSWORDS secret), every other seeded account is locked.
-// See SeededCredentialGuard for the rules.
-//
-// Deliberately NOT wrapped in the seeder's catch-and-continue. This is a
-// security control: if it can't run, the app must not start with the
-// accounts still open. The container's restart policy retries.
-if (!(Enum.TryParse<SeedMode>(seedModeRaw, ignoreCase: true, out var guardMode)
-      && guardMode == SeedMode.Development))
-{
-    using var scope = app.Services.CreateScope();
-    var guard = scope.ServiceProvider.GetRequiredService<SeededCredentialGuard>();
-    var guardLogger = scope.ServiceProvider.GetRequiredService<ILogger<SeededCredentialGuard>>();
-    var betaPasswords = SeededCredentialGuard.ParseBetaTesterPasswords(
-        builder.Configuration["Seed:BetaTesterPasswordsBase64"], guardLogger);
-    await guard.SecureAsync(betaPasswords);
-}
-
 // ── Security headers ──────────────────────────────────────────────────────────
 // The webfont hosts are listed explicitly. App.razor links Archivo / Manrope /
 // JetBrains Mono from Google Fonts, and the previous policy silently blocked

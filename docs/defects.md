@@ -586,61 +586,25 @@ self and another player, every rejection path, remove, and `ux-smoke.mjs` 13/13.
 
 ---
 
-## DEF-015 — Production accounts open with the published dev password
+## DEF-015 — Seeded accounts use the published dev password on production
 
-**Discovered:** 2026-12-05 · **Status:** Fixed in code (uncommitted); **takes effect on the next deploy** · **Severity:** Critical
+**Discovered:** 2026-12-05 · **Status:** Accepted risk for the beta (decision 2026-12-05) · **Severity:** High once real players join
 
-### Symptom
+Production runs `Seed:Mode=Development` (the `docker-compose.yml` default), so
+the beta testers and mock players are seeded with `DataSeeder.DevPassword`,
+which is in this public repository, and the seeder re-applies it on every start.
+Anyone who reads the repo can sign in as a beta tester. Login is plain HTTP.
 
-`docker-compose.yml` defaulted `Seed__Mode` to `Development` and `deploy.yml` never set
-it, so production ran the dev seeder. Every seeded account on the live site — the 7
-beta testers and the 33 mock players, 40 in all — had the password `Test1234!a`, which
-is in this public repo (`DataSeeder.DevPassword`). The dev seeder also re-applied it to
-the beta testers on every start, undoing any change. Login is over plain HTTP.
+**Why it stays for now:** the app is in active pre-alpha development with a
+closed beta. Development seeding is how testers are created and how new ones are
+added (one roster line in `DataSeeder.ReconcileSeededPlayersAsync`, then deploy),
+and production can't send email, so registration can't replace it. A fix was
+built (commit `ec48595`, `SeededCredentialGuard`) and reverted because it froze
+the tester roster.
 
-Switching the seed mode alone was not enough: it stops the reset but leaves the
-existing hashes. Production can't email new passwords either — SMTP is unconfigured
-and every seeded address is `@example.local`.
-
-### Fix
-
-- **`SeededCredentialGuard`** runs at startup in every mode except Development, and is
-  deliberately *not* behind the seeder's catch-and-continue: if it fails, the app
-  doesn't start. For accounts in `@example.local` only:
-  - Beta testers listed in `Seed:BetaTesterPasswordsBase64` get that password. The
-    setting is authoritative (re-applied when the hash differs), so adding a tester
-    or rotating is a secret edit plus redeploy. Names outside the seeded roster are
-    ignored, so the setting can't take over arbitrary accounts.
-  - Every other seeded account still on the dev password is locked: a PBKDF2 hash of
-    a random 256-bit secret that is never stored, so sign-in fails normally. Data is
-    untouched.
-  - Missing or malformed setting → empty → everything locked (fails safe).
-    Passwords failing `PasswordValidator`, or equal to the dev password, are dropped.
-    Passwords are never logged.
-- **`docker-compose.yml`** defaults `Seed__Mode` to `Production`; **`deploy.yml`** sets
-  `SEED_MODE=Production` explicitly and passes the `BETA_TESTER_PASSWORDS` secret
-  base64-encoded (Compose interpolates `$` and treats ` #` as a comment in `.env`).
-- **`scripts/rotate-beta-passwords.sh`** generates policy-compliant passwords, sets the
-  secret, and saves a mode-600 copy for distributing to testers.
-
-### Verified
-
-`SeededCredentialGuardTests` 18 (scope, locking, idempotence, rotation, late addition,
-parsing incl. `$`/`#`). End-to-end: a clone of a dev-seeded database (40 seeded
-players, 301 games) run through the built image in Production mode — 2 passwords
-applied, 38 locked; listed testers sign in, the dev password fails for all; no data
-lost; restart changes nothing; no password in logs. The `deploy.yml` `.env` rendering
-through `docker compose config` round-trips the secret byte-for-byte.
-
-### Still open
-
-- **Not live until deployed.** Run `scripts/rotate-beta-passwords.sh` *before* the
-  deploy, or every tester is locked out.
-- Anyone who already used the published password could have changed profile data;
-  there is no audit log to check.
-- Login is still plain HTTP (no TLS), so new passwords cross the network in clear.
-- `Security:EmailHashKey` in production is the `appsettings.json` default
-  (`dev-only-change-in-production`); nothing overrides it. Not investigated here.
+**Revisit before** the site is announced or real players join: give testers
+non-public passwords without removing seeding, or add an invite path that skips
+email verification. TLS (no TLS yet) belongs with it.
 
 ---
 

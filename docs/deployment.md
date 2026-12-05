@@ -325,7 +325,6 @@ All secrets are stored under **Settings → Secrets and variables → Actions** 
 | `AZURE_VM_USER` | `azureuser` (or whatever you set with `--admin-username`) | The user the deploy workflow SSHes as |
 | `AZURE_VM_SSH_KEY` | Contents of `~/.ssh/ninetynine_deploy` (the **private** key) | Paste the entire key including `-----BEGIN...` and `-----END...` lines |
 | `MONGO_CONNECTION_STRING` | The Atlas connection string from Part 3 | Must have the database name in the path and the password substituted |
-| `BETA_TESTER_PASSWORDS` | Run `./scripts/rotate-beta-passwords.sh` — never write it by hand | JSON `{"<display name>": "<password>"}`. Seeded accounts not listed are **locked** at startup. See DEF-015. |
 | `GOOGLE_CLIENT_ID` | From Google Cloud Console credentials (Part 4) | Ends in `.apps.googleusercontent.com` |
 | `GOOGLE_CLIENT_SECRET` | From Google Cloud Console credentials (Part 4) | Generated at credential creation time |
 | `GHCR_TOKEN` | GitHub Personal Access Token with `write:packages` scope, or use `GITHUB_TOKEN` | If using `GITHUB_TOKEN`, the workflow already has access and this secret may not be needed — check your workflow configuration |
