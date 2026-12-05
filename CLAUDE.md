@@ -151,7 +151,11 @@ already handled in `launchSettings.json` and `.vscode/launch.json`:
 
 `Seed:Mode=Development` (the default for both dev paths) seeds seven beta-test players:
 **carey, george, carey_b, tom, jeri, eli, kyle**. Sign in with the display name *or*
-`<name>@example.local`, password `Test1234!a`. `Auth:Mock:Enabled` is true in Development
+`<name>@example.local`, password `Test1234!a` — **locally only**. That password is public
+(it's in `DataSeeder.cs`), so outside Development `SeededCredentialGuard` replaces it at
+startup: testers listed in the `BETA_TESTER_PASSWORDS` secret get their own password, every
+other seeded account is locked (DEF-015). Production never runs the Development seeder.
+`Auth:Mock:Enabled` is true in Development
 and is never honored in Production.
 
 ### Running Tests
@@ -405,7 +409,7 @@ TD-1 backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-014. Only **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-015. Only **DEF-011** (BL0008, suppressed
 via `NoWarn`) is Open. DEF-010 and DEF-013 were NuGet advisories escalated to build errors by
 `TreatWarningsAsErrors` — expect that class of break again whenever a new advisory publishes.
 DEF-001's status line still reads "Partially fixed" but predates the S6.1 seeder reconcile

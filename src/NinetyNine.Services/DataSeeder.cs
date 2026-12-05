@@ -31,7 +31,7 @@ public sealed partial class DataSeeder(
     /// Known dev password for all seeded test players. Satisfies all five
     /// PasswordValidator rules: length ≥10, uppercase, lowercase, digit, symbol.
     /// </summary>
-    private const string DevPassword = "Test1234!a";
+    internal const string DevPassword = "Test1234!a";
 
     /// <summary>
     /// Canonical list of seeded venues. Real Huntsville-area venues that

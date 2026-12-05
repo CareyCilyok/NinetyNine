@@ -34,13 +34,16 @@ services:
       # ASP.NET Core's convention of mapping __ → : in env var names.
       Auth__Google__ClientId: ${GOOGLE_CLIENT_ID}
       Auth__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET}
-      # Pre-production beta phase: seed the full mock dataset (venues + the
-      # 5 dev beta-test players + mock players/games/matches/communities) so
-      # beta testers can exercise every integration path against realistic
-      # data. SET TO Production BEFORE THE FIRST REAL LAUNCH so mock data
-      # stops being written to the live Atlas DB. Override at deploy time
-      # with SEED_MODE=Production in the GitHub Actions environment / VM env.
-      Seed__Mode: ${SEED_MODE:-Development}
+      # Production: venues only. Development mode re-applies the published dev
+      # password (DataSeeder.DevPassword) to every seeded account on each start,
+      # so it must never run here — the default is Production, and deploy.yml
+      # also sets it explicitly. The mock data already in Atlas from the beta
+      # stays; SeededCredentialGuard locks the mock accounts' logins.
+      Seed__Mode: ${SEED_MODE:-Production}
+      # Base64 JSON {"<display name>": "<password>"} for the beta testers, from
+      # the BETA_TESTER_PASSWORDS secret. Unset or invalid → every seeded
+      # account on the dev password is locked, testers included.
+      Seed__BetaTesterPasswordsBase64: ${BETA_TESTER_PASSWORDS_B64:-}
 
     healthcheck:
       # /healthz is mapped via MapHealthChecks in Program.cs and includes a

@@ -157,6 +157,8 @@ jobs:
           MONGO_CONNECTION_STRING: ${{ secrets.MONGO_CONNECTION_STRING }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          # JSON object, display name -> password. See scripts/rotate-beta-passwords.sh.
+          BETA_TESTER_PASSWORDS: ${{ secrets.BETA_TESTER_PASSWORDS }}
         run: |
           umask 077
           GHCR_REPO_LOWER="$(printf '%s' "$GHCR_REPO" | tr '[:upper:]' '[:lower:]')"
@@ -167,6 +169,12 @@ jobs:
             printf 'MONGO_DATABASE_NAME=%s\n'     'NinetyNine'
             printf 'GOOGLE_CLIENT_ID=%s\n'        "$GOOGLE_CLIENT_ID"
             printf 'GOOGLE_CLIENT_SECRET=%s\n'    "$GOOGLE_CLIENT_SECRET"
+            # Explicit, not left to the compose default: production never runs the
+            # dev seeder, which re-applies the published dev password on every start.
+            printf 'SEED_MODE=%s\n'               'Production'
+            # Base64 because Compose interpolates `$` and treats ` #` as a comment
+            # in unquoted .env values; either would corrupt a password.
+            printf 'BETA_TESTER_PASSWORDS_B64=%s\n' "$(printf '%s' "$BETA_TESTER_PASSWORDS" | base64 -w0)"
           } > .env.deploy
           test -s .env.deploy
 
