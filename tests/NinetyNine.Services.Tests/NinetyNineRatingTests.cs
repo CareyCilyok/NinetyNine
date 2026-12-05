@@ -228,7 +228,7 @@ public class NinetyNineRatingTests
     public void Discipline_IsCarriedThroughOnTheRecord()
     {
         var standard = StatisticsService.ComputeRating(GameDiscipline.Standard99, []);
-        var efren    = StatisticsService.ComputeRating(GameDiscipline.Efren99, []);
+        var efren = StatisticsService.ComputeRating(GameDiscipline.Efren99, []);
 
         standard.Discipline.Should().Be(GameDiscipline.Standard99);
         efren.Discipline.Should().Be(GameDiscipline.Efren99);

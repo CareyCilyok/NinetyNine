@@ -306,7 +306,7 @@ public class MatchServiceConcurrentTests(MongoFixture fixture)
         // final winner-selection arbiter against actual frame scores.
         var (matchSvc, gameSvc, _) = CreateServices();
         var winner = Guid.NewGuid(); // seat 0 — perfect 99
-        var loser  = Guid.NewGuid(); // seat 1 — 0 across the board
+        var loser = Guid.NewGuid(); // seat 1 — 0 across the board
 
         var created = (await matchSvc.CreateConcurrentMatchAsync(
             creatorPlayerId: winner,
@@ -338,7 +338,7 @@ public class MatchServiceConcurrentTests(MongoFixture fixture)
         final.Match.CompletedAt.Should().NotBeNull();
 
         var winnerGame = final.Games.Single(g => g.PlayerId == winner);
-        var loserGame  = final.Games.Single(g => g.PlayerId == loser);
+        var loserGame = final.Games.Single(g => g.PlayerId == loser);
         winnerGame.TotalScore.Should().Be(99);
         winnerGame.IsPerfectGame.Should().BeTrue();
         loserGame.TotalScore.Should().Be(0);

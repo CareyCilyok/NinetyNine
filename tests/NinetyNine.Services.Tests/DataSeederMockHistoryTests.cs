@@ -46,14 +46,14 @@ public class DataSeederMockHistoryTests
     }
 
     [Theory]
-    [InlineData(310, 12.0,  6.0,  6.0,   3.0)]   // Rec — wider mean band, generator slightly heavy
-    [InlineData(400, 22.0,  8.0,  6.0,   3.0)]   // Developing C
-    [InlineData(500, 38.0, 10.0,  4.0,   3.0)]   // Mid B (George's anchor)
-    [InlineData(585, 52.0, 11.0,  4.0,   3.0)]   // Strong B+
-    [InlineData(660, 62.0, 10.0,  4.0,   3.0)]   // Advanced A-
-    [InlineData(725, 71.0,  9.0,  4.0,   3.0)]   // Strong A+
-    [InlineData(775, 79.0,  8.0,  4.0,   3.0)]   // Elite
-    [InlineData(840, 87.0,  6.0,  4.0,   3.0)]   // Touring Pro
+    [InlineData(310, 12.0, 6.0, 6.0, 3.0)]   // Rec — wider mean band, generator slightly heavy
+    [InlineData(400, 22.0, 8.0, 6.0, 3.0)]   // Developing C
+    [InlineData(500, 38.0, 10.0, 4.0, 3.0)]   // Mid B (George's anchor)
+    [InlineData(585, 52.0, 11.0, 4.0, 3.0)]   // Strong B+
+    [InlineData(660, 62.0, 10.0, 4.0, 3.0)]   // Advanced A-
+    [InlineData(725, 71.0, 9.0, 4.0, 3.0)]   // Strong A+
+    [InlineData(775, 79.0, 8.0, 4.0, 3.0)]   // Elite
+    [InlineData(840, 87.0, 6.0, 4.0, 3.0)]   // Touring Pro
     public void Standard_Mode_Mean_LandsWithinFargoBracket(
         int fargo, double targetMean, double targetStd,
         double meanTolerance, double stdTolerance)
@@ -80,7 +80,7 @@ public class DataSeederMockHistoryTests
     public void Efren_Mode_DropsScoresByExpectedFraction(int fargo, double expectedPenalty)
     {
         var (standardMean, _) = MonteCarloPerGame(fargo, efren: false, seed: fargo);
-        var (efrenMean,    _) = MonteCarloPerGame(fargo, efren: true,  seed: fargo + 1);
+        var (efrenMean, _) = MonteCarloPerGame(fargo, efren: true, seed: fargo + 1);
 
         var observedDrop = (standardMean - efrenMean) / standardMean;
 

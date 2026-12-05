@@ -131,7 +131,7 @@ public sealed partial class DataSeeder
         >= 550 => 0.10,
         >= 450 => 0.08,
         >= 350 => 0.05,
-        _      => 0.03,
+        _ => 0.03,
     };
 
     /// <summary>

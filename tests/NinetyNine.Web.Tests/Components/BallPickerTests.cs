@@ -159,7 +159,7 @@ public class BallPickerTests : TestContext
 
         var cut = RenderComponent<BallPicker>(p => p
             .Add(x => x.OnToggle, EventCallback.Factory.Create<int>(this, n => toggled = n))
-            .Add(x => x.OnDone,   EventCallback.Factory.Create(this, () => done = true)));
+            .Add(x => x.OnDone, EventCallback.Factory.Create(this, () => done = true)));
 
         cut.FindAll(".nn-ball-picker__ball")[4].Click();    // ball 5
 
@@ -263,8 +263,8 @@ public class BallPickerTests : TestContext
 
         var cut = RenderComponent<BallPicker>(p => p
             .Add(x => x.OnToggle, EventCallback.Factory.Create<int>(this, _ => toggled = true))
-            .Add(x => x.OnClear,  EventCallback.Factory.Create(this, () => cleared = true))
-            .Add(x => x.OnDone,   EventCallback.Factory.Create(this, () => done = true)));
+            .Add(x => x.OnClear, EventCallback.Factory.Create(this, () => cleared = true))
+            .Add(x => x.OnDone, EventCallback.Factory.Create(this, () => done = true)));
 
         cut.Find(".nn-ball-picker__break-and-run").Click();
 
