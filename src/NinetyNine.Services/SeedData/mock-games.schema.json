@@ -39,7 +39,8 @@
         },
         "tableSize": {
           "type": "string",
-          "enum": ["sixFoot", "sevenFoot", "nineFoot", "tenFoot"]
+          "description": "Mirrors NinetyNine.Model.TableSize, camelCased. Additive only — widening this list keeps every existing snapshot valid.",
+          "enum": ["sixFoot", "sevenFoot", "eightFoot", "nineFoot", "tenFoot"]
         },
         "isEfrenVariant": {
           "type": "boolean"
