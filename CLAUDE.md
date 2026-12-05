@@ -4,122 +4,344 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-NinetyNine is a desktop scorekeeper application for the pool game "Ninety-Nine" (or '99'), built with .NET 8 and Avalonia UI. The application uses a clean architecture pattern with distinct layers for presentation, business logic, data access, and web services.
+NinetyNine is a **web** scorekeeper for the pool game "Ninety-Nine" (or '99') — a Blazor Server
+application on .NET 10 backed by MongoDB. It tracks solo games, head-to-head and concurrent
+multi-player matches, venues, per-discipline ratings, friendships, communities, polls, and
+notifications.
+
+> **History note:** the project began as an Avalonia desktop app with an EF Core / SQL Server
+> repository and a separate ASP.NET Core Web API. None of that survives. There is no Avalonia,
+> no XAML, no ViewModel layer, no EF Core, and no REST API project. Anything in older notes,
+> issues, or docs referring to `App/`, `Presentation/`, `Services/Services.csproj`, `LocalContext`,
+> `EnterpriseContext`, or `https://localhost:7070` is describing a codebase that no longer exists.
 
 ## Architecture
 
-The solution follows a multi-project architecture:
+Four production projects under `src/`, layered bottom-up. Each has a matching test project
+under `tests/`.
 
-- **Model**: Core domain entities (Game, Player, Frame, Venue, TableSize)
-- **Presentation**: Avalonia UI layer with MVVM pattern using ReactiveUI and Aura.UI components
-- **Repository**: Data access layer with Entity Framework Core contexts (LocalContext, EnterpriseContext)
-- **Services**: ASP.NET Core Web API with controllers for Games, Players, and Venues
-- **App**: Main Avalonia application entry point
+| Project | Role |
+| --- | --- |
+| `NinetyNine.Model` | Domain entities and their invariants. No dependencies. The schema of record. |
+| `NinetyNine.Repository` | MongoDB persistence. One repository interface + implementation per collection, plus `BsonConfiguration` class maps and GridFS avatar storage. |
+| `NinetyNine.Services` | Domain services, authentication, the data seeder, and the mock dataset. Depends on Model + Repository. |
+| `NinetyNine.Web` | Blazor Server host: Razor components, auth endpoints, the SignalR hub, and the composition root (`Program.cs`). |
+
+Dependency flow is strictly one-directional: `Model ← Repository ← Services ← Web`.
 
 ## Technology Stack
 
-- **.NET 8** - Target framework
-- **Avalonia UI 0.10.13** - Cross-platform UI framework with desktop support
-- **ReactiveUI** - MVVM framework for reactive programming
-- **Aura.UI 0.1.4.2** - UI component library for enhanced controls and FluentTheme
-- **Entity Framework Core** - ORM for data access (Repository: 3.0.1, Services: 6.0.3)
-- **ASP.NET Core** - Web API framework with versioning support
-- **AutoFixture 4.17.0** - Test data generation
-- **Swashbuckle 6.2.3** - API documentation
+- **.NET 10** (`net10.0`) — all four `src/` projects and all four test projects. `TreatWarningsAsErrors` is on across `src/`.
+- **Blazor Server** — static SSR by default with per-page `@rendermode InteractiveServer` opt-in
+  (see AD-1 in the v2 roadmap). Global interactive mode is deliberately *not* used.
+- **MongoDB.Driver 3.11.1** — no ORM, no EF Core. Repositories talk to the driver directly.
+- **SignalR** — `NotificationHub` at `/hubs/notifications`, fed by `NotificationPollerService`.
+- **Microsoft.Extensions.Identity.Core 10.0.0** — `PasswordHasher<Player>` (PBKDF2) only; not full Identity.
+- **MailKit 4.16.0** — verification email delivery. Console provider in Development.
+- **SixLabors.ImageSharp 3.1.12** — avatar processing.
+- **Tests** — xUnit + FluentAssertions + coverlet; bUnit for components; Testcontainers.MongoDb for
+  repository/service integration tests; JsonSchema.Net for mock-data schema validation.
 
-## Development Commands
+### Target framework
 
-### Building the Solution
+**Everything targets `net10.0`** — all four `src/` projects and all four test
+projects. `TreatWarningsAsErrors` is on across `src/`.
+
+This was previously a `net8.0` / `net9.0` / `net10.0` mix, and that drift was
+not cosmetic. Only .NET 9 and 10 runtimes are installed on this machine, so the
+`net8.0` app could only start with `DOTNET_ROLL_FORWARD=LatestMajor` — which
+put it on ASP.NET Core 10, where `_framework/blazor.web.js` is served by the
+fingerprinted static-asset pipeline the app did not call. The script 404'd, the
+SignalR circuit never connected, and **every interactive page rendered
+perfectly and did nothing**. See DEF-012.
+
+`Program.cs` now calls `app.MapStaticAssets()` (the .NET 9+ replacement for
+`UseStaticFiles`). `DOTNET_ROLL_FORWARD` is gone from `launchSettings.json`;
+a bare `dotnet run` works natively.
+
+### Verifying the UI actually works
+
+Unit and bUnit tests cannot catch a dead circuit — bUnit renders components
+without one, so it passes whether or not the real app is interactive. Two
+scripts close that gap:
+
 ```bash
-dotnet build NinetyNine.sln
+dotnet run --project src/NinetyNine.Web    # terminal 1
+
+./scripts/ux-shots.sh current              # 10 screenshots, 390x844 + 1280x900
+node scripts/ux-smoke.mjs                  # drives a real browser, asserts behaviour
 ```
 
-### Running the Desktop Application
+`ux-smoke.mjs` signs in, clicks balls on the scoring rack, and asserts the score
+moves, that the 9-ball scores 2, that Finish commits and Undo rewinds. It needs
+only Node (global `WebSocket`) and chromium. **Run it after any change to a
+`.razor` or `.razor.css` file** — a screenshot proves layout, this proves the
+thing works.
+
+### Historical note
+
+Before the .NET 10 upgrade the projects targeted a `net8.0` / `net9.0` /
+`net10.0` mix and the host run path required `DOTNET_ROLL_FORWARD=LatestMajor`.
+Both are gone. Any older note referring to a `net8.0` app, a roll-forward
+variable, or `UseStaticFiles` is describing the pre-upgrade tree.
+
+## Running the Application
+
+Three supported paths. The host paths serve **<http://localhost:5099>**; Docker serves **<http://localhost:8080>**.
+
+### 1. VS Code (recommended for development)
+
+Press **F5** with the **Web + Chromium** configuration. It starts MongoDB, builds, launches the
+app with breakpoints bound in both `.cs` and `.razor`, and opens Chromium when Kestrel reports
+it is listening.
+
+`.vscode/launch.json` configurations:
+
+| Configuration | Purpose |
+| --- | --- |
+| `Web + Chromium` | Primary F5 target — app + browser, full debugging. |
+| `Web (no browser)` | Same without launching a browser. |
+| `Chromium (attach)` | Browser-only, against an already-running host app. |
+| `Chromium → Docker stack (:8080)` | Browser-only, against the containerised stack. |
+
+`.vscode/tasks.json` tasks: `build`, `build: solution`, `mongo: up` / `mongo: down`,
+`mongo-express: up`, `app: watch`, `app: open in Chromium`, `docker: full stack up` / `down`,
+`test: unit (no Docker)`, `test: all`, `mock data: regenerate snapshots`.
+
+> `.vscode/` is listed in `.gitignore`, so these files are local-only. Un-ignore
+> `launch.json` and `tasks.json` if the run configuration should be shared.
+
+### 2. Terminal — host process with hot reload
+
 ```bash
-dotnet run --project App/Application.csproj
+docker compose -f docker-compose.dev.yml up -d --wait mongo   # MongoDB on :27017
+dotnet watch run --project src/NinetyNine.Web                 # http://localhost:5099
 ```
 
-### Running the Web API
+`src/NinetyNine.Web/Properties/launchSettings.json` supplies `ASPNETCORE_ENVIRONMENT`,
+the port, and `DataProtection__KeysPath`, so a bare `dotnet run` works.
+Use the `http-browser` profile (`-lp http-browser`) to auto-open a browser.
+
+### 3. Docker — full containerised stack
+
 ```bash
-dotnet run --project Services/Services.csproj
+./deploy.sh up          # web + mongo + mongo-express
+./deploy.sh logs        # tail the web service
+./deploy.sh down        # stop (volumes preserved)
+./deploy.sh clean       # stop + drop volumes (destructive)
+./deploy.sh up --production   # seed real venues only, no mock dataset
 ```
-The API launches at https://localhost:7070 with Swagger documentation.
+
+Serves <http://localhost:8080>; mongo-express at <http://localhost:8081>. `deploy.sh` wraps
+`docker compose -f docker-compose.dev.yml` — run it with no arguments for full usage.
+
+### Configuration gotchas for host runs
+
+Two settings assume a container and must be overridden when running on the host. Both are
+already handled in `launchSettings.json` and `.vscode/launch.json`:
+
+- **`DataProtection:KeysPath`** — `Program.cs` defaults the key ring to `/var/ninetynine/keys`,
+  a path the host user cannot create. Override to a local directory (`.dp-keys`, gitignored).
+- **Content root** — `appsettings*.json` live in `src/NinetyNine.Web/`. Running the built DLL
+  from the repo root silently loads no configuration and fails with
+  `MongoConfigurationException: The connection string '' is not valid`. Use `dotnet run --project`,
+  or pass `--contentRoot src/NinetyNine.Web`.
+
+### Development sign-in
+
+`Seed:Mode=Development` (the default for both dev paths) seeds seven beta-test players:
+**carey, george, carey_b, tom, jeri, eli, kyle**. Sign in with the display name *or*
+`<name>@example.local`, password `Test1234!a`. `Auth:Mock:Enabled` is true in Development
+and is never honored in Production.
 
 ### Running Tests
-No test projects currently exist in the solution. AutoFixture is available in the Services project for test data generation when tests are added.
+
+```bash
+dotnet test tests/NinetyNine.Model.Tests    # pure unit, no Docker, sub-second
+dotnet test tests/NinetyNine.Web.Tests      # bUnit component tests, no Docker
+dotnet test NinetyNine.sln                  # full suite — needs Docker for Testcontainers
+```
+
+`NinetyNine.Repository.Tests` and `NinetyNine.Services.Tests` spin up real MongoDB 7 containers
+via Testcontainers. Docker must be running.
+
+#### Testcontainers gotcha on this machine
+
+`~/.docker/config.json` sets `"credsStore": "desktop"`, and that helper fails outside an
+interactive desktop session:
+
+```text
+error getting credentials — gpg: public key decryption failed: No secret key
+```
+
+Testcontainers then blocks trying to pull its Ryuk reaper image, and the run **hangs with no
+output** rather than failing — 25 minutes of elapsed time against 1 second of CPU. Set:
+
+```bash
+export TESTCONTAINERS_RYUK_DISABLED=true
+```
+
+`mongo:7` is already present locally, so with Ryuk skipped the containers start normally.
+Ryuk only handles orphan cleanup; without it, check `docker ps -a` after an aborted run.
+
+Two things this does *not* fix, both pre-existing and reproducible at a clean `HEAD`:
+
+- Running either integration assembly **whole** still exceeds ~250s and reports connection
+  timeouts out of `NinetyNineDbContext.EnsureIndexes`. Running **one test class at a time**
+  passes cleanly and fast (all 10 Repository classes green, 90 tests, ~60s total).
+- So for a green signal, iterate per class rather than per assembly:
+
+```bash
+export TESTCONTAINERS_RYUK_DISABLED=true
+dotnet test tests/NinetyNine.Repository.Tests --filter "FullyQualifiedName~GameRepositoryTests"
+```
 
 ## Project Structure Guidelines
 
-### Model Layer
-- Contains domain entities with proper XML documentation
-- Uses System.Text.Json for serialization
-- Follows MIT license header convention
+### Model layer (`src/NinetyNine.Model/`)
 
-### Presentation Layer
-- MVVM pattern with ViewModels inheriting from ViewModelBase
-- Uses ReactiveUI for property notifications
-- Avalonia XAML for UI definitions
-- Aura.UI components for enhanced styling
-- SVG icons located in Assets/svg/
+Plain C# entities with XML documentation and self-validating invariants (`Frame.IsValidScore`,
+`Game.ValidateGame()`). Entities: `Player`, `Game`, `Frame`, `Match`, `Venue`, `Community`,
+`CommunityMembership`, `CommunityInvitation`, `CommunityJoinRequest`, `Friendship`,
+`FriendRequest`, `Notification`, `OwnershipTransfer`, `PlayerBlock`, `Poll`, `Vote`, plus the
+`GameDiscipline` and `ViewerRelationship` enums.
 
-### Repository Layer
-- Entity Framework contexts extend NinetyNineContext base class
-- Supports multiple database contexts (Local, Enterprise)
-- LocalContext uses in-memory database, EnterpriseContext uses SQL Server
-- MongoDB prototype available in mongo-prototype/
-- Note: Version inconsistency (Repository uses EF Core 3.0.1, Services uses 6.0.3)
+#### Rack / Turn — the multi-discipline aggregate (persistable; nothing writes it yet)
 
-### Services Layer
-- ASP.NET Core Web API with versioning (v0.0) support
-- Controllers follow RESTful conventions with proper HTTP verbs
-- Uses in-memory database for development
-- Swagger documentation enabled at https://localhost:7070
-- Service pattern with interfaces: IGameService, IStatisticsService, IVenueService
-- Event-driven architecture for game state changes
+`Rack`, `Turn` and `DisciplineRules` model play for disciplines other than NinetyNine.
+
+State of play:
+
+| Piece | Status |
+| --- | --- |
+| Model + invariants | done (`Rack`, `Turn`, `DisciplineRules`) |
+| BSON class maps | done — turns embedded in the rack document |
+| `racks` collection accessor | done (`INinetyNineDbContext.Racks`) |
+| `Game` → `Rack` read projection | done (`RackProjection`) |
+| `IRackRepository` + DI | done |
+| Indexes on `racks` | done — `matchId+rackNumber`, `matchId+completedAt` |
+| Rack-based scoring service | **not built** — no `StartRack` / `RecordTurn` / win detection |
+| Per-discipline scoring UI | **not built** — this is what actually blocks playing 8-ball |
+| `DisciplineRules` values | **unratified** — written from research, not checked by a player |
+
+`Game` + `Frame` remain the storage of record for NinetyNine and hold the live data. The
+`racks` collection is empty and stays empty until a discipline other than NinetyNine ships.
+**No migration of existing games is planned or needed** — `RackProjection.FromGame` reads a
+nine-frame game as racks on demand, so statistics, spectator views and match timelines can
+work in racks over both storage shapes without a rewrite. The projection is deliberately
+one-way: `Game → Rack` is lossless, the reverse is not, because a Rack holds facts a Frame
+has nowhere to put. Don't add a `ToGame`.
+
+Why a second aggregate rather than a `Discipline` field on `Game`: `Game.PlayerId` makes
+table state single-owner. That is correct for NinetyNine — it is genuinely competitive
+solitaire, two players keep disjoint scorecards and compare totals — and wrong for every
+other discipline, all of which turn on a **shared rack players alternate control of**. A
+one-pocket game cannot be split into "his" and "mine".
+
+So: `Rack` is shared and **ownerless**; `Turn` is attributed to a seat and carries a
+`TurnEndReason` (miss / safety / foul / scratch / cleared / target reached / rack
+exhausted) — the fact `Frame` has no room for, and the basis of safety %, break-and-run
+and fouls-per-inning. NinetyNine is the degenerate case: nine racks, one turn each.
+`RackTurnAggregateTests` proves that, and proves one-pocket and three-cushion are
+expressible.
+
+`DisciplineRules` is the single place that knows a discipline's scoring shape (unit,
+rack resolution, what to record per turn) so scoring UI can ask rather than switch.
+
+**Only `Standard99` and `Efren99` are playable.** `GameDiscipline` declares eight more so
+the aggregate can be validated against real rules. Build pickers and fan out ratings from
+`DisciplineRules.Playable`, **never** `Enum.GetValues<GameDiscipline>()` — the latter
+surfaces unimplemented disciplines (it previously put a zero-rating row on every profile
+for each one). Enum backing values are persisted on ratings: **append only, never
+renumber.**
+
+### Repository layer (`src/NinetyNine.Repository/`)
+
+- One `I{Entity}Repository` + `{Entity}Repository` pair per collection under `Repositories/`.
+- `NinetyNineDbContext` / `INinetyNineDbContext` expose `IMongoCollection<T>` accessors.
+- `BsonConfiguration.Register()` installs class maps and **must run before any DI wiring touches
+  MongoDB types** — it is the first statement in `Program.cs`.
+- `Storage/GridFsAvatarStore` handles avatar binaries via GridFS.
+- Connection settings bind from `MongoDb:ConnectionString` / `MongoDb:DatabaseName`.
+
+### Services layer (`src/NinetyNine.Services/`)
+
+- Service interfaces: `IPlayerService`, `IGameService`, `IMatchService`, `IStatisticsService`,
+  `IVenueService`, `IFriendService`, `ICommunityService`, `INotificationService`, `IPollService`.
+- `Auth/` holds `AuthService` (sign-in by display name or email), password validation, and email sending.
+- `SeedData/` holds the mock dataset, its JSON Schemas, and `MockDataExporter`.
+- `DataSeeder` is split across partials: `.MockRoster`, `.MockHistory`, `.MockMatches`.
+- `InternalsVisibleTo` is granted to `NinetyNine.Services.Tests` (e.g. for
+  `MatchService.SelectConcurrentWinner`).
+
+### Web layer (`src/NinetyNine.Web/`)
+
+- `Components/Pages/` — routable pages, grouped by feature folder (`Games`, `Matches`,
+  `Communities`, `Players`, `Stats`, `Venues`, `Friends`, `Settings`).
+- `Components/Shared/` — reusable components (`ScoreCardGrid`, `FrameCell`, `BallPicker`,
+  `PoolBall`, `TurnCalloutCard`, `PollCard`, `AudiencePicker`, `AvatarImage`, …).
+- `Components/Layout/` — `MainLayout` and `Sidebar`.
+- `Auth/` — `AuthEndpoints` (minimal-API login/register/logout) and `MockAuthEndpoints`
+  (Development only).
+- `Hubs/` — `NotificationHub` and `HubConnectionTracker`.
+- `Services/` — `NotificationPollerService`, a `BackgroundService` polling MongoDB on a
+  30-second interval (`SignalR:PollIntervalSeconds`).
+- Styling uses Blazor CSS isolation: `Foo.razor` pairs with `Foo.razor.css`.
 
 ## Key Patterns
 
-### ViewModels
-- Inherit from ViewModelBase (which extends ReactiveUI's ReactiveObject)
-- Implement ICardControlTemplate for card-based UI components
-- Use ReactiveUI's RaiseAndSetIfChanged for property binding
-- Support reactive commands and async operations
+### Blazor render modes
 
-### Data Access
-- Context classes inherit from NinetyNineContext base class
-- Support for both local (in-memory) and enterprise (SQL Server) database configurations
-- Entity Framework Code First approach with integrated security
-- Multiple context pattern for different deployment scenarios
+Static SSR is the default. Add `@rendermode InteractiveServer` only where the page genuinely
+needs it — currently four pages (`Games/Play`, `Matches/NewMatch`, `Matches/ConcurrentMatchPlay`,
+and the sidebar host). See the `blazor_form_patterns` memory file: `[SupplyParameterFromForm]`
+is for flat-scalar models in static SSR; a model with nested `List<T>` properties binds to `null`
+on the initial GET and needs `InteractiveServer` with a plain field instead.
 
-### Service Architecture
-- Comprehensive service interfaces with full async support
-- Event-driven communication between services (CurrentGameChanged, FrameCompleted, GameCompleted)
-- Built-in validation for game states and scoring logic
-- Statistics engine with leaderboards and performance tracking
+### Service results
 
-### Game Logic
-The application implements the official Ninety-Nine pool game rules:
-- 9 frames per game, maximum 11 points per frame (99 total)
-- Break bonus and ball count scoring system
-- Support for various table sizes and venue tracking
+Services return `ServiceResult` / `ServiceResult<T>` records carrying a stable PascalCase
+`ErrorCode` (`SelfFriendship`, `AlreadyFriends`, `CommunityNameTaken`, …) that UI code switches
+on, plus a default English `ErrorMessage` for logs and unstyled fallbacks. Do not throw for
+expected domain failures.
+
+### Profile visibility
+
+`Audience` (`Private=0, Friends=1, Communities=2, Public=3`) is compared against
+`ViewerRelationship` (`Self=0, Friend=1, CommunityMember=2, Public=3, Anonymous=-1`) as
+`(int)viewerRelationship <= (int)fieldAudience`. `GetProfileForViewerAsync` is the single read
+path for profile rendering and returns a `ViewerScopedPlayerProfile` with fields already gated.
+
+### Game logic
+
+Nine frames per game. Each legally pocketed ball scores 1 point **except the 9-ball, which
+scores 2** — so `Frame.BallCount` (which stores ball-derived *points*, not a literal count)
+maxes at 10, `Frame.FrameScore` at 11 with the break bonus, and `Game.TotalScore` at 99.
+The "Efren variant" (`Game.IsEfrenVariant`) removes ball-in-hand after the break and is scoped
+per-game. Consult the `poolplayer` agent for pool terminology and rules questions.
 
 ## File Naming Conventions
-- C# files use PascalCase
-- XAML files match their code-behind counterparts
-- ViewModels end with "ViewModel" suffix
-- Pages end with "Page" suffix
-- Controls end with "Control" suffix
 
-## Development Notes
+- C# files and Razor components use PascalCase.
+- `Foo.razor` pairs with `Foo.razor.css` (CSS isolation) and optionally `Foo.razor.cs`.
+- Repository interfaces are `I{Entity}Repository`; service interfaces are `I{Entity}Service`.
+- Mock data ships as a triplet: `mock-*.json`, `mock-*.schema.json`, and a validation test.
 
-### Known Issues
-- **Test Projects**: Test projects added but need model property alignment to run successfully
-- **Avalonia Version**: Using older Avalonia 0.10.13, should upgrade to latest stable for better .NET 8 support
+## Deployment
 
-### Build Configuration
-- **Trimming**: Uses `TrimMode=copyused` for Avalonia applications
-- **Debug Tools**: Avalonia.Diagnostics only included in Debug builds
-- **Platform Support**: Configured for Windows, Linux (X11), and macOS
+Production runs on an Azure Linux VM: Docker container built from [Dockerfile](Dockerfile)
+(SDK 8.0 build stage → `aspnet:8.0-alpine` runtime), image pushed to GHCR by
+`.github/workflows/deploy.yml`, backed by MongoDB Atlas. Infrastructure is Bicep
+([infra/main.bicep](infra/main.bicep)) with `scripts/provision-azure.sh`,
+`bootstrap-secrets.sh`, and `teardown-azure.sh`.
+
+- Runbook: [docs/deployment.md](docs/deployment.md)
+- System blueprint: [docs/architecture.md](docs/architecture.md)
+- Local setup: [docs/local-dev.md](docs/local-dev.md)
+- Health endpoint: `/healthz` (Mongo connectivity check)
+
+TLS is not yet configured — production is HTTP only. Google OAuth is deferred (TD-1); the
+config keys exist as forward-looking stubs and the pipeline writes a placeholder value.
 
 ## Development discipline — data model is the ground truth
 
@@ -149,15 +371,45 @@ Editing the Model layer or any JSON Schema file is a touchpoint that triggers an
 
 The discipline is: **don't change the model in isolation**. The downstream surface is broad enough that a missed touchpoint usually causes a silent integration failure, not a build break.
 
-## Friends & Communities (complete — v0.1.2)
+## Feature state
 
-Completed in Sprints 0–5 (tagged v0.1.2). Adds mutual friendships, player-owned communities, venue↔community affiliation, 4-tier profile audience model, admin roles, ownership transfer, leaderboard filters, in-app notifications, player blocking, and an activity log.
+Last tag is **v0.9.2**. Everything below has shipped.
 
-- **Planning documents** — [friends-communities-v1.md](docs/plans/friends-communities-v1.md) (Sprints 0–5, complete) and [v2-roadmap.md](docs/plans/v2-roadmap.md) (Sprints 6–10, approved).
-- **`Audience` enum** — `Private=0, Friends=1, Communities=2, Public=3` in `Player.cs`. Visibility check: `(int)viewerRelationship <= (int)fieldAudience`. Legacy bool flags removed in Sprint 6 S6.2.
-- **`ViewerRelationship` enum** — `Self=0, Friend=1, CommunityMember=2, Public=3, Anonymous=-1`. Resolution: Self → Friend → CommunityMember → Public → Anonymous.
-- **`GetProfileForViewerAsync`** — the single read path for profile rendering. Returns `ViewerScopedPlayerProfile` with gated fields.
-- **Collections** — `players`, `venues`, `games`, `friendships`, `friend_requests`, `communities`, `community_members`, `community_invitations`, `community_join_requests`, `ownership_transfers`, `notifications`, `player_blocks`.
-- **Services** — `IPlayerService`, `IFriendService`, `ICommunityService`, `INotificationService`, `IStatisticsService` (with community/friends filters), `IVenueService` (with affiliation).
-- **DataSeeder** — reconcile-based pattern (Sprint 6 S6.1). `CurrentPlayerSchemaVersion = 3`. Seeded players converge to template on every startup. Expiration sweep for stale pending items.
-- **Smoke tests** — §16–§21 in `docs/smoke-test-checklist.md`.
+| Area | Shipped in | Notes |
+| --- | --- | --- |
+| Friends, communities, audience model, notifications, blocking | v0.1.2 (Sprints 0–5) | [friends-communities-v1.md](docs/plans/friends-communities-v1.md) |
+| Play-screen redesign, correct 9-ball-worth-2 scoring | v0.3.x | Design handoff in `docs/design/` |
+| Efren variant | v0.4.x | Per-game flag, gold ring + rail-diamond visual, stats filter |
+| Concurrent 2–4 player matches | v0.5.x | `Match.Rotation`, `ConcurrentMatchPlay` dispatcher |
+| Mock dataset + schema validation | v0.6.x | Established the ground-truth discipline above |
+| About page, SignalR hub, polls/voting, user lifecycle | v0.7.x–v0.8.x | Sprints 6–10 of the v2 roadmap |
+| Hierarchical communities + Global root, player browse | v0.8.x | |
+| Per-discipline ratings, solo matches | v0.9.x | |
+| Azure deploy pipeline, beta-test accounts | untagged, post-v0.9.2 | 5 commits past the tag |
+
+**Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
+`communities`, `community_members`, `community_invitations`, `community_join_requests`,
+`ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`.
+
+**DataSeeder** — reconcile-based (Sprint 6 S6.1). `CurrentPlayerSchemaVersion = 3`. Seeded
+players converge to the template on every startup, including a password-drift heal pass.
+Expiration sweep runs for stale pending items.
+
+### Stale planning docs — read with care
+
+[docs/plans/v2-roadmap.md](docs/plans/v2-roadmap.md) still says *"Approved 2026-04-12 — Sprint 6
+next"* and its changelog stops at 2026-04-12, but Sprints 6–10 have all shipped. Its version
+milestones (v0.1.3 → v0.1.7) never matched the actual tags either. Treat the sprint *content*
+as accurate and the *status* as stale. The architectural decisions (AD-1 through AD-7) and the
+TD-1 backlog entry are still current.
+
+### Open defects
+
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-010. Only **DEF-010** (MailKit advisory
+GHSA-9j88-vvj5-vhgr) is marked Open. DEF-001's status line still reads "Partially fixed" but
+predates the S6.1 seeder reconcile rewrite — verify before acting on it.
+
+### Smoke tests
+
+[docs/smoke-test-checklist.md](docs/smoke-test-checklist.md), §16–§21 cover friends and
+communities; later sections cover the v2 sprints.
