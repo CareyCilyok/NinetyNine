@@ -34,12 +34,17 @@ public class BallPickerTests : TestContext
     }
 
     [Fact]
-    public void BallPicker_HasDialogRole_AndAccessibleName()
+    public void BallPicker_HasGroupRole_AndAccessibleName()
     {
         var cut = RenderComponent<BallPicker>();
 
         var root = cut.Find(".nn-ball-picker");
-        root.GetAttribute("role").Should().Be("dialog");
+
+        // Not role="dialog". A dialog role promises focus moves into the
+        // element and is trapped there; this is a non-modal disclosure
+        // popover anchored to the Ball button and does neither. The button
+        // carries aria-expanded, which is the correct disclosure contract.
+        root.GetAttribute("role").Should().Be("group");
         root.GetAttribute("aria-label").Should().Be("Balls pocketed picker");
     }
 

@@ -1,7 +1,22 @@
+@* The single front door for starting play.
+
+   "/play" is the canonical route. "/matches/new" and "/games/new" both land
+   here so older links, bookmarks and the sidebar keep working.
+
+   Games and Matches used to be sibling top-level concepts with their own
+   creation forms — a storage distinction surfaced as the first fork a player
+   had to navigate. Worse, both primary CTAs (hero and sidebar) pointed at the
+   MATCH form, so the most common case, playing alone, was reachable only via a
+   de-emphasised ghost link one page deeper: 6 page loads and 6 clicks against
+   3 and 4 for a two-player match. This page asks who is playing and routes to
+   the right service call itself. *@
+@page "/play"
 @page "/matches/new"
+@page "/games/new"
 @attribute [Authorize]
 @rendermode InteractiveServer
 @inject IMatchService MatchService
+@inject IGameService GameService
 @inject IVenueService VenueService
 @inject IFriendService FriendService
 @inject IPlayerRepository PlayerRepository
@@ -9,14 +24,15 @@
 @inject NavigationManager Navigation
 @using System.ComponentModel.DataAnnotations
 
-<PageTitle>New Match &mdash; NinetyNine</PageTitle>
+<PageTitle>Start playing &mdash; NinetyNine</PageTitle>
 
 <div class="nn-page nn-new-match-page">
     <div class="nn-new-match-page__inner">
         <header class="nn-new-match-page__header">
-            <h1 class="nn-new-match-page__title">Start a match</h1>
+            <h1 class="nn-new-match-page__title">Start playing</h1>
             <p class="nn-new-match-page__subtitle">
-                Solo or multi-player. Each player runs their own 9-frame game; multi-player matches alternate innings frame-by-frame.
+                On your own, head-to-head, or a group of up to four. Every player
+                runs their own nine frames.
             </p>
         </header>
 
@@ -58,9 +74,9 @@
                         is running it out from where the cue ball lies.
                     </p>
                     <p class="form-text nn-new-match-page__roster-solo-hint">
-                        <strong>Solo match?</strong> Just leave the opponent slot
-                        empty (or remove it) — you'll record your own 9-frame
-                        game with no opponent.
+                        <strong>Playing alone?</strong> Leave the opponent slot
+                        empty and you'll record your own nine frames — no match
+                        wrapper, same as any solo game in your history.
                     </p>
 
                     @* Seat 0: the creator (you) — fixed slot. *@
@@ -109,6 +125,50 @@
                     </div>
                 </fieldset>
 
+                @* ─ Format: head-to-head only ───────────────────────────── *@
+                @* Sequential rotation is defined for exactly two players, so
+                   this appears only when one opponent is seated. Solo has no
+                   opponent to race, and 3-4 players can only alternate innings. *@
+                @if (SeatedOpponentCount == 1)
+                {
+                    <fieldset class="form-group nn-new-match-page__format">
+                        <legend class="form-label">Format</legend>
+
+                        <InputRadioGroup @bind-Value="_model.PlayFormat" Name="_model.PlayFormat">
+                            <div class="nn-new-match-page__radio-group" role="radiogroup">
+                                @foreach (var option in _playFormats)
+                                {
+                                    var id = $"format-{option}";
+                                    <label class="nn-new-match-page__radio-option" for="@id">
+                                        <InputRadio id="@id" Value="@option" />
+                                        <span>@PlayFormatLabel(option)</span>
+                                    </label>
+                                }
+                            </div>
+                        </InputRadioGroup>
+
+                        <p class="form-text">@PlayFormatHint(_model.PlayFormat)</p>
+
+                        @if (_model.PlayFormat != PlayFormat.AlternatingInnings)
+                        {
+                            <div class="nn-new-match-page__format-target">
+                                <label class="form-label" for="format-target">
+                                    @(_model.PlayFormat == PlayFormat.RaceTo
+                                        ? "First to this many rounds"
+                                        : "Rounds played")
+                                </label>
+                                <InputNumber id="format-target" class="form-control"
+                                             @bind-Value="_model.Target" />
+                                <div class="form-text">
+                                    A round is one nine-frame game each; the higher
+                                    total takes it. Equal totals is a push and the
+                                    round is replayed.
+                                </div>
+                            </div>
+                        }
+                    </fieldset>
+                }
+
                 <div class="form-group">
                     <label class="form-label" for="venue">Venue</label>
                     <InputSelect id="venue" class="form-select"
@@ -121,21 +181,25 @@
                     </InputSelect>
                 </div>
 
-                <div class="form-group">
-                    <label class="form-label">Break method</label>
-                    <InputRadioGroup @bind-Value="_model.BreakMethod" Name="_model.BreakMethod">
-                        <div class="nn-new-match-page__radio-group" role="radiogroup">
-                            @foreach (var method in _breakMethods)
-                            {
-                                var id = $"break-{method}";
-                                <label class="nn-new-match-page__radio-option" for="@id">
-                                    <InputRadio id="@id" Value="@method" />
-                                    <span>@BreakMethodLabel(method)</span>
-                                </label>
-                            }
-                        </div>
-                    </InputRadioGroup>
-                </div>
+                @* Lagging, flipping and agreeing all need someone to do it with. *@
+                @if (SeatedOpponentCount > 0)
+                {
+                    <div class="form-group">
+                        <label class="form-label">Break method</label>
+                        <InputRadioGroup @bind-Value="_model.BreakMethod" Name="_model.BreakMethod">
+                            <div class="nn-new-match-page__radio-group" role="radiogroup">
+                                @foreach (var method in _breakMethods)
+                                {
+                                    var id = $"break-{method}";
+                                    <label class="nn-new-match-page__radio-option" for="@id">
+                                        <InputRadio id="@id" Value="@method" />
+                                        <span>@BreakMethodLabel(method)</span>
+                                    </label>
+                                }
+                            </div>
+                        </InputRadioGroup>
+                    </div>
+                }
 
                 <div class="form-group">
                     <label class="form-label" for="table-size">Table size</label>
@@ -143,6 +207,7 @@
                                  @bind-Value="_model.TableSize">
                         <option value="@TableSize.SixFoot">6 ft</option>
                         <option value="@TableSize.SevenFoot">7 ft</option>
+                        <option value="@TableSize.EightFoot">8 ft</option>
                         <option value="@TableSize.NineFoot">9 ft</option>
                         <option value="@TableSize.TenFoot">10 ft</option>
                     </InputSelect>
@@ -154,19 +219,25 @@
                                  @bind-Value="_model.TableNumber" />
                 </div>
 
-                <div class="form-group">
-                    <label class="form-label" for="stakes">For bragging rights (optional)</label>
-                    <InputText id="stakes" class="form-control"
-                               @bind-Value="_model.Stakes"
-                               placeholder="e.g., loser buys next round" />
-                    <div class="form-text">
-                        Private — only participants see this. Never shown publicly.
+                @* Stakes are between players; there is nobody to owe on a solo run. *@
+                @if (SeatedOpponentCount > 0)
+                {
+                    <div class="form-group">
+                        <label class="form-label" for="stakes">For bragging rights (optional)</label>
+                        <InputText id="stakes" class="form-control"
+                                   @bind-Value="_model.Stakes"
+                                   placeholder="e.g., loser buys next round" />
+                        <div class="form-text">
+                            Private — only participants see this. Never shown publicly.
+                        </div>
                     </div>
-                </div>
+                }
 
+                @* One button. The old "Start a solo game instead" ghost link was
+                   a second front door to a second creation form; solo is now a
+                   roster size, not a separate page. *@
                 <div class="nn-new-match-page__actions">
-                    <button type="submit" class="btn btn-primary">Start match</button>
-                    <a href="/games/new" class="btn btn-ghost">Start a solo game instead</a>
+                    <button type="submit" class="btn btn-primary">@SubmitLabel</button>
                 </div>
             </EditForm>
         }
@@ -201,12 +272,67 @@
     private bool CanRemoveSeat =>
         _model.OpponentSeats.Count > MinOpponents;
 
+    /// <summary>
+    /// How a head-to-head pair wants to play. Maps onto the domain's
+    /// <see cref="MatchRotation"/> + <see cref="MatchFormat"/> pair, which the
+    /// form deliberately does not expose as two separate questions — players
+    /// think "race to 5", not "Sequential rotation, RaceTo format".
+    /// </summary>
+    private enum PlayFormat
+    {
+        /// <summary>Concurrent rotation: both run nine frames, alternating innings.</summary>
+        AlternatingInnings = 0,
+
+        /// <summary>Sequential rotation, RaceTo format: first to N rounds.</summary>
+        RaceTo = 1,
+
+        /// <summary>Sequential rotation, BestOf format: majority of N rounds.</summary>
+        BestOf = 2,
+    }
+
+    private static readonly PlayFormat[] _playFormats =
+    [
+        PlayFormat.AlternatingInnings,
+        PlayFormat.RaceTo,
+        PlayFormat.BestOf,
+    ];
+
+    private static string PlayFormatLabel(PlayFormat f) => f switch
+    {
+        PlayFormat.AlternatingInnings => "Alternating innings",
+        PlayFormat.RaceTo => "Race to",
+        PlayFormat.BestOf => "Best of",
+        _ => f.ToString(),
+    };
+
+    private static string PlayFormatHint(PlayFormat f) => f switch
+    {
+        PlayFormat.AlternatingInnings =>
+            "One nine-frame game each, played frame-by-frame on the same device. Highest total wins.",
+        PlayFormat.RaceTo =>
+            "Play rounds until someone reaches the target. The classic pool-room race.",
+        PlayFormat.BestOf =>
+            "A fixed number of rounds; whoever takes the majority wins.",
+        _ => "",
+    };
+
     private static readonly BreakMethod[] _breakMethods =
     [
         BreakMethod.Lagged,
         BreakMethod.CoinFlip,
         BreakMethod.MutualAgreement,
     ];
+
+    /// <summary>Opponent rows that actually have a player chosen.</summary>
+    private int SeatedOpponentCount =>
+        _model.OpponentSeats.Count(s => s.PlayerId != Guid.Empty);
+
+    private string SubmitLabel => SeatedOpponentCount switch
+    {
+        0 => "Start playing",
+        1 => "Start match",
+        _ => "Start group match",
+    };
 
     private static string BreakMethodLabel(BreakMethod m) => m switch
     {
@@ -285,6 +411,58 @@
             return;
         }
 
+        // ── Solo: a bare Game, no Match wrapper ──────────────────────────────
+        // Deliberately StartNewGameAsync rather than a one-player concurrent
+        // match. A solo run has always been stored as a plain Game, and the
+        // history, stats and rating queries all read Games — wrapping it in a
+        // Match now would change the shape of existing solo play for no gain.
+        if (setups.Count == 1)
+        {
+            var game = await GameService.StartNewGameAsync(
+                playerId: _creatorId,
+                venueId: _model.VenueId,
+                tableSize: _model.TableSize,
+                isEfrenVariant: _model.CreatorEfren);
+
+            Navigation.NavigateTo($"/games/{game.GameId}/play");
+            return;
+        }
+
+        // ── Head-to-head with a race/best-of format: Sequential rotation ─────
+        if (setups.Count == 2 && _model.PlayFormat != PlayFormat.AlternatingInnings)
+        {
+            var format = _model.PlayFormat == PlayFormat.RaceTo
+                ? MatchFormat.RaceTo
+                : MatchFormat.BestOf;
+
+            if (_model.Target < 2)
+            {
+                _errorMessage = "A race or best-of needs a target of at least 2 rounds.";
+                return;
+            }
+
+            var sequential = await MatchService.CreateMatchAsync(
+                creatorPlayerId: _creatorId,
+                opponentPlayerId: setups[1].PlayerId,
+                venueId: _model.VenueId,
+                tableSize: _model.TableSize,
+                format: format,
+                target: _model.Target,
+                breakMethod: _model.BreakMethod,
+                tableNumber: _model.TableNumber,
+                stakes: _model.Stakes);
+
+            if (!sequential.Success)
+            {
+                _errorMessage = sequential.ErrorMessage ?? "Could not create the match.";
+                return;
+            }
+
+            Navigation.NavigateTo($"/matches/{sequential.Value!.MatchId}/play");
+            return;
+        }
+
+        // ── Everything else: alternating innings ─────────────────────────────
         var result = await MatchService.CreateConcurrentMatchAsync(
             creatorPlayerId: _creatorId,
             players: setups,
@@ -313,6 +491,19 @@
         public TableSize TableSize { get; set; } = TableSize.SevenFoot;
         public int? TableNumber { get; set; }
         public string? Stakes { get; set; }
+
+        /// <summary>
+        /// Head-to-head format. Ignored for solo and for 3-4 players, both of
+        /// which can only be alternating innings.
+        /// </summary>
+        public PlayFormat PlayFormat { get; set; } = PlayFormat.AlternatingInnings;
+
+        /// <summary>
+        /// Rounds target for RaceTo / BestOf. 5 is the most common pool-room
+        /// race; the service floors this at 2.
+        /// </summary>
+        [Range(2, 21, ErrorMessage = "Pick a target between 2 and 21 rounds.")]
+        public int Target { get; set; } = 5;
     }
 
     private sealed class OpponentSeatModel

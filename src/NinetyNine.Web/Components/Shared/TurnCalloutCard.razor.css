@@ -143,24 +143,73 @@
 }
 
 /* -------------------------------------------------------------------
-   RESPONSIVE — drop the ball pair below the headline on narrow widths
-   so the Finish button stays full-width and reachable.
+   RESPONSIVE — portrait phone.
+
+   This block was written when the action row held three things: the ball
+   pair, Scratch break, and Finish. It now holds four (Undo was added) and
+   Finish carries its pending delta, so the label grew from "Finish frame 4"
+   to "Finish frame 4 · no score". At 390px that overflowed the row and
+   pushed the PRIMARY ACTION off the right edge of the screen — unreachable
+   on the exact device this surface exists for.
    ------------------------------------------------------------------- */
 
 @media (max-width: 599.98px) {
     .nn-turn-callout {
         flex-direction: column;
-        align-items: flex-start;
-        padding: var(--nn-space-4);
+        align-items: stretch;
+        padding: var(--nn-space-3);
+        gap: var(--nn-space-3);
+    }
+
+    /* On a phone this card was spending roughly 40% of the screen on an
+       eyebrow, a headline and two lines of instructions, pushing the rack —
+       the thing you actually touch — toward the bottom. The frame number is
+       the only part worth that space. */
+    .nn-turn-callout__helper {
+        display: none;
+    }
+
+    .nn-turn-callout__eyebrow {
+        font-size: 0.6875rem;
+    }
+
+    .nn-turn-callout__headline {
+        font-size: var(--nn-text-lg);
+    }
+
+    /* flex-basis applies to the MAIN axis. Once the card stacks to a column,
+       the copy block's `flex: 1 1 18rem` became an 18rem (288px) MINIMUM
+       HEIGHT, opening a dead gap between the helper text and the actions. */
+    .nn-turn-callout__copy {
+        flex: 0 0 auto;
+    }
+
+    /* Decorative (aria-hidden) and redundant — the headline already reads
+       "Frame 4 of 9". At 390px the pair costs ~116px the actions need. */
+    .nn-turn-callout__balls {
+        display: none;
     }
 
     .nn-turn-callout__action {
         width: 100%;
-        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: var(--nn-space-2);
+    }
+
+    /* Undo and Scratch share the upper row; Finish takes a full-width row
+       of its own BELOW them, which also puts the primary action in the
+       bottom-third thumb arc rather than the top of the card. */
+    .nn-turn-callout__scratch {
+        order: 1;
+        flex: 1 1 auto;
+        text-align: center;
+        justify-content: center;
+        border: 1px solid var(--nn-border-subtle);
     }
 
     .nn-turn-callout__finish {
-        flex: 1 1 auto;
+        order: 2;
+        flex: 1 0 100%;
         justify-content: center;
     }
 }

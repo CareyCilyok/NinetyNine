@@ -1,0 +1,171 @@
+@*
+    FrameRack — the portrait scoring surface for one frame.
+
+    WHY THIS EXISTS
+    ---------------
+    Below 768px the app previously had no scoring controls at all. The
+    9-column .sc-grid that hosts every Break toggle and Ball button is
+    display:none there, and the mobile branch was read-only by its own
+    docstring — so a phone in portrait, which is the device this app is
+    used on, could not score a game. The only reachable button committed
+    the frame as zero.
+
+    DESIGN CONSTRAINT
+    -----------------
+    This is operated at a pool table, one-handed, holding a cue, under a
+    bright table light with dim surroundings, with an opponent waiting.
+    Two properties follow from that and drive everything here:
+
+      1. NOTHING MOVES. Ball 1 is always top-left, ball 9 always
+         bottom-right, the Break toggle is always the full-width bar above
+         the rack. The desktop grid walks the active cell left-to-right
+         across nine columns, so no control is ever twice in the same
+         place and muscle memory is structurally impossible. A fixed rack
+         is the fix.
+
+      2. TARGETS ARE BIG. Three columns across a phone gives roughly 110px
+         per ball — comfortably past the 44px floor, and sized for a
+         chalky finger rather than a mouse.
+
+    Frame commit lives in TurnCalloutCard (Finish / Undo / Scratch break),
+    which sits above this on the page and shows the pending delta.
+
+    Parameters
+        BreakBonus     : did the player pocket on the break
+        BallsPocketed  : set of pocketed ball numbers (1-9)
+        Disabled       : true while the parent is persisting
+        OnBreakToggle  : Break bar tapped
+        OnBallToggle   : a ball tapped, with its number
+        OnBallsClear   : Clear tapped
+        OnBreakAndRun  : Break & run tapped — fills a perfect frame
+*@
+
+<div class="nn-rack" role="group" aria-label="Score this frame">
+
+    @* Break bar. Full width and first, because it is the one input tied to
+       a specific moment — the break — and asking for it after the balls
+       would invert the order of play. *@
+    <button type="button"
+            class="@BreakButtonClass"
+            disabled="@Disabled"
+            aria-pressed="@(BreakBonus ? "true" : "false")"
+            aria-label="Pocketed a ball on the break. Worth 1 bonus point."
+            @onclick="HandleBreakToggle">
+        <span class="nn-rack__break-mark" aria-hidden="true">
+            @if (BreakBonus)
+            {
+                <svg viewBox="0 0 12 12" width="14" height="14" fill="none"
+                     stroke="currentColor" stroke-width="2.4"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.5 6L5 8.5L9.5 3.5" />
+                </svg>
+            }
+        </span>
+        <span class="nn-rack__break-label">Pocketed on the break</span>
+        <span class="nn-rack__break-worth" aria-hidden="true">+1</span>
+    </button>
+
+    @* The rack. Fixed 3x3, ascending left-to-right, top-to-bottom. *@
+    <div class="nn-rack__balls" role="group" aria-label="Balls pocketed">
+        @for (int n = 1; n <= 9; n++)
+        {
+            var ball = n;
+            var isSelected = BallsPocketed?.Contains(ball) == true;
+
+            <button type="button"
+                    class="@BallButtonClass(isSelected)"
+                    disabled="@Disabled"
+                    aria-pressed="@(isSelected ? "true" : "false")"
+                    aria-label="@BallAriaLabel(ball, isSelected)"
+                    @onclick="() => HandleBallToggle(ball)">
+                <PoolBall Number="@ball" Size="64" Dim="@(!isSelected)" />
+
+                @* The 9 scores 2, every other ball scores 1. That rule is
+                   invisible anywhere else in the UI, and it is the single
+                   most common source of a wrong total. *@
+                @if (ball == 9)
+                {
+                    <span class="nn-rack__worth" aria-hidden="true">×2</span>
+                }
+
+                @if (isSelected)
+                {
+                    <span class="nn-rack__check" aria-hidden="true">
+                        <svg viewBox="0 0 12 12" width="12" height="12" fill="none"
+                             stroke="currentColor" stroke-width="2.6"
+                             stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2.5 6L5 8.5L9.5 3.5" />
+                        </svg>
+                    </span>
+                }
+            </button>
+        }
+    </div>
+
+    <div class="nn-rack__actions">
+        <button type="button"
+                class="nn-rack__action"
+                disabled="@(Disabled || !HasAnyInput)"
+                aria-label="Clear everything entered for this frame"
+                @onclick="HandleClear">
+            Clear
+        </button>
+        <button type="button"
+                class="nn-rack__action nn-rack__action--run"
+                disabled="@Disabled"
+                aria-label="Break and run — pocketed on the break and ran all nine balls, a perfect 11-point frame"
+                @onclick="HandleBreakAndRun">
+            Break &amp; run
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public bool BreakBonus { get; set; }
+    [Parameter] public IReadOnlySet<int>? BallsPocketed { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public EventCallback OnBreakToggle { get; set; }
+    [Parameter] public EventCallback<int> OnBallToggle { get; set; }
+    [Parameter] public EventCallback OnBallsClear { get; set; }
+    [Parameter] public EventCallback OnBreakAndRun { get; set; }
+
+    private bool HasAnyInput => BreakBonus || (BallsPocketed?.Count ?? 0) > 0;
+
+    private string BreakButtonClass =>
+        BreakBonus ? "nn-rack__break nn-rack__break--on" : "nn-rack__break";
+
+    private static string BallButtonClass(bool isSelected) =>
+        isSelected ? "nn-rack__ball nn-rack__ball--on" : "nn-rack__ball";
+
+    private static string BallAriaLabel(int ball, bool isSelected)
+    {
+        var worth = ball == 9 ? "worth 2 points" : "worth 1 point";
+        var state = isSelected ? "pocketed" : "not pocketed";
+        return $"Ball {ball}, {worth}, {state}";
+    }
+
+    private async Task HandleBreakToggle()
+    {
+        if (Disabled) return;
+        if (OnBreakToggle.HasDelegate) await OnBreakToggle.InvokeAsync();
+    }
+
+    private async Task HandleBallToggle(int ballNumber)
+    {
+        if (Disabled) return;
+        if (OnBallToggle.HasDelegate) await OnBallToggle.InvokeAsync(ballNumber);
+    }
+
+    private async Task HandleClear()
+    {
+        if (Disabled) return;
+        if (OnBallsClear.HasDelegate) await OnBallsClear.InvokeAsync();
+    }
+
+    private async Task HandleBreakAndRun()
+    {
+        if (Disabled) return;
+        if (OnBreakAndRun.HasDelegate) await OnBreakAndRun.InvokeAsync();
+    }
+}

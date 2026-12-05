@@ -8,12 +8,80 @@
     <meta name="theme-color" content="#141719" />
     <title>NinetyNine</title>
     <base href="/" />
+
+    @* Typefaces. theme.css has always named three font roles and the app
+       shipped none of them — no @@font-face, no font binaries, no webfont
+       link — so --nn-font-mono's "JetBrains Mono" silently fell through to
+       whatever monospace the OS supplied and the score card looked different
+       on every platform. Three faces for the three declared roles:
+         Archivo        -> --nn-font-display (headings, scoreboard voice)
+         Manrope        -> --nn-font-sans    (UI and body)
+         JetBrains Mono -> --nn-font-mono    (scores, tabular figures)
+       Loaded from Google Fonts rather than vendored: one reversible line
+       against a binary drop this pass could not visually verify. Vendoring
+       them under wwwroot/lib, matching how SignalR is handled here, is the
+       follow-up. *@
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" />
+
     <link rel="stylesheet" href="css/theme.css" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="NinetyNine.Web.styles.css" />
     <HeadOutlet />
 </head>
 <body>
+    @* Blazor's reconnect UI. Supplying this element replaces the framework's
+       unbranded white default, which is what a player saw over this dark app
+       whenever the circuit dropped.
+
+       The trigger in practice is not bad wifi — it is the phone locking.
+       Screens sleep in 30-60 seconds and a player comes back after a rack,
+       well past the stock DisconnectedCircuitRetentionPeriod. Completed
+       frames are already persisted server-side by RecordFrameAsync, so the
+       reassurance below is accurate: at most the current unfinished frame's
+       taps are lost, never the game.
+
+       Blazor toggles components-reconnect-{show,hide,failed,rejected} on this
+       element; the CSS in app.css reveals the matching message. *@
+    <div id="components-reconnect-modal" class="nn-reconnect">
+        <div class="nn-reconnect__panel" role="status" aria-live="polite">
+            <div class="nn-reconnect__state nn-reconnect__state--show">
+                <span class="nn-reconnect__spinner" aria-hidden="true"></span>
+                <p class="nn-reconnect__title">Reconnecting&hellip;</p>
+                <p class="nn-reconnect__body">
+                    Every frame you finished is saved. Only the frame you are
+                    part-way through could be lost.
+                </p>
+            </div>
+
+            <div class="nn-reconnect__state nn-reconnect__state--failed">
+                <p class="nn-reconnect__title">Connection lost</p>
+                <p class="nn-reconnect__body">
+                    Your finished frames are safe on the server.
+                </p>
+                <button type="button"
+                        class="nn-reconnect__button"
+                        onclick="window.Blazor.reconnect()">
+                    Try again
+                </button>
+            </div>
+
+            <div class="nn-reconnect__state nn-reconnect__state--rejected">
+                <p class="nn-reconnect__title">Session expired</p>
+                <p class="nn-reconnect__body">
+                    Reload to pick the game back up from your last finished frame.
+                </p>
+                <button type="button"
+                        class="nn-reconnect__button"
+                        onclick="location.reload()">
+                    Reload
+                </button>
+            </div>
+        </div>
+    </div>
+
     <Routes />
     <script src="_framework/blazor.web.js"></script>
     <script src="lib/signalr/signalr.min.js"></script>

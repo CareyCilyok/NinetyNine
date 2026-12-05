@@ -18,14 +18,28 @@
     filter: grayscale(0.7) opacity(0.45);
 }
 
-/* Inner number disc — viewBox-coordinate font sizing scales with Size. */
+/* Inner number disc — viewBox-coordinate font sizing scales with Size.
+   The value is in USER UNITS, not rendered pixels: actual size is
+   font-size x (Size / 40). At the score grid's Size="22" the old 11 units
+   rendered at 6.05px, well under any legibility floor. 15 units puts the
+   same numeral at 8.25px there and scales up everywhere else.
+
+   This numeral is not decoration. Ball pigments alone do not survive a
+   colour-vision deficiency — the 3 (#b8211b) and 6 (#0b6b3a) sit at roughly
+   1.03:1 against each other — so the digit is the only reliable identity the
+   component carries. paint-order + a light stroke keep it readable where the
+   disc picks up shading from the sphere gradient above it. */
 .nn-pool-ball__number {
     font-family: var(--nn-font-mono);
     font-weight: 700;
-    font-size: 11px;
+    font-size: 15px;
     line-height: 1;
-    letter-spacing: -0.02em;
-    fill: #1a1208;
+    letter-spacing: -0.04em;
+    fill: #14100a;
+    paint-order: stroke fill;
+    stroke: #fdfbf4;
+    stroke-width: 1.1;
+    stroke-linejoin: round;
     user-select: none;
 }
 

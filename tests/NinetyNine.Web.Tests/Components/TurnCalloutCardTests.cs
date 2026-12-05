@@ -49,8 +49,11 @@ public class TurnCalloutCardTests : TestContext
         var cut = RenderComponent<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 5));
 
+        // The label now carries the consequence as well as the frame. A screen
+        // reader user tabbing to this button hears what committing will score
+        // before they commit it, which is the whole point of surfacing it.
         cut.Find(".nn-turn-callout__finish").GetAttribute("aria-label")
-            .Should().Be("Finish frame 5");
+            .Should().Be("Finish frame 5, scoring no points");
     }
 
     [Fact]
@@ -106,9 +109,13 @@ public class TurnCalloutCardTests : TestContext
         var cut = RenderComponent<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1));
 
+        // Asserts the two concepts, not two literal control names. The copy
+        // used to say "Tap Break… tap Ball", naming buttons that are
+        // display:none in portrait — so it instructed phone users to use
+        // controls that were not on their screen.
         var helper = cut.Find(".nn-turn-callout__helper").TextContent;
-        helper.Should().Contain("Break");
-        helper.Should().Contain("Ball");
+        helper.Should().Contain("balls");
+        helper.Should().Contain("break");
     }
 
     [Fact]
@@ -284,5 +291,153 @@ public class TurnCalloutCardTests : TestContext
 
         cut.Find(".nn-turn-callout__scratch").HasAttribute("disabled")
             .Should().BeFalse();
+    }
+
+    // ─── Pending-points disclosure ────────────────────────────────────────────
+    //
+    // The Finish button used to commit whatever was in the buffer without ever
+    // saying what that was, so a frame worth nothing landed silently. A zero
+    // frame is legal in 99 (dry break, then a miss), so the fix is disclosure
+    // rather than a disabled control.
+
+    [Fact]
+    public void TurnCallout_ZeroPendingPoints_FinishButtonSaysNoScore()
+    {
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 1)
+            .Add(x => x.PendingPoints, 0));
+
+        cut.Find(".nn-turn-callout__finish").TextContent
+            .Should().Contain("no score",
+                "a frame that will score nothing has to say so before it commits");
+    }
+
+    [Fact]
+    public void TurnCallout_NonZeroPendingPoints_FinishButtonShowsDelta()
+    {
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 1)
+            .Add(x => x.PendingPoints, 7));
+
+        cut.Find(".nn-turn-callout__finish").TextContent
+            .Should().Contain("+7");
+    }
+
+    [Fact]
+    public void TurnCallout_PendingPoints_AreAnnouncedInAriaLabel()
+    {
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 3)
+            .Add(x => x.PendingPoints, 4));
+
+        cut.Find(".nn-turn-callout__finish").GetAttribute("aria-label")
+            .Should().Be("Finish frame 3, scoring 4 points");
+    }
+
+    // ─── Busy gating (double-tap protection) ──────────────────────────────────
+
+    [Fact]
+    public void TurnCallout_Busy_DisablesFinishAndScratch()
+    {
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 1)
+            .Add(x => x.Busy, true));
+
+        cut.Find(".nn-turn-callout__finish").HasAttribute("disabled")
+            .Should().BeTrue();
+        cut.Find(".nn-turn-callout__scratch").HasAttribute("disabled")
+            .Should().BeTrue("a second tap mid-commit would score the next frame");
+    }
+
+    [Fact]
+    public void TurnCallout_Busy_SuppressesFinishEvent()
+    {
+        bool fired = false;
+
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 1)
+            .Add(x => x.Busy, true)
+            .Add(x => x.OnFinishFrame, EventCallback.Factory.Create(this, () => fired = true)));
+
+        // bUnit's Click() bypasses native disabled gating, so the handler itself
+        // must reject the call — same contract as the CanFinish=false case.
+        cut.Find(".nn-turn-callout__finish").Click();
+
+        fired.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TurnCallout_Busy_SuppressesScratchEvent()
+    {
+        bool fired = false;
+
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 1)
+            .Add(x => x.Busy, true)
+            .Add(x => x.OnScratchOnBreak, EventCallback.Factory.Create(this, () => fired = true)));
+
+        cut.Find(".nn-turn-callout__scratch").Click();
+
+        fired.Should().BeFalse();
+    }
+
+    // ─── Undo ─────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void TurnCallout_CanUndoFalse_RendersNoUndoButton()
+    {
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 3)
+            .Add(x => x.CanUndo, false));
+
+        cut.FindAll(".nn-turn-callout__scratch").Should().HaveCount(1,
+            "with undo unavailable only the Scratch button uses this class");
+    }
+
+    [Fact]
+    public void TurnCallout_CanUndoTrue_RendersUndoButtonForPreviousFrame()
+    {
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 3)
+            .Add(x => x.CanUndo, true));
+
+        var buttons = cut.FindAll(".nn-turn-callout__scratch");
+        buttons.Should().HaveCount(2);
+        buttons[0].TextContent.Should().Contain("Undo frame 2",
+            "undo reopens the frame just committed, not the current one");
+    }
+
+    [Fact]
+    public void TurnCallout_ClickingUndo_FiresOnUndo_AndNotFinish()
+    {
+        bool undoFired = false;
+        bool finishFired = false;
+
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 4)
+            .Add(x => x.CanUndo, true)
+            .Add(x => x.OnUndo, EventCallback.Factory.Create(this, () => undoFired = true))
+            .Add(x => x.OnFinishFrame, EventCallback.Factory.Create(this, () => finishFired = true)));
+
+        cut.FindAll(".nn-turn-callout__scratch")[0].Click();
+
+        undoFired.Should().BeTrue();
+        finishFired.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TurnCallout_Undo_SuppressedWhenBusy()
+    {
+        bool fired = false;
+
+        var cut = RenderComponent<TurnCalloutCard>(p => p
+            .Add(x => x.FrameNumber, 4)
+            .Add(x => x.CanUndo, true)
+            .Add(x => x.Busy, true)
+            .Add(x => x.OnUndo, EventCallback.Factory.Create(this, () => fired = true)));
+
+        cut.FindAll(".nn-turn-callout__scratch")[0].Click();
+
+        fired.Should().BeFalse();
     }
 }

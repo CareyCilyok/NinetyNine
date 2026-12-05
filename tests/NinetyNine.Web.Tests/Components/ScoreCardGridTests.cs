@@ -57,8 +57,8 @@ public class Redesigned_ScoreCardGridTests : TestContext
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
-        // Each FrameCell renders a [role='gridcell'] element
-        var cells = cut.FindAll("[role='gridcell']");
+        // Each FrameCell renders a [role='listitem'] element
+        var cells = cut.FindAll("[role='listitem']");
         cells.Should().HaveCount(9, "score card always has exactly 9 frame columns");
     }
 
@@ -70,7 +70,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
             .Add(x => x.Game, (Game?)null)
             .Add(x => x.Mode, ScoreCardMode.View));
 
-        cut.FindAll("[role='gridcell']").Should().BeEmpty(
+        cut.FindAll("[role='listitem']").Should().BeEmpty(
             "null game should not render any frame cells");
     }
 
@@ -88,7 +88,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
             .Add(x => x.Mode, ScoreCardMode.Edit));
 
         // The active FrameCell should carry frame-cell-active
-        var cells = cut.FindAll("[role='gridcell']");
+        var cells = cut.FindAll("[role='listitem']");
         cells.Any(c => c.ClassList.Contains("frame-cell-active"))
             .Should().BeTrue("the active frame must carry the frame-cell-active CSS modifier");
     }
@@ -101,7 +101,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
-        var cells = cut.FindAll("[role='gridcell']");
+        var cells = cut.FindAll("[role='listitem']");
         var completedCells = cells.Where(c => c.ClassList.Contains("frame-cell-completed")).ToList();
         completedCells.Should().HaveCount(3, "exactly 3 completed frames should have the completed CSS modifier");
     }
@@ -115,7 +115,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
-        var cells = cut.FindAll("[role='gridcell']");
+        var cells = cut.FindAll("[role='listitem']");
         // Frames 4-9 (index 3-8) should have neither class
         for (int i = 3; i <= 8; i++)
         {

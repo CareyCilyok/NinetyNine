@@ -40,9 +40,14 @@
        so the hero runs edge-to-edge of the main pane. These values
        must match MainLayout.razor.css: 16 / 20 / 24 / 32 across
        breakpoints. */
-    margin: calc(var(--nn-space-4) * -1) calc(var(--nn-space-4) * -1) var(--nn-space-8);
+    margin: calc(var(--nn-space-4) * -1) calc(var(--nn-space-4) * -1) var(--nn-space-5);
 
-    min-height: 48vh;
+    /* Was 48/58/62vh with 4-5rem of inner padding, which pushed the quick
+       links and everything below them off-screen and forced the reader to
+       scroll to reach the actual controls. A hero is an introduction, not a
+       screenful. Sized so the CTAs AND the quick-link grid land above the
+       fold on a laptop. */
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -87,15 +92,15 @@
 
 @media (min-width: 768px) {
     .nn-home__hero {
-        margin: calc(var(--nn-space-5) * -1) calc(var(--nn-space-5) * -1) var(--nn-space-9);
-        min-height: 58vh;
+        margin: calc(var(--nn-space-5) * -1) calc(var(--nn-space-5) * -1) var(--nn-space-6);
+        min-height: 0;
     }
 }
 
 @media (min-width: 1200px) {
     .nn-home__hero {
-        margin: calc(var(--nn-space-6) * -1) calc(var(--nn-space-6) * -1) var(--nn-space-10);
-        min-height: 62vh;
+        margin: calc(var(--nn-space-6) * -1) calc(var(--nn-space-6) * -1) var(--nn-space-6);
+        min-height: 0;
     }
 }
 
@@ -105,7 +110,7 @@
     width: 100%;
     max-width: 760px;
     margin-inline: auto;
-    padding: var(--nn-space-9) var(--nn-space-5);
+    padding: var(--nn-space-5) var(--nn-space-5);
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -115,7 +120,7 @@
 
 @media (min-width: 768px) {
     .nn-home__hero-inner {
-        padding: var(--nn-space-10) var(--nn-space-6);
+        padding: var(--nn-space-6) var(--nn-space-6);
     }
 }
 
@@ -139,7 +144,10 @@
     letter-spacing: -0.02em;
     line-height: 1.02;
     /* Fluid display size: 2.75rem → 5.5rem across viewports. */
-    font-size: clamp(2.75rem, 2rem + 4vw, 5.5rem);
+    /* Was clamp(2.75rem, 2rem + 4vw, 5.5rem) — ~83px at a 1280 viewport.
+       An app the user is already signed into does not need its own name at
+       display size; that space belongs to the things they came to do. */
+    font-size: clamp(1.75rem, 1.25rem + 1.6vw, 3rem);
     color: var(--nn-text-primary);
     text-shadow: 0 2px 24px rgba(0, 0, 0, 0.7);
 }
@@ -237,8 +245,10 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--nn-space-2);
-    min-height: calc(var(--nn-touch-target) * 3);
-    padding: var(--nn-space-5);
+    /* Floor was 3x the touch target (132px) plus 2rem padding, so five
+       cards could not fit a laptop screen alongside the hero. */
+    min-height: calc(var(--nn-touch-target) * 1.6);
+    padding: var(--nn-space-4);
     background-color: var(--nn-surface-raised);
     border: 1px solid var(--nn-border-default);
     border-radius: var(--nn-radius-lg);

@@ -33,6 +33,13 @@
 }
 
 html {
+  /* Pin the document to the viewport. The app shell owns its own scroll
+     region (.nn-layout__content); the WINDOW must never scroll. Height +
+     overflow live here rather than only on .nn-layout so no sibling of the
+     shell — an error banner, the reconnect modal — can push the document
+     past the viewport and hand the scrollbar back to the browser. */
+  height: 100%;
+  overflow: hidden;
   font-family: var(--nn-font-sans);
   font-size: 16px;
   line-height: 1.55;
@@ -44,8 +51,11 @@ html {
 
 body {
   margin: 0;
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* Was `min-height: 100dvh` on a flex column, which sizes body to AT LEAST
+     the viewport and then grows — so the shell plus any sibling overflowed
+     and the window scrolled. Fixed height + hidden overflow instead. */
+  height: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background-color: var(--nn-bg-primary);
@@ -1054,7 +1064,147 @@ select:disabled {
 }
 
 /* =====================================================================
-   20. Print styles — readable paper for printed score cards.
+   20. Empty states — canonical, global.
+   ---------------------------------------------------------------------
+   .nn-empty-state__heading / __body are used by Communities/Index,
+   Friends/Index, Stats/Leaderboard and Stats/MyStats, but were only ever
+   DEFINED inside the Games/List and Games/New scoped stylesheets. Blazor
+   CSS isolation rewrites those to [b-xxxxxxxxxx]-attributed selectors, so
+   they never applied anywhere else and those four pages rendered their
+   empty states with browser defaults.
+
+   Defined here so every page gets them. Games/List and Games/New keep
+   their own scoped copies, which still win on specificity — their look is
+   unchanged. Those two copies have already drifted from each other
+   (1.5rem/700 vs 1.25rem/600), so folding them into this one belongs with
+   the wider component-consolidation pass, not here.
+   ===================================================================== */
+
+.nn-empty-state__heading {
+  color: var(--nn-text-primary);
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 0;
+}
+
+.nn-empty-state__body {
+  color: var(--nn-text-secondary);
+  max-width: 28rem;
+  margin-bottom: 0;
+}
+
+.nn-empty-state__img {
+  width: 100%;
+  max-width: 24rem;
+  border-radius: var(--nn-radius-lg);
+  object-fit: cover;
+  opacity: 0.75;
+  box-shadow: var(--nn-shadow-md);
+}
+
+/* =====================================================================
+   21. Reconnect overlay.
+   ---------------------------------------------------------------------
+   Styles the #components-reconnect-modal element declared in App.razor.
+   Blazor adds exactly one of components-reconnect-{show,failed,rejected}
+   to that element and components-reconnect-hide when the circuit is back;
+   each state reveals its own panel and hides the rest.
+
+   Hidden by default so the element never flashes on a healthy load.
+   ===================================================================== */
+
+.nn-reconnect {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--nn-space-4);
+  background: rgba(10, 12, 14, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.nn-reconnect.components-reconnect-show,
+.nn-reconnect.components-reconnect-failed,
+.nn-reconnect.components-reconnect-rejected {
+  display: flex;
+}
+
+.nn-reconnect.components-reconnect-hide {
+  display: none;
+}
+
+.nn-reconnect__panel {
+  width: min(24rem, 100%);
+  padding: var(--nn-space-5);
+  text-align: center;
+  background-color: var(--nn-bg-secondary);
+  color: var(--nn-text-primary);
+  border: 1px solid var(--nn-border-subtle);
+  border-radius: var(--nn-radius-lg);
+  box-shadow: var(--nn-shadow-lg);
+}
+
+/* Only the state matching the parent's class is shown. */
+.nn-reconnect__state { display: none; }
+
+.components-reconnect-show    .nn-reconnect__state--show,
+.components-reconnect-failed  .nn-reconnect__state--failed,
+.components-reconnect-rejected .nn-reconnect__state--rejected {
+  display: block;
+}
+
+.nn-reconnect__title {
+  font-family: var(--nn-font-display);
+  font-size: var(--nn-text-lg);
+  font-weight: 700;
+  line-height: var(--nn-leading-tight);
+  margin: 0 0 var(--nn-space-2);
+}
+
+.nn-reconnect__body {
+  font-size: var(--nn-text-sm);
+  line-height: var(--nn-leading-normal);
+  color: var(--nn-text-secondary);
+  margin: 0;
+}
+
+.nn-reconnect__button {
+  margin-top: var(--nn-space-4);
+  min-height: var(--nn-touch-target);
+  min-width: var(--nn-touch-target);
+  padding: 0 var(--nn-space-4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--nn-text-on-accent);
+  background-color: var(--nn-accent-gold);
+  border: 1px solid var(--nn-accent-gold);
+  border-radius: var(--nn-radius-md);
+  cursor: pointer;
+}
+
+.nn-reconnect__spinner {
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0 auto var(--nn-space-3);
+  border: 2px solid var(--nn-border-subtle);
+  border-top-color: var(--nn-accent-gold);
+  border-radius: 50%;
+  animation: nn-reconnect-spin 0.8s linear infinite;
+}
+
+@keyframes nn-reconnect-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nn-reconnect__spinner { animation: none; }
+}
+
+/* =====================================================================
+   22. Print styles — readable paper for printed score cards.
    ===================================================================== */
 
 @media print {

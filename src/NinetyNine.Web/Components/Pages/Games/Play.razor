@@ -51,7 +51,7 @@
                 }
                 <div class="nn-play-page__complete-actions">
                     <a href="/games/@GameId" class="btn btn-primary">View details</a>
-                    <a href="/games/new" class="btn btn-outline-secondary">New game</a>
+                    <a href="/play" class="btn btn-outline-secondary">New game</a>
                 </div>
             </div>
         </div>
@@ -90,12 +90,22 @@
             </div>
         }
 
-        @* Turn callout card — eyebrow, "Frame N of 9", helper text, ball pair, Scratch-break shortcut,
-           Finish-frame button. CanFinish is intentionally unbound (defaults to null = enabled).
+        @* Turn callout card — eyebrow, "Frame N of 9", helper text, ball pair, Undo,
+           Scratch-break shortcut, Finish-frame button.
+
+           CanFinish stays unbound (null = enabled) on purpose: a zero-scoring frame
+           is legal in 99 (dry break then a miss), so disabling Finish would block a
+           real outcome. The accidental-zero problem is solved by PendingPoints, which
+           makes the button read "· no score" before it commits rather than after.
+
            Eyebrow override flags Efren-variant games at the top of the page. *@
         <TurnCalloutCard FrameNumber="@_game.CurrentFrameNumber"
                          Eyebrow="@(_game.IsEfrenVariant ? "Efren · your turn" : "Your turn")"
+                         PendingPoints="@PendingPoints"
+                         Busy="@_committing"
+                         CanUndo="@CanUndo"
                          OnFinishFrame="HandleFinishFrame"
+                         OnUndo="HandleUndo"
                          OnScratchOnBreak="HandleScratchOnBreak" />
 
         @* Score card — desktop grid + mobile picker, all driven by the in-flight buffer *@
@@ -106,6 +116,7 @@
                            ActiveBallsPocketed="_ballsPocketed"
                            ActivePickerOpen="_pickerOpen"
                            ActiveLiveRunningTotal="_liveRunningTotal"
+                           Busy="_committing"
                            OnBreakToggle="HandleBreakToggle"
                            OnBallToggle="HandleBallToggle"
                            OnBallsClear="HandleBallsClear"
@@ -147,6 +158,11 @@
     private bool _breakBonus;
     private HashSet<int> _ballsPocketed = new();
     private bool _pickerOpen;
+
+    // Guards against a double-tap committing two frames. Blazor Server round-trips
+    // the click, so without this a second tap lands while the first await is still
+    // in flight and scores the *next* frame with the same buffer.
+    private bool _committing;
 
     // ── Initial load ─────────────────────────────────────────────────────────
 
@@ -231,9 +247,22 @@
     private int ComputeLiveRunningTotal()
     {
         var completedTotal = _game!.RunningTotal; // last completed frame's RunningTotal, or 0
-        var inFlight = (_breakBonus ? 1 : 0) + BallPoints(_ballsPocketed);
-        return completedTotal + inFlight;
+        return completedTotal + PendingPoints;
     }
+
+    /// <summary>
+    /// Points the in-flight buffer will commit: break bonus plus ball points.
+    /// Surfaced on the Finish button so the commit announces its own delta.
+    /// </summary>
+    private int PendingPoints => (_breakBonus ? 1 : 0) + BallPoints(_ballsPocketed);
+
+    /// <summary>
+    /// Undo is available from frame 2 onward while the game is still in play.
+    /// <see cref="IGameService.ResetFrameAsync"/> requires an in-progress game,
+    /// and a completed game has already left this page for the details view.
+    /// </summary>
+    private bool CanUndo =>
+        _game is not null && _game.IsInProgress && _game.CurrentFrameNumber > 1;
 
     // ── Event handlers (in-flight buffer manipulation) ───────────────────────
 
@@ -248,9 +277,20 @@
             _ballsPocketed.Remove(ballNumber);
     }
 
+    /// <summary>
+    /// Clears everything entered for this frame — balls AND the break bonus.
+    ///
+    /// <para>
+    /// This used to clear only the balls, leaving the break bonus set, so a
+    /// "cleared" frame still committed 1 point. The control is labelled just
+    /// "Clear" and its accessible name says "clear everything entered for this
+    /// frame"; leaving a point behind made the label untrue.
+    /// </para>
+    /// </summary>
     private void HandleBallsClear()
     {
         _ballsPocketed.Clear();
+        _breakBonus = false;
     }
 
     /// <summary>
@@ -272,16 +312,19 @@
     private void HandlePickerClose() => _pickerOpen = false;
 
     /// <summary>
-    /// Scratch-on-break shortcut: wipe whatever's in the in-flight buffer
-    /// (the user may have toggled inputs before realizing they need to
-    /// record a scratch instead) and call Finish-frame to record a 0/0/0
-    /// frame and advance. Essential for Efren-mode play where a scratch
-    /// on break ends the frame at zero with no recovery.
+    /// Scratch-on-break shortcut: the break was a foul, so the break bonus is
+    /// forfeited — but balls legally pocketed on that break are KEPT and still
+    /// score. Forfeiting the bonus *and* the balls would penalise one foul
+    /// twice, which is not the rule. This matches <see cref="Frame.BreakBonus"/>,
+    /// whose contract is that the bonus is withheld "even if balls are pocketed"
+    /// — a clause that only means anything if those balls still count.
     /// </summary>
     private async Task HandleScratchOnBreak()
     {
-        if (_game is null) return;
-        ResetBuffer();
+        if (_game is null || _committing) return;
+
+        _breakBonus = false;   // forfeit the bonus
+        _pickerOpen = false;   // balls already picked stay in the buffer
         await HandleFinishFrame();
     }
 
@@ -289,9 +332,10 @@
 
     private async Task HandleFinishFrame()
     {
-        if (_game is null) return;
+        if (_game is null || _committing) return;
 
         _errorMessage = "";
+        _committing = true;
 
         try
         {
@@ -312,6 +356,42 @@
             Logger.LogWarning(ex,
                 "Failed to record frame for game {GameId}.", GameId);
         }
+        finally
+        {
+            _committing = false;
+        }
+    }
+
+    /// <summary>
+    /// Reopens the previously completed frame for re-scoring.
+    /// <see cref="IGameService.ResetFrameAsync"/> clears that frame, makes it
+    /// active again, rewinds <see cref="Game.CurrentFrameNumber"/>, and
+    /// recalculates running totals from that point forward.
+    /// </summary>
+    private async Task HandleUndo()
+    {
+        if (_game is null || _committing || !CanUndo) return;
+
+        _errorMessage = "";
+        _committing = true;
+
+        var target = _game.CurrentFrameNumber - 1;
+
+        try
+        {
+            _game = await GameService.ResetFrameAsync(GameId, target);
+            ResetBuffer();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Could not reopen the last frame. Please try again.";
+            Logger.LogWarning(ex,
+                "Failed to reset frame {FrameNumber} for game {GameId}.", target, GameId);
+        }
+        finally
+        {
+            _committing = false;
+        }
     }
 
     private void ResetBuffer()
@@ -325,6 +405,7 @@
     {
         TableSize.SixFoot   => "6 ft",
         TableSize.SevenFoot => "7 ft",
+        TableSize.EightFoot => "8 ft",
         TableSize.NineFoot  => "9 ft",
         TableSize.TenFoot   => "10 ft",
         _                   => size.ToString()

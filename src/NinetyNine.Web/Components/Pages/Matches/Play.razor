@@ -36,7 +36,7 @@ else
                     @foreach (var playerId in _detail.Match.PlayerIds)
                     {
                         var name = _playerNames.GetValueOrDefault(playerId, "—");
-                        var wins = _detail.Games.Count(g => g.PlayerId == playerId && g.GameState == GameState.Completed);
+                        var wins = RoundWins.GetValueOrDefault(playerId);
                         <div class="nn-match-play-page__player-score">
                             <span>@name</span>
                             <strong>@wins</strong>
@@ -80,7 +80,7 @@ else
                 @foreach (var playerId in _detail.Match.PlayerIds)
                 {
                     var name = _playerNames.GetValueOrDefault(playerId, "—");
-                    var wins = _detail.Games.Count(g => g.PlayerId == playerId && g.GameState == GameState.Completed);
+                    var wins = RoundWins.GetValueOrDefault(playerId);
                     <div class="nn-match-play-page__player">
                         <span class="nn-match-play-page__player-name">@name</span>
                         <span class="nn-match-play-page__player-wins">@wins</span>
@@ -135,6 +135,18 @@ else
         ? _playerNames.GetValueOrDefault(id, "—")
         : "—";
     private string NextBreakerName => _playerNames.GetValueOrDefault(_nextBreakerId, "—");
+
+    /// <summary>
+    /// Round wins per player. A round is a pair of games — one nine-frame run
+    /// each — decided by the higher total. The scoreboard previously counted
+    /// completed games owned by each player, which is games PLAYED, not won;
+    /// with alternating breaks that showed both players roughly the same
+    /// number regardless of the scores.
+    /// </summary>
+    private IReadOnlyDictionary<Guid, int> RoundWins =>
+        _detail is null
+            ? new Dictionary<Guid, int>()
+            : NinetyNine.Services.MatchService.TallySequentialWins(_detail.Match, _detail.Games);
     private string CurrentBreakerName => _currentGame is not null
         ? _playerNames.GetValueOrDefault(_currentGame.PlayerId, "—")
         : "—";

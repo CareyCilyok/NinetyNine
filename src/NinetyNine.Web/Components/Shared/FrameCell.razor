@@ -38,8 +38,10 @@
         Pending   : dashed default-gray border + dimmed PoolBall + 0.6 opacity
 *@
 
+@* role="listitem" pairs with the role="list" on .sc-grid. This was
+   role="gridcell" with no role="row" ancestor — an invalid ARIA tree. *@
 <div class="@CellCssClass"
-     role="gridcell"
+     role="listitem"
      aria-label="@AriaLabel"
      aria-current="@AriaCurrent">
 
@@ -83,10 +85,14 @@
             </span>
         </button>
 
+        @* aria-haspopup="dialog" was dropped along with BallPicker's
+           role="dialog" — the picker is a non-modal disclosure, and
+           aria-expanded alone is the correct contract for one. Advertising a
+           dialog that never takes modal focus misleads screen reader users
+           about what pressing this will do. *@
         <button type="button"
                 class="@BallButtonClass"
                 disabled="@ControlsDisabled"
-                aria-haspopup="dialog"
                 aria-expanded="@(IsPickerOpen ? "true" : "false")"
                 aria-label="Ball count picker"
                 @onclick="HandleBallButtonClick">

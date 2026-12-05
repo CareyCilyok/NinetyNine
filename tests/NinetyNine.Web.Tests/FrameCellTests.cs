@@ -78,7 +78,7 @@ public class FrameCellTests : TestContext
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit));
 
-        cut.Find("[role='gridcell']").ClassList
+        cut.Find("[role='listitem']").ClassList
             .Should().Contain("frame-cell-active");
     }
 
@@ -99,7 +99,7 @@ public class FrameCellTests : TestContext
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
-        cut.Find("[role='gridcell']").ClassList
+        cut.Find("[role='listitem']").ClassList
             .Should().Contain("frame-cell-completed");
     }
 
@@ -111,7 +111,7 @@ public class FrameCellTests : TestContext
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
-        var ariaLabel = cut.Find("[role='gridcell']").GetAttribute("aria-label");
+        var ariaLabel = cut.Find("[role='listitem']").GetAttribute("aria-label");
         ariaLabel.Should().Contain("5", "aria-label should include the frame number");
     }
 
@@ -132,7 +132,7 @@ public class FrameCellTests : TestContext
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
-        var ariaLabel = cut.Find("[role='gridcell']").GetAttribute("aria-label");
+        var ariaLabel = cut.Find("[role='listitem']").GetAttribute("aria-label");
         ariaLabel.Should().Contain("4");
         ariaLabel.Should().Contain("1");  // break bonus
         ariaLabel.Should().Contain("9");  // ball count
@@ -307,7 +307,7 @@ public class FrameCellTests : TestContext
             .Add(x => x.BreakBonus, true)
             .Add(x => x.BallsPocketed, balls));
 
-        cut.Find("[role='gridcell']").ClassList
+        cut.Find("[role='listitem']").ClassList
             .Should().Contain("frame-cell-perfect",
                 "1 break bonus + 10 ball points = 11 = a perfect frame");
     }
@@ -320,7 +320,7 @@ public class FrameCellTests : TestContext
         var frame = MakeFrame();
         var cut = RenderComponent<FrameCell>(p => p.Add(x => x.Frame, frame));
 
-        cut.Find("[role='gridcell']").ClassList
+        cut.Find("[role='listitem']").ClassList
             .Should().NotContain("frame-cell-efren");
     }
 
@@ -332,7 +332,7 @@ public class FrameCellTests : TestContext
             .Add(x => x.Frame, frame)
             .Add(x => x.IsEfrenVariant, true));
 
-        cut.Find("[role='gridcell']").ClassList
+        cut.Find("[role='listitem']").ClassList
             .Should().Contain("frame-cell-efren");
     }
 

@@ -22,13 +22,22 @@
                          and closes the picker.
         OnDone        : invoked when the user taps "Done · N balls"
 
-    Outside-click and Esc handling are owned by the consumer (FrameCell
-    via JS interop). This component renders the popover panel only.
+    Esc is handled HERE, by HandleKeyDown below — the previous note claiming
+    the consumer owned it "via JS interop" was wrong in both halves: FrameCell
+    injects no IJSRuntime and no such interop exists. Outside-click closing is
+    still the consumer's business.
+
+    This is a non-modal disclosure popover, not a dialog. It previously
+    declared role="dialog" while nothing moved focus into it and nothing
+    trapped focus inside it — a dialog role promises both. role="group" states
+    what this actually is, and focus is moved here on open so Esc and Tab
+    behave from the moment it appears.
 *@
 
 <div class="nn-ball-picker"
-     role="dialog"
+     role="group"
      aria-label="Balls pocketed picker"
+     @ref="_panel"
      @onclick:stopPropagation
      @onkeydown="HandleKeyDown"
      @onkeydown:stopPropagation
@@ -103,6 +112,22 @@
     [Parameter] public EventCallback OnClear { get; set; }
     [Parameter] public EventCallback OnBreakAndRun { get; set; }
     [Parameter] public EventCallback OnDone { get; set; }
+
+    private ElementReference _panel;
+
+    /// <summary>
+    /// Move focus into the panel as soon as it appears. Without this the
+    /// keydown handler below is unreachable for a keyboard user: focus stays
+    /// on the Ball button that opened the picker, so Esc goes nowhere until
+    /// they Tab inside first.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _panel.FocusAsync();
+        }
+    }
 
     private int SelectedCount => Selected?.Count ?? 0;
 

@@ -69,10 +69,14 @@
                 </div>
 
                 <div class="nn-community-detail__actions">
+                    @* Owner Settings button removed: /communities/{id}/settings was
+                       never built — Pages/Communities/ holds only Index, New, Detail
+                       and CreatePoll — so every owner clicking their own community's
+                       Settings hit the NotFound template. Restore this when the
+                       community-edit page lands. *@
                     @if (_isOwner)
                     {
-                        <a href="/communities/@_community.CommunityId/settings"
-                           class="btn btn-ghost btn-sm">Settings</a>
+                        @* intentionally no owner actions yet *@
                     }
                     else if (_isMember)
                     {

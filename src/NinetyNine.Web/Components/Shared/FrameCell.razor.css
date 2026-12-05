@@ -95,7 +95,11 @@
     transition: background-color var(--nn-transition-fast),
                 border-color var(--nn-transition-fast),
                 color var(--nn-transition-fast);
+    /* Both axes. min-height alone let these collapse to ~13px wide inside
+       the nine-column grid; WCAG 2.2 SC 2.5.8 floors at 24px and a cue in
+       the other hand argues for the full 44. */
     min-height: var(--nn-touch-target);
+    min-width: var(--nn-touch-target);
 }
 
 .frame-cell-control:hover:not(:disabled):not(.frame-cell-control--on):not(.frame-cell-control--open) {

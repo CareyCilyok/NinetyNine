@@ -115,14 +115,33 @@ public class SharedComponentTests : TestContext
     // ═══════════════════════════════════════════════════════════════════════════
 
     [Fact]
-    public void TableSizePicker_Renders_FourOptions()
+    public void TableSizePicker_Renders_EveryTableSizeExceptUnknown()
     {
         var cut = RenderComponent<TableSizePicker>(p => p
             .Add(x => x.Value, TableSize.SevenFoot));
 
         var options = cut.FindAll("[role='radio']");
-        options.Should().HaveCount(4,
-            "picker must render 4 options: 6ft, 7ft, 9ft, and 10ft");
+        options.Should().HaveCount(5,
+            "picker must render 6ft, 7ft, 8ft, 9ft and 10ft — every TableSize but Unknown");
+
+        options.Select(o => o.TextContent.Trim()).Should().ContainInOrder(
+            "6 ft", "7 ft", "8 ft", "9 ft", "10 ft");
+    }
+
+    [Fact]
+    public void TableSizePicker_Includes_EightFoot()
+    {
+        // 8-foot is the most common home and bar table in North America and was
+        // absent from TableSize entirely, so those games could only be recorded
+        // as the wrong size or as Unknown.
+        var cut = RenderComponent<TableSizePicker>(p => p
+            .Add(x => x.Value, TableSize.EightFoot));
+
+        var selected = cut.FindAll("[role='radio']")
+            .FirstOrDefault(b => b.GetAttribute("aria-checked") == "true");
+
+        selected.Should().NotBeNull();
+        selected!.TextContent.Trim().Should().Be("8 ft");
     }
 
     [Fact]

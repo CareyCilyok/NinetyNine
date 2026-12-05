@@ -159,10 +159,23 @@ else
 }
 
 // ── Security headers ──────────────────────────────────────────────────────────
+// The webfont hosts are listed explicitly. App.razor links Archivo / Manrope /
+// JetBrains Mono from Google Fonts, and the previous policy silently blocked
+// both halves of that: the stylesheet fell under style-src (which was 'self'
+// only) and the font files fell through to default-src. The browser logged a
+// CSP violation and the app rendered in OS default faces — the exact symptom
+// the webfonts were added to fix, with no visible error.
+//
+// Vendoring the .woff2 files under wwwroot/lib (as SignalR already is) would
+// let both entries come back out and drops the third-party dependency on a
+// page-render path. Worth doing; it needs the binaries committed.
 app.Use(async (context, next) =>
 {
     context.Response.Headers["Content-Security-Policy"] =
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline';";
+        "default-src 'self'; " +
+        "img-src 'self' data:; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+        "font-src 'self' https://fonts.gstatic.com;";
     await next();
 });
 

@@ -62,9 +62,14 @@
                             </span>
                         }
                     </a>
+                    @* No /settings index route exists — the registered routes are
+                       /settings/activity and the /settings/delete flow. This linked
+                       to "settings" and fell through to the NotFound template on
+                       every click. Points at Activity, the settings landing page
+                       that actually exists. *@
                     <a class="nn-user__item"
                        role="menuitem"
-                       href="settings"
+                       href="settings/activity"
                        @onclick="Close">
                         Settings
                     </a>

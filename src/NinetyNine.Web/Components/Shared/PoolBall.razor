@@ -52,8 +52,15 @@
         <circle cx="20" cy="20" r="19" fill="url(#@BgradId)" />
     }
 
-    @* Number disc — off-white pigment, dark numeral. *@
-    <circle cx="20" cy="20" r="8.5" fill="#fdfbf4" />
+    @* Number disc — off-white pigment, dark numeral. The ring gives the disc
+       an edge against light pigments (the 1 and 9 are both #e5c107, and the
+       9's stripe band sits directly behind the disc), so the numeral keeps a
+       defined boundary on every ball rather than bleeding into the sphere. *@
+    <circle cx="20" cy="20" r="9.5"
+            fill="#fdfbf4"
+            stroke="#14100a"
+            stroke-opacity="0.38"
+            stroke-width="0.8" />
     <text x="20" y="20"
           text-anchor="middle"
           dominant-baseline="central"

@@ -7,10 +7,18 @@
         The active cell receives the in-flight buffer from the parent.
 
     Mobile (< 768px):
-        Detail card showing the focused frame's stats (read-only —
-        the in-cell controls live on the desktop grid; the mobile
-        flow is read-oriented for now), plus a horizontally-
-        scrolling picker strip of nine compact PoolBall chips.
+        In Edit mode, the active frame renders a <FrameRack /> — a fixed
+        3x3 rack of large ball targets plus a full-width Break bar. This
+        branch used to be read-only, which meant a phone in portrait
+        could not score a game at all: .sc-grid, the only host of the
+        Break/Ball controls, is display:none below 768px.
+
+        Any other frame (or View mode) still renders the read-only detail
+        card, so looking back at an earlier frame does not offer controls
+        that would edit the wrong one.
+
+        Below either: a horizontally-scrolling picker strip of nine
+        compact PoolBall chips for moving between frames.
 
     Below both layouts: a 4-pill summary strip with conditional teal
     glow on the Total tile when score >= 90.
@@ -33,7 +41,17 @@
 <div class="sc-wrapper" aria-label="Score card for current game">
 
     @* ============= DESKTOP: 9-column grid ============= *@
-    <div class="sc-grid" role="grid" aria-label="Score card grid">
+    @* role="list", not role="grid". An ARIA grid is an interactive widget and
+       carries a keyboard contract — arrow-key roving focus across cells — that
+       this component never implemented. It also declared role="gridcell"
+       children with no role="row" between them, which is an invalid tree: a
+       broken structure is parsed worse than no roles at all. A list of nine
+       frames is what this actually is, and it needs no keyboard contract
+       beyond the buttons the cells already contain.
+
+       The explicit role is required rather than incidental: several screen
+       readers drop implicit list semantics when display:grid is applied. *@
+    <div class="sc-grid" role="list" aria-label="Score card, nine frames">
         @foreach (var frame in EnsureFrames())
         {
             var f = frame;
@@ -56,14 +74,33 @@
         }
     </div>
 
-    @* ============= MOBILE: detail card + picker strip ============= *@
+    @* ============= MOBILE: scoring rack + picker strip ============= *@
     <div class="sc-mobile">
         @{
             var mobileFrame = EnsureFrames().FirstOrDefault(f => f.FrameNumber == _mobileActiveFrame)
                               ?? EnsureFrames().FirstOrDefault();
+
+            // The rack replaces the read-only card only for the frame actually
+            // being played, and only in Edit mode. Selecting an earlier frame
+            // from the strip below still shows its detail card, so looking back
+            // at frame 3 mid-game does not offer controls that would edit
+            // something else.
+            var showRack = Mode == ScoreCardMode.Edit
+                           && mobileFrame is not null
+                           && mobileFrame.IsActive;
         }
 
-        @if (mobileFrame is not null)
+        @if (showRack)
+        {
+            <FrameRack BreakBonus="ActiveBreakBonus"
+                       BallsPocketed="ActiveBallsPocketed"
+                       Disabled="Busy"
+                       OnBreakToggle="OnBreakToggle"
+                       OnBallToggle="OnBallToggle"
+                       OnBallsClear="OnBallsClear"
+                       OnBreakAndRun="OnBreakAndRun" />
+        }
+        else if (mobileFrame is not null)
         {
             var mobileStatus = StatusFor(mobileFrame);
             var mobileStateClass = mobileStatus switch
@@ -199,6 +236,12 @@
     [Parameter] public IReadOnlySet<int>? ActiveBallsPocketed { get; set; }
     [Parameter] public bool ActivePickerOpen { get; set; }
     [Parameter] public int? ActiveLiveRunningTotal { get; set; }
+
+    /// <summary>
+    /// True while the parent is persisting a frame. Disables the portrait
+    /// rack so a second tap cannot land mid-commit.
+    /// </summary>
+    [Parameter] public bool Busy { get; set; }
 
     // ── Events (forwarded to the active cell only) ───────────────────────────
 
