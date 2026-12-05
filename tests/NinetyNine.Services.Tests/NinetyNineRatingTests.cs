@@ -13,7 +13,7 @@ namespace NinetyNine.Services.Tests;
 ///   <item>Within those, take the 5 highest game totals; average them.</item>
 ///   <item>For players with &lt; 5 games of the discipline, use the simple
 ///     average across all their games (best-of-5 is undefined).</item>
-///   <item>Confidence = <c>min(GameCount, 20) × 5%</c>; "certified" at 20.</item>
+///   <item>Confidence = <c>min(GameCount, 20) × 5%</c>; "established" at 20 (a full sample window, not a validation).</item>
 /// </list>
 /// </summary>
 public class NinetyNineRatingTests
@@ -69,7 +69,7 @@ public class NinetyNineRatingTests
         r.Rating.Should().Be(0);
         r.GameCount.Should().Be(0);
         r.ConfidencePercent.Should().Be(0);
-        r.IsCertified.Should().BeFalse();
+        r.IsEstablished.Should().BeFalse();
         r.UsedHandicapFormula.Should().BeFalse();
         r.HasRating.Should().BeFalse();
     }
@@ -84,7 +84,7 @@ public class NinetyNineRatingTests
         r.Rating.Should().Be(50);
         r.GameCount.Should().Be(1);
         r.ConfidencePercent.Should().Be(5);
-        r.IsCertified.Should().BeFalse();
+        r.IsEstablished.Should().BeFalse();
         r.UsedHandicapFormula.Should().BeFalse();
     }
 
@@ -128,7 +128,7 @@ public class NinetyNineRatingTests
         r.GameCount.Should().Be(5);
         r.ConfidencePercent.Should().Be(25);
         r.UsedHandicapFormula.Should().BeTrue();
-        r.IsCertified.Should().BeFalse();
+        r.IsEstablished.Should().BeFalse();
     }
 
     [Fact]
@@ -168,16 +168,16 @@ public class NinetyNineRatingTests
 
         // The oldest 99 must NOT be in the best-of-5. Best 5 of last 20 are
         // all 50s → average 50. Total game count is 21 → confidence still
-        // 100% (capped at 20 games), certified.
+        // 100% (capped at 20 games), sample window full.
         r.Rating.Should().Be(50);
         r.GameCount.Should().Be(21);
         r.ConfidencePercent.Should().Be(100);
-        r.IsCertified.Should().BeTrue();
+        r.IsEstablished.Should().BeTrue();
         r.UsedHandicapFormula.Should().BeTrue();
     }
 
     [Fact]
-    public void TwentyGames_MarkedCertified()
+    public void TwentyGames_MarkedEstablished()
     {
         var games = Enumerable.Range(1, 20)
             .Select(i => G(60, DateTime.UtcNow.AddDays(-i)))
@@ -187,13 +187,13 @@ public class NinetyNineRatingTests
 
         r.GameCount.Should().Be(20);
         r.ConfidencePercent.Should().Be(100);
-        r.IsCertified.Should().BeTrue(
-            "exactly 20 games is the certification threshold");
+        r.IsEstablished.Should().BeTrue(
+            "exactly 20 games fills the best-5-of-last-20 sample window");
         r.UsedHandicapFormula.Should().BeTrue();
     }
 
     [Fact]
-    public void NineteenGames_NotYetCertified_95PercentConfidence()
+    public void NineteenGames_NotYetEstablished_95PercentConfidence()
     {
         var games = Enumerable.Range(1, 19)
             .Select(i => G(60, DateTime.UtcNow.AddDays(-i)))
@@ -203,8 +203,8 @@ public class NinetyNineRatingTests
 
         r.GameCount.Should().Be(19);
         r.ConfidencePercent.Should().Be(95);
-        r.IsCertified.Should().BeFalse(
-            "certification requires exactly 20 (or more) games of the discipline");
+        r.IsEstablished.Should().BeFalse(
+            "a full sample window requires 20 or more games of the discipline");
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public class NinetyNineRatingTests
     public void Discipline_IsCarriedThroughOnTheRecord()
     {
         var standard = StatisticsService.ComputeRating(GameDiscipline.Standard99, []);
-        var efren    = StatisticsService.ComputeRating(GameDiscipline.Efren99, []);
+        var efren = StatisticsService.ComputeRating(GameDiscipline.Efren99, []);
 
         standard.Discipline.Should().Be(GameDiscipline.Standard99);
         efren.Discipline.Should().Be(GameDiscipline.Efren99);

@@ -18,7 +18,7 @@ A web-based scorekeeper for the pool game Ninety-Nine (P&B RPI rules, see [../RE
 | Authentication | External OAuth/OIDC only; cookie auth post-login; no passwords |
 | v1 OAuth providers | Google only (Discord/Telegram deferred) |
 | Avatar storage | GridFS (in the same Mongo database) |
-| Image processing | `SixLabors.ImageSharp` |
+| Image processing | `SkiaSharp` (MIT; replaced ImageSharp — DEF-014) |
 | Testing | xUnit + Testcontainers (real Mongo) + bUnit (Blazor components) |
 | Container registry | GitHub Container Registry (GHCR) |
 | Compute target | Azure Linux VM running Docker Compose |
@@ -373,7 +373,7 @@ public record LeaderboardEntry(
 
 public class AvatarService
 {
-    // Validates content-type, resizes to 512x512 max via ImageSharp,
+    // Validates content-type, resizes to 512x512 max via SkiaSharp,
     // uploads to IAvatarStore, updates Player.Avatar
 }
 ```

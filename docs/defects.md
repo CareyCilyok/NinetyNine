@@ -399,7 +399,7 @@ Applied in commit `5783b96` in Sprint 7. [MainLayout.razor.css](src/NinetyNine.W
 ## DEF-010 — MailKit 4.15.1 has a moderate-severity advisory (GHSA-9j88-vvj5-vhgr)
 
 **Discovered**: 2026-04-19 during UX-020 smoke test dry run (post-Sprint 10 baseline capture)
-**Status**: Open — scheduled for v0.1.8 polish sprint
+**Status**: Resolved — MailKit bumped to 4.16.0 (the advisory's first patched version) in the .NET 10 upgrade; now 4.18.2 (see DEF-013)
 **Severity**: Medium — supply chain advisory, not a runtime exploit path in current app usage
 **Owner**: backend / dependencies
 
@@ -422,3 +422,219 @@ The advisory ([GHSA-9j88-vvj5-vhgr](https://github.com/advisories/GHSA-9j88-vvj5
 ### Related
 
 Updates the "0 warnings/errors" claim in [docs/redesign-completion-report.md](docs/redesign-completion-report.md) — that claim was accurate at v0.1.7 but is now stale because of the newly-published advisory.
+
+---
+
+## DEF-011 — `[SupplyParameterFromForm]` property initializers (BL0008)
+
+**Status:** Open · **Introduced:** pre-existing · **Surfaced by:** .NET 10 upgrade
+
+The .NET 10 SDK ships analyzer **BL0008**: a `[SupplyParameterFromForm]`
+property with a property initializer can be overwritten with `null` during a
+form post. It fires on **19 form pages** — sign-in, registration, password
+reset/forgot, resend verification, account deletion, venue edit, friends,
+profile edit, settings activity.
+
+Suppressed via `<NoWarn>$(NoWarn);BL0008</NoWarn>` in `NinetyNine.Web.csproj`
+so the runtime upgrade could land. **This is deferred work, not a dismissal** —
+the analyzer describes a footgun this project has already been bitten by (a
+model with nested `List<T>` binding to `null` on the initial GET is why
+`Matches/NewMatch` had to move to `InteractiveServer` with a plain field).
+
+**Fix:** per page, drop the initializer and initialize in `OnInitialized`:
+
+```csharp
+[SupplyParameterFromForm] private LoginModel? _model { get; set; }
+protected override void OnInitialized() => _model ??= new();
+```
+
+Do it a form at a time and exercise each post-back. These are the auth and
+account-deletion paths; a regression here locks users out.
+
+---
+
+## DEF-012 — Local `dotnet run` served no Blazor circuit (fixed)
+
+**Status:** Fixed in the .NET 10 upgrade · **Severity:** was total, locally
+
+The app targeted `net8.0`; this machine has only .NET 9 and 10 runtimes, so
+`dotnet run` required `DOTNET_ROLL_FORWARD=LatestMajor` and executed on ASP.NET
+Core 10. Under .NET 9+, `_framework/blazor.web.js` is served by the
+fingerprinted static-asset pipeline (`MapStaticAssets`), and the app called
+only `UseStaticFiles`.
+
+Result: **`blazor.web.js` 404'd, `window.Blazor` was undefined, the SignalR
+circuit never connected, and every `@rendermode InteractiveServer` page
+rendered correctly but was completely inert.** No exception, no error banner —
+pages looked right and no control worked. Games/Play, Matches/NewMatch,
+ConcurrentMatchPlay and the sidebar were all dead.
+
+Docker was never affected (pins `aspnet:8.0-alpine`, a real .NET 8 runtime), so
+the deployed Azure app was fine throughout.
+
+**Fixed by:** targeting `net10.0` everywhere and switching to
+`app.MapStaticAssets()`. `DOTNET_ROLL_FORWARD` removed from `launchSettings.json`.
+
+**Guard added:** `scripts/ux-smoke.mjs` drives a real browser over CDP and
+asserts the circuit connects and controls actually respond. It fails loudly on
+exactly this class of breakage, which no unit or bUnit test can see — bUnit
+renders components without a circuit, so it passes either way.
+
+---
+
+## DEF-013 — New ImageSharp and Pkcs advisories broke the build
+
+**Discovered:** 2026-12-05 · **Status:** Fixed (uncommitted working tree) · **Severity:** build-blocking; advisories up to High
+
+### Symptom
+
+`dotnet build NinetyNine.sln` failed at restore with NU1902/NU1903 promoted to
+errors by `TreatWarningsAsErrors` — same mechanism as DEF-010, new packages:
+
+| Package | Was | Advisories | First patched |
+| --- | --- | --- | --- |
+| `SixLabors.ImageSharp` (direct, Services) | 3.1.12 | GHSA-gwg2-r3hj-4w44, -j3p4-wp97-rph4, -j9gm-c75j-xc9q, -jjfr-hcj7-qf5w, -v76p-62qx-wwq2, -wmxv-xphr-5c9g | 3.2.0 |
+| `System.Security.Cryptography.Pkcs` (transitive, Web via MailKit → MimeKit 4.16.0) | 10.0.0 | GHSA-2fmv-rv2c-59x7, GHSA-846f-f764-76mx | 10.0.13 |
+
+### Fix
+
+- `SixLabors.ImageSharp` 3.1.12 → 3.2.1 (stayed on 3.x to avoid 4.x's API changes),
+  then **removed** — 3.2.x also enforces the license key. See DEF-014.
+- `MailKit` 4.16.0 → **4.18.2**, which brings MimeKit 4.18.2 → Pkcs 10.0.13.
+  Preferred over pinning the transitive Pkcs directly, which would need
+  maintaining by hand.
+
+Verified: solution builds with audit on (0 errors); Model 130/130, Web 211/211,
+`AvatarServiceTests` 6/6 (exercises ImageSharp).
+
+### Remaining
+
+**Superseded — ImageSharp replaced by SkiaSharp (2026-12-05).** ImageSharp 3.2.0+
+enforces its license at build time, and Release builds — the Dockerfile publishes
+`-c Release` — fail without a key. Rather than adopt a key, avatar processing moved
+to SkiaSharp 4.159.0 (MIT, with `SkiaSharp.NativeAssets.Linux.NoDependencies` for
+Alpine). See DEF-014. ImageSharp is no longer referenced.
+
+`AngleSharp` 1.1.2 (GHSA-pgww-w46g-26qg, moderate) arrives through bUnit in
+`NinetyNine.Web.Tests` only. Warning, not an error — test projects don't set
+`TreatWarningsAsErrors` — and it doesn't ship. Clears when bUnit is upgraded.
+
+---
+
+## DEF-014 — Avatar upload and removal were never wired up
+
+**Discovered:** 2026-12-05 · **Status:** Fixed (uncommitted working tree) · **Severity:** feature dead since Wave 5 (7ed057b); privacy gap latent
+
+### Symptom
+
+The Edit Profile page's avatar forms post to `/api/avatars/upload` and
+`/api/avatars/remove`. Neither route existed — only `GET /api/avatars/{id}` was
+mapped — so both forms failed on submit, and no player ever had an avatar.
+
+Three further defects sat behind the dead route and would have gone live with it:
+
+1. **Privacy setting ignored.** `GET /api/avatars/{id}` was anonymous and never read
+   `ProfileVisibility.AvatarAudience`, so a Private avatar was public to anyone with
+   the URL.
+2. **A rejected upload destroyed the current avatar.** `PlayerService.SetAvatarAsync`
+   deleted the old blob before processing the new image; a rejection left the player
+   pointing at a deleted blob.
+3. **Size check skipped for non-seekable streams** — i.e. for request bodies — and no
+   limit on decoded dimensions, so a small file declaring huge dimensions could
+   exhaust memory.
+
+Plus: `Cache-Control: max-age=3600` on a URL that is stable per player meant a new
+avatar stayed hidden behind the old one for up to an hour.
+
+### Fix
+
+- **`AvatarEndpoint`** maps `POST /api/avatars/upload` and `/remove`: auth required,
+  explicit antiforgery validation, own rate-limit policy (`avatar`), request-size
+  limit. Both redirect back with `?avatar=<status>`; the page renders the message.
+  The form is read *before* antiforgery validation — validation wraps Kestrel's 413
+  in `AntiforgeryValidationException`, which reported an oversized file as "page
+  expired" (caught in end-to-end testing).
+- **`GET`** gates through `GetProfileForViewerAsync` (404, not 403, when hidden);
+  ETag = storage key with `private, no-cache`; the gate runs before the 304, so
+  revoked access can't keep a cached copy alive; `nosniff`.
+- **`AvatarService`** rewritten on SkiaSharp, returning `ServiceResult<AvatarRef>`
+  with codes `AvatarUnsupportedType`, `AvatarTooLarge`, `AvatarInvalidImage`,
+  `AvatarDimensionsTooLarge`. Byte cap enforced while reading; dimensions checked
+  from the header before decode (25 MP / 10,000 px per side); format taken from the
+  bytes, not the claimed type; EXIF orientation applied, then metadata (incl. GPS)
+  dropped by re-encoding.
+- **`SetAvatarAsync`** returns `ServiceResult`, stores the new avatar first, and
+  deletes the old blob only after the player record points at the new one.
+- **Dockerfile** restores and publishes for `linux-musl-x64` only. Without a RID the
+  publish carried 471 MB of native libraries for every platform. Image: 225 MB.
+
+### Verified
+
+Unit and integration: `AvatarServiceTests` 12, `AvatarImageTransformTests` 14 (all 7
+EXIF orientations), `PlayerServiceTests` 18, `PlayerServiceProfileForViewerTests` 24.
+End-to-end against the Alpine container: upload, EXIF-rotated JPEG stored upright
+with metadata stripped, ETag 304, audience gate at all four tiers for anonymous,
+self and another player, every rejection path, remove, and `ux-smoke.mjs` 13/13.
+
+### Not covered
+
+- No automated test for the endpoints themselves; they were verified by hand
+  against the container. A `WebApplicationFactory` harness would close that.
+- The `avatar_url` claim is set at sign-in, so the user menu shows a new avatar —
+  or keeps showing a removed one — until the next sign-in.
+- Both rate-limit windows (`auth`, `avatar`) are global, not per-user.
+
+---
+
+## DEF-015 — Seeded accounts use the published dev password on production
+
+**Discovered:** 2026-12-05 · **Status:** Accepted risk for the beta (decision 2026-12-05) · **Severity:** High once real players join
+
+Production runs `Seed:Mode=Development` (the `docker-compose.yml` default), so
+the beta testers and mock players are seeded with `DataSeeder.DevPassword`,
+which is in this public repository, and the seeder re-applies it on every start.
+Anyone who reads the repo can sign in as a beta tester. Login is plain HTTP.
+
+**Why it stays for now:** the app is in active pre-alpha development with a
+closed beta. Development seeding is how testers are created and how new ones are
+added (one roster line in `DataSeeder.ReconcileSeededPlayersAsync`, then deploy),
+and production can't send email, so registration can't replace it. A fix was
+built (commit `ec48595`, `SeededCredentialGuard`) and reverted because it froze
+the tester roster.
+
+**Revisit before** the site is announced or real players join: give testers
+non-public passwords without removing seeding, or add an invite path that skips
+email verification. TLS (no TLS yet) belongs with it.
+
+---
+
+## DEF-016 — bUnit pins a vulnerable AngleSharp in the Web test project
+
+**Discovered:** 2026-12-05 · **Status:** Open — advisory suppressed in tests only · **Severity:** Low (test-only)
+
+### Symptom
+
+CI builds with `-warnaserror`, so `NU1902` for AngleSharp 1.1.2
+([GHSA-pgww-w46g-26qg](https://github.com/advisories/GHSA-pgww-w46g-26qg), mXSS when
+sanitising untrusted HTML, fixed in 1.5.0) failed the build. AngleSharp arrives only
+through `bunit` 1.35.3 in `NinetyNine.Web.Tests`.
+
+### Why not pinned
+
+bUnit 1.x implements AngleSharp's DOM interfaces in its own wrapper classes, so it
+breaks binarily when AngleSharp adds interface members. With AngleSharp 1.11.0, 134
+of 211 tests failed (`TypeLoadException`); with 1.5.0 on bUnit 1.40.0, 13 failed
+(`MissingMethodException` on `IHtmlCollection<T>.get_Item`). No bUnit 1.x release
+depends on a patched AngleSharp (1.38–1.40 use 1.2.0).
+
+### Current handling
+
+`NuGetAuditSuppress` for this one advisory in
+`tests/NinetyNine.Web.Tests/NinetyNine.Web.Tests.csproj`, with the reasoning inline.
+Not reachable: AngleSharp parses only the app's own rendered markup, in an assembly
+that never ships. Production projects are unaffected and still fail on any advisory.
+
+### Fix
+
+Migrate the Web tests to bUnit 2.x (`TestContext` → `BunitContext`, `RenderComponent`
+→ `Render`, among others), then remove the suppression.

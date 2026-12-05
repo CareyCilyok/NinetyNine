@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Reflection;
 using NinetyNine.Model;
+using NinetyNine.Services;
 using NinetyNine.Repository.Repositories;
 using NinetyNine.Services.Auth;
 using NinetyNine.Web.Components.Pages;
@@ -110,6 +112,20 @@ public class AuthPageTests : TestContext
         public HttpContext? HttpContext { get; set; }
     }
 
+    /// <summary>
+    /// Satisfies an <c>@inject</c> for a service the page only calls on submit.
+    /// These tests render without submitting, so any call is a test-scope error
+    /// and throws rather than returning a plausible default.
+    /// </summary>
+    public class UncalledServiceProxy<T> : DispatchProxy where T : class
+    {
+        public static T Create() => Create<T, UncalledServiceProxy<T>>();
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+            => throw new InvalidOperationException(
+                $"{typeof(T).Name}.{targetMethod?.Name} was called, but this test only renders.");
+    }
+
     // ─── Helper: register minimum services for auth pages ─────────────────────
 
     private StubAuthService SetupAuthServices(
@@ -119,6 +135,7 @@ public class AuthPageTests : TestContext
         var stub = new StubAuthService();
         Services.AddSingleton<IAuthService>(stub);
         Services.AddSingleton<IPlayerRepository>(new StubPlayerRepository());
+        Services.AddSingleton(UncalledServiceProxy<IPlayerService>.Create()); // Register.razor
         Services.AddSingleton<IHttpContextAccessor>(new StubHttpContextAccessor());
 
         var env = new StubWebHostEnvironment { EnvironmentName = environment };
@@ -153,7 +170,8 @@ public class AuthPageTests : TestContext
         cut.Find("#email").Should().NotBeNull("email field must be present");
         cut.Find("#display-name").Should().NotBeNull("display-name field must be present");
         cut.Find("#password").Should().NotBeNull("password field must be present");
-        cut.Find("#confirm-password").Should().NotBeNull("confirm-password field must be present");
+        cut.FindAll("#confirm-password").Should().BeEmpty(
+            "confirm-password was removed in Sprint 7 S7.1 (6cc5f42)");
     }
 
     [Fact]
@@ -195,13 +213,14 @@ public class AuthPageTests : TestContext
     // ═══════════════════════════════════════════════════════════════════════════
 
     [Fact]
-    public void Login_RendersEmailAndPasswordFields()
+    public void Login_RendersIdentifierAndPasswordFields()
     {
         SetupAuthServices();
 
         var cut = RenderComponent<Login>();
 
-        cut.Find("#email").Should().NotBeNull("email field must be present");
+        // Sign-in accepts display name or email (63a51b5), so the field is #identifier.
+        cut.Find("#identifier").Should().NotBeNull("identifier (display name or email) field must be present");
         cut.Find("#password").Should().NotBeNull("password field must be present");
     }
 

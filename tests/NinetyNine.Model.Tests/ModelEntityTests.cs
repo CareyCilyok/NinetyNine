@@ -161,9 +161,12 @@ public class ModelEntityTests
     [Fact]
     public void TableSize_Enum_HasExpectedValues()
     {
+        // Backing values are literal footage, so new sizes slot in without
+        // renumbering and without migrating stored documents.
         TableSize.Unknown.Should().Be((TableSize)0);
         TableSize.SixFoot.Should().Be((TableSize)6);
         TableSize.SevenFoot.Should().Be((TableSize)7);
+        TableSize.EightFoot.Should().Be((TableSize)8);
         TableSize.NineFoot.Should().Be((TableSize)9);
         TableSize.TenFoot.Should().Be((TableSize)10);
     }

@@ -125,14 +125,52 @@
 
   /* -------------------------------------------------------------------
      TYPOGRAPHY
+     ---------------------------------------------------------------------
+     The three faces are loaded in App.razor. Every stack keeps a real
+     fallback: a webfont that fails to arrive must degrade to something
+     chosen, not to whatever the platform picks.
+
+     --nn-font-display was previously `var(--nn-font-sans)` — a bare alias,
+     so there was no display face at all and headings rendered in the same
+     font as body copy. Archivo now gives headings their own voice.
      ----------------------------------------------------------------- */
   --nn-font-sans:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    "Manrope", system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji";
   --nn-font-mono:
     "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular,
     "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --nn-font-display: var(--nn-font-sans);
+  --nn-font-display:
+    "Archivo", "Manrope", system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* -------------------------------------------------------------------
+     TYPE SCALE
+     ---------------------------------------------------------------------
+     There are 293 font-size declarations across the scoped stylesheets and
+     none of them referenced a token — 38 distinct values, thirteen of them
+     inside two ~20% bands, which is close enough to read as misalignment
+     rather than as hierarchy.
+
+     These steps are deliberately far enough apart that adjacent ones are
+     never mistakable for each other. Declaring the scale does not migrate
+     the 293 call sites; that is its own pass. New and touched rules should
+     consume these rather than adding a 39th value.
+     ----------------------------------------------------------------- */
+  --nn-text-2xs:  0.6875rem;  /* 11px — dense metadata, pill labels     */
+  --nn-text-xs:   0.75rem;    /* 12px — captions, eyebrows              */
+  --nn-text-sm:   0.875rem;   /* 14px — secondary body, table cells     */
+  --nn-text-base: 1rem;       /* 16px — body default                    */
+  --nn-text-lg:   1.125rem;   /* 18px — lead paragraphs, card titles    */
+  --nn-text-xl:   1.375rem;   /* 22px — section headings                */
+  --nn-text-2xl:  1.75rem;    /* 28px — page headings                   */
+  --nn-text-3xl:  2.25rem;    /* 36px — hero headings, score totals     */
+  --nn-text-4xl:  3rem;       /* 48px — final-score display             */
+
+  --nn-leading-tight:  1.15;
+  --nn-leading-snug:   1.35;
+  --nn-leading-normal: 1.6;
 
   /* -------------------------------------------------------------------
      RADIUS SCALE

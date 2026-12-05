@@ -36,5 +36,12 @@ public interface INinetyNineDbContext
     // Sprint 10 S10.1
     IMongoCollection<Match> Matches { get; }
 
+    /// <summary>
+    /// Racks for the multi-discipline aggregate. Empty until a discipline
+    /// other than NinetyNine ships — nine-frame games still write
+    /// <see cref="Games"/> + embedded frames, which hold the live data.
+    /// </summary>
+    IMongoCollection<Rack> Racks { get; }
+
     IMongoDatabase Database { get; }
 }

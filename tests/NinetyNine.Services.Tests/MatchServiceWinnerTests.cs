@@ -96,7 +96,7 @@ public class MatchServiceWinnerTests
     public void SelectConcurrentWinner_TiedScore_MorePerfectFrames_Wins()
     {
         var winner = Guid.NewGuid();
-        var loser  = Guid.NewGuid();
+        var loser = Guid.NewGuid();
 
         var games = new[]
         {
@@ -115,7 +115,7 @@ public class MatchServiceWinnerTests
     public void SelectConcurrentWinner_TiedOnScoreAndPerfects_EarliestCompletion_Wins()
     {
         var fastest = Guid.NewGuid();
-        var slower  = Guid.NewGuid();
+        var slower = Guid.NewGuid();
         var slowest = Guid.NewGuid();
 
         var t0 = new DateTime(2026, 4, 25, 17, 0, 0, DateTimeKind.Utc);

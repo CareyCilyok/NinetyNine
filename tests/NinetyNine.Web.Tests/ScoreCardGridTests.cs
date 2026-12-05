@@ -66,7 +66,7 @@ public class ScoreCardGridTests : TestContext
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit));
 
-        activeCell.Find("[role='gridcell']").ClassList
+        activeCell.Find("[role='listitem']").ClassList
             .Should().Contain("frame-cell-active",
                 "the currently active frame should be visually highlighted");
     }
@@ -88,7 +88,7 @@ public class ScoreCardGridTests : TestContext
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
-        cut.Find("[role='gridcell']").ClassList
+        cut.Find("[role='listitem']").ClassList
             .Should().Contain("frame-cell-completed",
                 "completed frames should have the completed CSS class");
     }

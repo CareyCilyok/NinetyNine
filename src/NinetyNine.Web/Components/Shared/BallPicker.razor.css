@@ -7,18 +7,33 @@
    and are not theme tokens.
    ===================================================================== */
 
+/* FLOATS FREE OF THE SCORE CARD.
+   -------------------------------------------------------------------
+   This was `position: absolute` anchored under its FrameCell, which put
+   it inside the score card's stacking and clipping context. The grid
+   scrolls horizontally (columns are floored at the touch target rather
+   than being allowed to crush), and an ancestor with `overflow` clips an
+   absolutely-positioned descendant — so the picker was cut off inside
+   the middle pane instead of floating over it.
+
+   `position: fixed` takes it out of every ancestor's overflow entirely.
+   It is a small panel for choosing balls; it does not need to be pinned
+   to the cell, and pinning it is what broke it. Centred over the shell
+   so it clears the sidebar. */
 .nn-ball-picker {
-    position: absolute;
-    top: 100%;
+    position: fixed;
     left: 50%;
-    transform: translate(-50%, 8px);
-    z-index: var(--nn-z-dropdown);
-    width: 14rem;            /* 224px per v2 mockup */
-    padding: var(--nn-space-3) var(--nn-space-3);
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: var(--nn-z-modal, 1050);
+    width: min(20rem, calc(100vw - 2rem));
+    max-height: min(32rem, calc(100dvh - 2rem));
+    overflow-y: auto;
+    padding: var(--nn-space-4);
     background-color: var(--nn-surface-raised);
-    border: 1px solid var(--nn-border-default);
+    border: 1px solid var(--nn-accent-teal);
     border-radius: var(--nn-radius-lg);
-    box-shadow: var(--nn-shadow-lg);
+    box-shadow: var(--nn-shadow-lg), 0 0 0 100vmax rgba(0, 0, 0, 0.55);
     display: flex;
     flex-direction: column;
     gap: var(--nn-space-3);
@@ -32,16 +47,10 @@
    triangle outline.
    ------------------------------------------------------------------- */
 
+/* Hidden now that the panel floats centred rather than anchored under a
+   cell — a caret pointing at nothing reads as a rendering glitch. */
 .nn-ball-picker__caret {
-    position: absolute;
-    top: -7px;
-    left: 50%;
-    width: 12px;
-    height: 12px;
-    transform: translateX(-50%) rotate(45deg);
-    background-color: var(--nn-surface-raised);
-    border-top: 1px solid var(--nn-border-default);
-    border-left: 1px solid var(--nn-border-default);
+    display: none;
 }
 
 /* -------------------------------------------------------------------

@@ -25,10 +25,10 @@ namespace NinetyNine.Services.SeedData;
 /// </summary>
 public static class MockDataExporter
 {
-    private const string PlayersFileName     = "mock-players.json";
+    private const string PlayersFileName = "mock-players.json";
     private const string CommunitiesFileName = "mock-communities.json";
-    private const string GamesFileName       = "mock-games.json";
-    private const string MatchesFileName     = "mock-matches.json";
+    private const string GamesFileName = "mock-games.json";
+    private const string MatchesFileName = "mock-matches.json";
 
     /// <summary>
     /// Writes the four snapshot files under <paramref name="outputDir"/>.
@@ -49,7 +49,7 @@ public static class MockDataExporter
         // Schema + description live in the sibling .schema.json file.
         var playersFile = new MockPlayersFile(
             Amateurs: amateurs.Select(ToPlayerRecord).ToArray(),
-            Pros:     pros.Select(ToPlayerRecord).ToArray());
+            Pros: pros.Select(ToPlayerRecord).ToArray());
 
         var playersPath = Path.Combine(outputDir, PlayersFileName);
         File.WriteAllText(playersPath,
@@ -183,7 +183,7 @@ public static class MockDataExporter
     private static int StableSeed(string s)
     {
         const uint offset = 2166136261u;
-        const uint prime  = 16777619u;
+        const uint prime = 16777619u;
         uint hash = offset;
         foreach (char c in s)
         {
@@ -207,11 +207,11 @@ public static class MockDataExporter
     private static MockPlayerRecord ToPlayerRecord(MockPlayerTemplate t) =>
         new(
             DisplayName: t.DisplayName,
-            FirstName:   t.FirstName,
-            LastName:    t.LastName,
+            FirstName: t.FirstName,
+            LastName: t.LastName,
             FargoRating: t.FargoRating,
-            EfrenOnly:   t.EfrenOnly,
-            Bracket:     BracketLabel(t.FargoRating));
+            EfrenOnly: t.EfrenOnly,
+            Bracket: BracketLabel(t.FargoRating));
 
     private static string BracketLabel(int fargo) => fargo switch
     {
@@ -222,7 +222,7 @@ public static class MockDataExporter
         >= 550 => "StrongAmateurB+ (550–619)",
         >= 450 => "MidAmateurB (450–549)",
         >= 350 => "DevelopingC (350–449)",
-        _      => "RecBeginner (270–349)",
+        _ => "RecBeginner (270–349)",
     };
 }
 
@@ -257,7 +257,7 @@ internal sealed record MockMatchTemplate(
 internal static class MockDataTemplates
 {
     public const int GamesPerAmateur = 8;
-    public const int GamesPerPro     = 5;
+    public const int GamesPerPro = 5;
     public const int GameHistoryWindowDays = 90;
     public const double EfrenAdoptionRateForStrongAmateurs = 0.35;
 

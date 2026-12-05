@@ -26,3 +26,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local host-run artifacts (Data Protection key ring, Chromium debug profile)
+.dp-keys/
+.chromium-debug-profile/
+screenshots/

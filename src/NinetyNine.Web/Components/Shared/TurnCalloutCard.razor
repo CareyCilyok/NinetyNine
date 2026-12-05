@@ -13,16 +13,29 @@
 
     Parameters
         FrameNumber          : 1-9
-        CanFinish            : enables / disables the Finish button (parent
-                               sets false until the user has tapped at least
-                               one ball or the break checkbox; null on
-                               first paint = enabled by default)
+        PendingPoints        : points the in-flight buffer will commit. Shown
+                               on the Finish button so the commit is never
+                               silent — a frame that will score nothing says
+                               so before it lands, which is what stops an
+                               accidental zero. A zero frame is legitimate
+                               (dry break, miss), so it is surfaced, not
+                               blocked.
+        CanFinish            : enables / disables the Finish button (null =
+                               enabled). Left null by both play pages: zero
+                               is a legal frame, so the guard is the visible
+                               label, not a disabled control.
+        Busy                 : true while the parent is persisting a frame.
+                               Disables every action to prevent a double-tap
+                               committing twice.
+        CanUndo              : true when a previously completed frame can be
+                               reopened (frame 2+ of a game still in play).
         OnFinishFrame        : invoked when the user taps Finish frame N
+        OnUndo               : invoked when the user taps "Undo last frame"
         OnScratchOnBreak     : invoked when the user taps "Scratch break" —
-                               an efficiency shortcut that records a 0/0/0
-                               frame and advances in one tap (essential
-                               under Efren-mode rules where a scratch on
-                               break ends the frame at zero with no recovery)
+                               forfeits the break bonus and finishes the
+                               frame. Balls legally pocketed on the break
+                               are KEPT: losing the bonus and the balls
+                               would be a double penalty for one foul.
         Eyebrow              : eyebrow text override (default "YOUR TURN")
         HelperText           : sub-headline override (default explains the
                                in-cell Break/Ball controls)
@@ -50,19 +63,32 @@
             }
         </div>
 
+        @if (CanUndo)
+        {
+            <button type="button"
+                    class="nn-turn-callout__scratch"
+                    disabled="@Busy"
+                    aria-label="@($"Undo frame {FrameNumber - 1} and score it again")"
+                    @onclick="HandleUndo">
+                Undo frame @(FrameNumber - 1)
+            </button>
+        }
+
         <button type="button"
                 class="nn-turn-callout__scratch"
-                aria-label="@($"Scratch on break — record frame {FrameNumber} as zero and advance")"
+                disabled="@Busy"
+                aria-label="@($"Scratch on break — forfeit the break bonus for frame {FrameNumber}, keep any balls pocketed, and advance")"
                 @onclick="HandleScratchOnBreak">
             Scratch break
         </button>
 
         <button type="button"
                 class="btn btn-primary nn-turn-callout__finish"
-                disabled="@(CanFinish == false)"
-                aria-label="@($"Finish frame {FrameNumber}")"
+                disabled="@(CanFinish == false || Busy)"
+                aria-label="@FinishAriaLabel"
                 @onclick="HandleFinishFrame">
             Finish frame @FrameNumber
+            <span aria-hidden="true">&nbsp;&middot;&nbsp;@PendingLabel</span>
             <span class="nn-turn-callout__arrow" aria-hidden="true">→</span>
         </button>
     </div>
@@ -78,18 +104,44 @@
     /// </summary>
     [Parameter] public bool? CanFinish { get; set; }
 
+    /// <summary>
+    /// Points the in-flight buffer will commit if Finish is tapped now.
+    /// Rendered on the button so a zero-scoring frame announces itself
+    /// before it lands rather than after.
+    /// </summary>
+    [Parameter] public int PendingPoints { get; set; }
+
+    /// <summary>True while the parent is persisting; disables every action.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>True when the previous frame can be reopened and re-scored.</summary>
+    [Parameter] public bool CanUndo { get; set; }
+
     [Parameter] public EventCallback OnFinishFrame { get; set; }
+
+    [Parameter] public EventCallback OnUndo { get; set; }
 
     [Parameter] public EventCallback OnScratchOnBreak { get; set; }
 
+    private string PendingLabel =>
+        PendingPoints == 0 ? "no score" : $"+{PendingPoints}";
+
+    private string FinishAriaLabel =>
+        PendingPoints == 0
+            ? $"Finish frame {FrameNumber}, scoring no points"
+            : $"Finish frame {FrameNumber}, scoring {PendingPoints} points";
+
     [Parameter] public string Eyebrow { get; set; } = "Your turn";
 
+    // Phrased to hold on both surfaces. The old copy said "Tap Break… tap Ball",
+    // naming two controls that are display:none in portrait — it was giving
+    // phone users instructions for buttons they could not see.
     [Parameter] public string? HelperText { get; set; } =
-        "Tap Break if you pocketed on the break. Tap Ball to check off which balls you sank.";
+        "Mark the balls you pocketed and whether one went in on the break, then finish the frame.";
 
     private async Task HandleFinishFrame()
     {
-        if (CanFinish == false) return;
+        if (CanFinish == false || Busy) return;
 
         if (OnFinishFrame.HasDelegate)
         {
@@ -99,9 +151,21 @@
 
     private async Task HandleScratchOnBreak()
     {
+        if (Busy) return;
+
         if (OnScratchOnBreak.HasDelegate)
         {
             await OnScratchOnBreak.InvokeAsync();
+        }
+    }
+
+    private async Task HandleUndo()
+    {
+        if (Busy || !CanUndo) return;
+
+        if (OnUndo.HasDelegate)
+        {
+            await OnUndo.InvokeAsync();
         }
     }
 }

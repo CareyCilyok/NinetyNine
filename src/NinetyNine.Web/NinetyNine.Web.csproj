@@ -1,16 +1,38 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>NinetyNine.Web</RootNamespace>
     <AssemblyName>NinetyNine.Web</AssemblyName>
+
+    <!--
+      BL0008 is a .NET 10 analyzer: "[SupplyParameterFromForm] property has a
+      property initializer, which can be overwritten with null during form
+      posts." It fires on 19 form pages across the app.
+
+      Suppressed deliberately, as UPGRADE DEBT rather than a verdict that the
+      analyzer is wrong — it is describing a real footgun this project has
+      already been bitten by (see the blazor_form_patterns note: a model with
+      nested List<T> binds to null on the initial GET, which is why
+      Matches/NewMatch had to move to InteractiveServer with a plain field).
+
+      It is suppressed rather than fixed here because the correct fix is to
+      drop each initializer and do `_model ??= new()` in OnInitialized, which
+      touches the post-back path of 19 forms — sign-in, registration, password
+      reset, account deletion. That is a change that needs to be made and
+      exercised form by form, not swept in alongside a runtime upgrade whose
+      whole point was to stop the app silently misbehaving.
+
+      Tracked in docs/defects.md as DEF-011.
+    -->
+    <NoWarn>$(NoWarn);BL0008</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MailKit" Version="4.16.0" />
+    <PackageReference Include="MailKit" Version="4.18.2" />
   </ItemGroup>
 
   <ItemGroup>

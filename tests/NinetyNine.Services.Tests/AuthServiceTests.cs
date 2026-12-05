@@ -17,18 +17,18 @@ namespace NinetyNine.Services.Tests;
 public class AuthServiceTests(MongoFixture fixture)
 {
     private const string VerifyBase = "https://app.example.com";
-    private const string ResetBase  = "https://app.example.com";
+    private const string ResetBase = "https://app.example.com";
     private const string ValidPassword = "Test1234!abc";
 
     // ── Helper: build a fresh AuthService backed by an isolated DB ─────────────
 
     private (AuthService svc, IPlayerRepository repo, TestEmailSender email) CreateSut()
     {
-        var ctx    = fixture.CreateDbContext();
-        var repo   = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
-        var email  = new TestEmailSender();
+        var ctx = fixture.CreateDbContext();
+        var repo = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
+        var email = new TestEmailSender();
         var hasher = new PasswordHasher<Player>();
-        var svc    = new AuthService(repo, email, hasher, NullLogger<AuthService>.Instance);
+        var svc = new AuthService(repo, email, hasher, NullLogger<AuthService>.Instance);
         return (svc, repo, email);
     }
 
@@ -45,7 +45,7 @@ public class AuthServiceTests(MongoFixture fixture)
     {
         var (svc, repo, _) = CreateSut();
         var email = UniqueEmail();
-        var name  = UniqueName();
+        var name = UniqueName();
 
         var result = await svc.RegisterAsync(email, name, ValidPassword, ValidPassword, VerifyBase);
 
@@ -123,7 +123,7 @@ public class AuthServiceTests(MongoFixture fixture)
         var (svc, _, _) = CreateSut();
         var email1 = UniqueEmail("e1");
         var email2 = UniqueEmail("e2");
-        var name   = UniqueName("Shared");
+        var name = UniqueName("Shared");
 
         await svc.RegisterAsync(email1, name, ValidPassword, ValidPassword, VerifyBase);
         var result = await svc.RegisterAsync(email2, name, ValidPassword, ValidPassword, VerifyBase);
@@ -201,7 +201,7 @@ public class AuthServiceTests(MongoFixture fixture)
     {
         var (svc, repo, _) = CreateSut();
         var email = UniqueEmail("login");
-        var name  = UniqueName("Login");
+        var name = UniqueName("Login");
         await RegisterAndVerify(svc, repo, email, name);
 
         var result = await svc.LoginAsync(email, ValidPassword);

@@ -13,8 +13,7 @@ namespace NinetyNine.Repository.Tests;
 /// </summary>
 public sealed class MongoFixture : IAsyncLifetime
 {
-    private readonly MongoDbContainer _container = new MongoDbBuilder()
-        .WithImage("mongo:7")
+    private readonly MongoDbContainer _container = new MongoDbBuilder("mongo:7")
         .Build();
 
     public IMongoClient Client { get; private set; } = null!;

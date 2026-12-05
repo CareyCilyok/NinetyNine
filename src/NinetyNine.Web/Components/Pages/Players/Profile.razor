@@ -197,11 +197,22 @@
                                 <span class="nn-profile-page__rating-discipline">
                                     @DisciplineLabel(discipline)
                                 </span>
-                                @if (rating.IsCertified)
+                                @* "Established" describes the sample, not a validation.
+                                   Showing the provisional state too is the more useful
+                                   signal: it tells the player why the number still moves. *@
+                                @if (rating.IsEstablished)
                                 {
                                     <span class="nn-profile-page__rating-certified"
-                                          title="Certified — at least 20 completed games of this discipline"
-                                          aria-label="certified">Certified</span>
+                                          title="Established — based on a full window of 20 completed games of this discipline"
+                                          aria-label="established rating">Established</span>
+                                }
+                                else if (rating.HasRating)
+                                {
+                                    <span class="nn-profile-page__rating-provisional"
+                                          title="@($"Provisional — {rating.GameCount} of 20 games toward a full rating window")"
+                                          aria-label="@($"provisional rating, {rating.GameCount} of 20 games")">
+                                        Provisional
+                                    </span>
                                 }
                             </div>
 
@@ -560,15 +571,14 @@
     // ── Display helpers ─────────────────────────────────────────────────
 
     /// <summary>
-    /// Display label for a <see cref="GameDiscipline"/>. Add a case here
-    /// when each new discipline ships.
+    /// Display label for a <see cref="GameDiscipline"/>, taken from the rules
+    /// table. This was a local switch with a <c>_ => d.ToString()</c> fallback,
+    /// which would have rendered "OnePocket" and "StraightPool" on profiles the
+    /// moment those disciplines were declared. Names live in one place now, so
+    /// a new discipline cannot ship with its enum name leaking into the UI.
     /// </summary>
-    private static string DisciplineLabel(GameDiscipline d) => d switch
-    {
-        GameDiscipline.Standard99 => "Standard 99",
-        GameDiscipline.Efren99    => "Efren 99",
-        _                         => d.ToString(),
-    };
+    private static string DisciplineLabel(GameDiscipline d) =>
+        DisciplineRules.For(d).DisplayName;
 
     private static string RelativeTime(DateTime utc)
     {

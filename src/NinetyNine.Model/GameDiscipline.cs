@@ -8,13 +8,19 @@ namespace NinetyNine.Model;
 /// no-ball-in-hand variant is harder).
 ///
 /// <para>
-/// v0.9.0 ships only the two NinetyNine variants — they're derived
-/// from <see cref="Game.IsEfrenVariant"/> at the service layer, NOT
-/// stored as a field on <c>Game</c>. When the third discipline is
-/// added (8-ball, 9-ball, etc.), <c>Game</c> gains a
-/// <c>Discipline</c> field and the derivation goes away. Adding a
-/// field speculatively now would be premature — there's only one
-/// boolean to derive from.
+/// <b>Backing values are stable and must never be renumbered</b> — they are
+/// persisted on rating records and (once the Rack/Turn aggregate is wired to
+/// storage) on <see cref="Rack.Discipline"/>. Append only.
+/// </para>
+///
+/// <para>
+/// <b>Only <see cref="Standard99"/> and <see cref="Efren99"/> are playable
+/// today.</b> The rest are declared so that <see cref="DisciplineRules"/> can
+/// describe their scoring shape and the Rack/Turn aggregate can be validated
+/// against real disciplines before any of them ship. Ask
+/// <see cref="DisciplineRules.IsPlayable"/> rather than assuming every enum
+/// member is offerable — enumerating this type to build UI or to fan out
+/// ratings will surface disciplines nobody can play yet.
 /// </para>
 /// </summary>
 public enum GameDiscipline
@@ -32,7 +38,46 @@ public enum GameDiscipline
     /// </summary>
     Efren99 = 1,
 
-    // Future disciplines (8-ball, 9-ball, 10-ball, one-pocket, bank,
-    // straight pool, etc.) get appended here as the app expands. Each
-    // gets its own independent rating per player.
+    /// <summary>Eight-ball: pocket your group, then the 8. Rack-based, race to N.</summary>
+    EightBall = 2,
+
+    /// <summary>Nine-ball: rotation to the 9. Rack-based, race to N.</summary>
+    NineBall = 3,
+
+    /// <summary>Ten-ball: called-shot rotation to the 10. Rack-based, race to N.</summary>
+    TenBall = 4,
+
+    /// <summary>
+    /// One-pocket: each player owns one corner pocket; first to a ball
+    /// target (usually 8) wins the rack. Inning-based and heavily
+    /// defensive — the discipline the Rack/Turn shape matters most for.
+    /// </summary>
+    OnePocket = 5,
+
+    /// <summary>
+    /// Straight pool (14.1 continuous): every ball scores one, racks
+    /// replenish, play continues to a point target (100, 150). Runs
+    /// span racks, so the scoring unit is the inning, not the rack.
+    /// </summary>
+    StraightPool = 6,
+
+    /// <summary>Bank pool: every scoring shot must be banked. Rack- or point-based.</summary>
+    BankPool = 7,
+
+    /// <summary>Rotation: pocket in ascending order, ball number scores its own value.</summary>
+    Rotation = 8,
+
+    /// <summary>
+    /// Snooker: 15 reds plus six colours, frame-based, point-scored.
+    /// Included because its frame/point shape stresses the aggregate
+    /// differently from every pool discipline above.
+    /// </summary>
+    Snooker = 9,
+
+    /// <summary>
+    /// Three-cushion billiards: no pockets, one point per successful
+    /// carom. Point-target, inning-based. The furthest thing from 99
+    /// this model has to accommodate.
+    /// </summary>
+    ThreeCushion = 10,
 }

@@ -166,8 +166,11 @@
             var game = _detail.Games.FirstOrDefault(g => g.PlayerId == playerId);
             return game is null ? "—" : game.TotalScore.ToString();
         }
-        var wins = _detail.Games.Count(g =>
-            g.PlayerId == playerId && g.GameState == GameState.Completed);
-        return wins.ToString();
+        // Round wins, not games played. Game.PlayerId is the player who shot
+        // that game, so counting completed games per player counted turns
+        // taken — and because breaks alternate, it showed both players a
+        // near-identical number no matter who was actually winning.
+        var wins = NinetyNine.Services.MatchService.TallySequentialWins(_detail.Match, _detail.Games);
+        return wins.GetValueOrDefault(playerId).ToString();
     }
 }

@@ -11,10 +11,13 @@
     is applied via the scoped .razor.css file using Blazor's built-in
     `.active` class that NavLink adds automatically.
 
-    Items still under active development carry a small amber WIP pill
-    (.nn-nav__wip) so users know the feature may be usable but rough.
-    The pill is informational only — links remain enabled. Drop the
-    pill from a row once the feature is considered stable.
+    The .nn-nav__wip pill has been removed from all rows. Eight of eleven
+    nav items carried it, so a first-time user saw most of the app flagged
+    under construction before clicking anything — which read as abandonware
+    rather than as candour. Every feature it marked (Friends, History,
+    Stats, Venues, Communities, Notifications, Profile, Browse) is
+    functional. The .nn-nav__wip style is retained in the scoped stylesheet
+    for genuinely unfinished rows added later; use it sparingly.
 
     OnNavigate is an optional parent callback — MainLayout uses it to
     close the mobile drawer after a link is activated.
@@ -44,8 +47,6 @@
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">Friends</span>
-            <span class="nn-nav__wip" title="Under construction — may have rough edges"
-                  aria-label="under construction — may have rough edges">WIP</span>
             @if (PendingFriendRequestCount > 0)
             {
                 <span class="nn-nav__badge"
@@ -58,14 +59,18 @@
 
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
-                 href="matches/new"
+                 href="play"
                  Match="NavLinkMatch.Prefix"
                  @onclick="HandleNavigate">
             <img src="icons/phosphor/regular/plus.svg"
                  alt=""
                  role="presentation"
                  class="nn-nav__icon" />
-            <span class="nn-nav__label">New Game</span>
+            @* "Play", not "New Game". The old label collided with the identical
+               "New Game" button on /games, one click away, which pointed at a
+               different route and created a different record type. There is one
+               front door now, and it is named for the verb. *@
+            <span class="nn-nav__label">Play</span>
         </NavLink>
     </li>
 
@@ -79,8 +84,6 @@
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">History</span>
-            <span class="nn-nav__wip" title="Under construction — may have rough edges"
-                  aria-label="under construction — may have rough edges">WIP</span>
         </NavLink>
     </li>
 
@@ -94,8 +97,6 @@
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">Stats</span>
-            <span class="nn-nav__wip" title="Under construction — may have rough edges"
-                  aria-label="under construction — may have rough edges">WIP</span>
         </NavLink>
     </li>
 
@@ -109,8 +110,6 @@
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">Venues</span>
-            <span class="nn-nav__wip" title="Under construction — may have rough edges"
-                  aria-label="under construction — may have rough edges">WIP</span>
         </NavLink>
     </li>
 
@@ -124,8 +123,6 @@
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">Communities</span>
-            <span class="nn-nav__wip" title="Under construction — may have rough edges"
-                  aria-label="under construction — may have rough edges">WIP</span>
         </NavLink>
     </li>
 
@@ -139,8 +136,6 @@
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">Notifications</span>
-            <span class="nn-nav__wip" title="Under construction — may have rough edges"
-                  aria-label="under construction — may have rough edges">WIP</span>
             <span class="nn-nav__badge"
                   data-notification-badge
                   aria-live="polite"
@@ -161,8 +156,6 @@
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">Profile</span>
-            <span class="nn-nav__wip" title="Under construction — may have rough edges"
-                  aria-label="under construction — may have rough edges">WIP</span>
         </NavLink>
     </li>
 
@@ -176,8 +169,6 @@
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">Browse players</span>
-            <span class="nn-nav__wip" title="Under construction — may have rough edges"
-                  aria-label="under construction — may have rough edges">WIP</span>
         </NavLink>
     </li>
 

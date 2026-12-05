@@ -50,11 +50,29 @@
     text-decoration: none;
 }
 
+/* -------------------------------------------------------------------
+   APP SHELL — the browser window itself must not scroll.
+   -------------------------------------------------------------------
+   House rule: the window scrollbar is a last resort. A page whose own
+   chrome (header, nav, footer) scrolls away is a page that has given up
+   on layout. Long content scrolls INSIDE its own container instead, so
+   the shell stays put and the scrollbar belongs to the thing that is
+   actually long.
+
+   This was `min-height: 100dvh`, which sizes the shell to *at least* the
+   viewport and then lets it grow — so any page taller than the window
+   scrolled the window. It is now a fixed `height` with `overflow: hidden`,
+   and `.nn-layout__content` is the single scroll region.
+
+   `min-height: 0` on the flex children is load-bearing: a flex item's
+   default `min-height: auto` refuses to shrink below its content, which
+   would push the overflow back out to the window and undo all of this.
+   ------------------------------------------------------------------- */
 .nn-layout {
     display: flex;
     flex-direction: row;
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100%;
+    overflow: hidden;
     width: 100%;
     background-color: var(--nn-bg-primary);
     color: var(--nn-text-primary);
@@ -69,14 +87,37 @@
     flex-direction: column;
     flex: 1 1 auto;
     min-width: 0;       /* prevents flex children from overflowing */
-    min-height: 100vh;
-    min-height: 100dvh;
+    min-height: 0;      /* allows the content pane to shrink and scroll */
+    height: 100%;
+    overflow: hidden;
     background-color: var(--nn-bg-primary);
 }
 
+/* The one scroll region in the app shell. */
 .nn-layout__content {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
     padding: var(--nn-space-4);
+
+    /* Below 768px the hamburger is `position: fixed` at top-left and the
+       sidebar is off-canvas, so the button floats OVER the page. Without
+       this clearance it sat on top of whatever the page put in its top-left
+       corner — on the scoring screen that was the venue name, rendering as
+       "umpers Billiards of Huntsville".
+
+       Clearance = button height (--nn-touch-target) + its top offset
+       (--nn-space-3) + a gap. Dropped at 768px, where the button is hidden
+       and the sidebar becomes a real column. */
+    padding-top: calc(var(--nn-touch-target) + var(--nn-space-3) + var(--nn-space-3));
+}
+
+@media (min-width: 768px) {
+    .nn-layout__content {
+        padding-top: var(--nn-space-4);
+    }
 }
 
 .nn-layout__footer {

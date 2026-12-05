@@ -29,10 +29,15 @@ public interface IPlayerService
     Task<bool> IsDisplayNameAvailableAsync(string displayName, CancellationToken ct = default);
 
     /// <summary>
-    /// Processes, resizes, and stores an avatar image for the player.
-    /// Delegates to <see cref="AvatarService"/> for image processing.
+    /// Processes, resizes, and stores an avatar image for the player, replacing any
+    /// existing one. Delegates to <see cref="AvatarService"/> for image processing.
     /// </summary>
-    Task SetAvatarAsync(Guid playerId, Stream imageContent, string contentType, CancellationToken ct = default);
+    /// <returns>
+    /// Success, or a failure with one of the <c>AvatarService.Error*</c> codes
+    /// (<c>AvatarUnsupportedType</c>, <c>AvatarTooLarge</c>, <c>AvatarInvalidImage</c>,
+    /// <c>AvatarDimensionsTooLarge</c>). On failure the existing avatar is untouched.
+    /// </returns>
+    Task<ServiceResult> SetAvatarAsync(Guid playerId, Stream imageContent, string contentType, CancellationToken ct = default);
 
     /// <summary>
     /// Removes the player's current avatar from storage and clears the reference.

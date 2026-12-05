@@ -46,12 +46,20 @@
    DESKTOP — 9-column frame grid
    ------------------------------------------------------------------- */
 
+/* Columns are floored at the touch target rather than minmax(0, 1fr).
+   With a 0 floor, nine columns divide whatever width is available and the
+   in-cell Break/Ball buttons collapse with them — on a landscape phone
+   they computed to roughly 13px wide, since .frame-cell-control constrains
+   min-height but nothing constrained width. The grid now scrolls sideways
+   before any control drops below 44px. */
 .sc-grid {
     display: none;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: repeat(9, minmax(var(--nn-touch-target), 1fr));
     gap: var(--nn-space-2);
     align-items: stretch;
     width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
 }
 
 @media (min-width: 768px) {

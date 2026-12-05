@@ -75,8 +75,16 @@
 
         @* ── Active section: TurnCalloutCard + ScoreCardGrid ────────── *@
         <section class="nn-concurrent-match__active" aria-label="Active player's score card">
+            @* CanUndo is deliberately left false here. Undo on a concurrent match
+               is not a ResetFrameAsync call: finishing an inning also rotates the
+               seat via MatchService.FinishInningAsync, and no inverse for that
+               rotation exists. Resetting the frame alone would desync the seat
+               from the scorecard and charge the next inning to the wrong player.
+               Wiring undo here needs a RewindInningAsync on the service first. *@
             <TurnCalloutCard FrameNumber="@_activeGame.CurrentFrameNumber"
                              Eyebrow="@ActiveEyebrow"
+                             PendingPoints="@PendingPoints"
+                             Busy="@_committing"
                              OnFinishFrame="HandleFinishInningAsync"
                              OnScratchOnBreak="HandleScratchOnBreakAsync" />
 
@@ -85,6 +93,7 @@
                            ActiveBreakBonus="_breakBonus"
                            ActiveBallsPocketed="_ballsPocketed"
                            ActivePickerOpen="_pickerOpen"
+                           Busy="_committing"
                            ActiveLiveRunningTotal="_liveRunningTotal"
                            OnBreakToggle="HandleBreakToggle"
                            OnBallToggle="HandleBallToggle"
@@ -148,6 +157,12 @@
     private bool _breakBonus;
     private HashSet<int> _ballsPocketed = new();
     private bool _pickerOpen;
+
+    // Guards against a double-tap committing two innings. Without it, a second
+    // tap lands while the first await is in flight and scores the buffer against
+    // the NEXT player's seat — the worst failure mode on this page, because the
+    // wrong player is silently charged for it.
+    private bool _committing;
 
     // ── Initial load + refresh ───────────────────────────────────────────
 
@@ -257,9 +272,15 @@
 
     private int? _liveRunningTotal => _activeGame is null
         ? null
-        : _activeGame.RunningTotal
-          + (_breakBonus ? 1 : 0)
-          + BallPoints(_ballsPocketed);
+        : _activeGame.RunningTotal + PendingPoints;
+
+    /// <summary>
+    /// Points the in-flight buffer will commit for the active seat. Surfaced on
+    /// the Finish button so a zero-scoring inning announces itself before it
+    /// lands — which matters more here than in solo play, because a silent zero
+    /// is attributed to whichever player happens to be seated.
+    /// </summary>
+    private int PendingPoints => (_breakBonus ? 1 : 0) + BallPoints(_ballsPocketed);
 
     private void HandleBreakToggle() => _breakBonus = !_breakBonus;
 
@@ -269,7 +290,15 @@
             _ballsPocketed.Remove(n);
     }
 
-    private void HandleBallsClear() => _ballsPocketed.Clear();
+    /// <summary>
+    /// Clears balls AND the break bonus — see Games/Play.razor. Clearing only
+    /// the balls left a "cleared" frame still worth 1 point.
+    /// </summary>
+    private void HandleBallsClear()
+    {
+        _ballsPocketed.Clear();
+        _breakBonus = false;
+    }
 
     private void HandleBreakAndRun()
     {
@@ -282,23 +311,26 @@
     private void HandlePickerClose() => _pickerOpen = false;
 
     /// <summary>
-    /// Scratch-on-break shortcut: clear the buffer and finish the inning
-    /// immediately as a 0/0/0 frame. Same semantics as the single-player
-    /// Games/Play.razor handler — Efren mode in particular relies on this
-    /// because a scratch on the break ends the frame at zero with no
-    /// recovery.
+    /// Scratch-on-break shortcut: the break was a foul, so the break bonus is
+    /// forfeited — but balls legally pocketed on that break are KEPT and still
+    /// score. Taking the bonus and the balls would penalise one foul twice.
+    /// Same semantics as the single-player Games/Play.razor handler.
     /// </summary>
     private async Task HandleScratchOnBreakAsync()
     {
-        ResetBuffer();
+        if (_committing) return;
+
+        _breakBonus = false;   // forfeit the bonus
+        _pickerOpen = false;   // balls already picked stay in the buffer
         await HandleFinishInningAsync();
     }
 
     private async Task HandleFinishInningAsync()
     {
-        if (_activeGame is null) return;
+        if (_activeGame is null || _committing) return;
 
         _errorMessage = "";
+        _committing = true;
 
         try
         {
@@ -332,6 +364,10 @@
             Logger.LogWarning(ex,
                 "Failed to record an inning for match {MatchId}, game {GameId}.",
                 MatchId, _activeGame?.GameId);
+        }
+        finally
+        {
+            _committing = false;
         }
     }
 

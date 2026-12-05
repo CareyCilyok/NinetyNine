@@ -114,6 +114,15 @@ builder.Services.AddRateLimiter(options =>
         limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
         limiterOptions.QueueLimit = 0;
     });
+    // Avatar upload/remove: each upload is a native image decode, so it gets its
+    // own budget rather than sharing "auth". Like "auth", this window is global,
+    // not per-user — adequate for the beta's handful of players.
+    options.AddFixedWindowLimiter(NinetyNine.Web.Auth.AvatarEndpoint.RateLimitPolicy, limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 20;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueLimit = 0;
+    });
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 
@@ -159,10 +168,23 @@ else
 }
 
 // ── Security headers ──────────────────────────────────────────────────────────
+// The webfont hosts are listed explicitly. App.razor links Archivo / Manrope /
+// JetBrains Mono from Google Fonts, and the previous policy silently blocked
+// both halves of that: the stylesheet fell under style-src (which was 'self'
+// only) and the font files fell through to default-src. The browser logged a
+// CSP violation and the app rendered in OS default faces — the exact symptom
+// the webfonts were added to fix, with no visible error.
+//
+// Vendoring the .woff2 files under wwwroot/lib (as SignalR already is) would
+// let both entries come back out and drops the third-party dependency on a
+// page-render path. Worth doing; it needs the binaries committed.
 app.Use(async (context, next) =>
 {
     context.Response.Headers["Content-Security-Policy"] =
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline';";
+        "default-src 'self'; " +
+        "img-src 'self' data:; " +
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+        "font-src 'self' https://fonts.gstatic.com;";
     await next();
 });
 
@@ -176,7 +198,20 @@ if (app.Environment.IsDevelopment())
     app.UseHttpLogging();
 }
 
-app.UseStaticFiles();
+// MapStaticAssets is the .NET 9+ replacement for UseStaticFiles: it serves
+// build-time assets from the fingerprinted static-web-assets manifest, and it
+// is what serves `_framework/blazor.web.js`.
+//
+// This is not cosmetic. While the app targeted net8.0 but ran on a .NET 10
+// runtime via DOTNET_ROLL_FORWARD (the only way to start it here, since no
+// .NET 8 runtime is installed), UseStaticFiles alone did NOT serve that
+// script — it 404'd, window.Blazor stayed undefined, the circuit never
+// connected, and EVERY interactive page silently degraded to dead markup.
+// Nothing threw; the pages rendered and no control worked.
+//
+// Docker was unaffected because it pins aspnet:8.0-alpine, a real .NET 8
+// runtime. Now that every project targets net10.0 this is simply correct.
+app.MapStaticAssets();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

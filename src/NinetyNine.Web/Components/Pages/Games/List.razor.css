@@ -86,8 +86,11 @@
     padding-block: var(--nn-space-3);
 }
 
+/* The row itself is no longer clickable or focusable — the anchor in the
+   leading cell is. cursor:pointer across the whole row would now promise a
+   click target that isn't there. The hover tint stays: it is a useful
+   row-scanning cue in a wide table regardless of where the link sits. */
 .nn-list-page__row {
-    cursor: pointer;
     transition: background-color var(--nn-transition-fast);
 }
 
@@ -95,9 +98,22 @@
     background-color: var(--nn-bg-tertiary);
 }
 
-.nn-list-page__row:focus-visible {
+/* Focus ring moves to the real interactive element. */
+.nn-list-page__row-link {
+    display: inline-block;
+    color: inherit;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.nn-list-page__row-link:hover {
+    text-decoration: underline;
+}
+
+.nn-list-page__row-link:focus-visible {
     outline: 2px solid var(--nn-accent-teal);
-    outline-offset: -2px;
+    outline-offset: 2px;
+    border-radius: var(--nn-radius-sm);
 }
 
 .nn-list-page__row td {

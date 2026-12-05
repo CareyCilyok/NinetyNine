@@ -82,8 +82,9 @@ public class CommunityInvariantTests
 
         c.CommunityId.Should().NotBeEmpty("auto-generated");
         c.Visibility.Should().Be(CommunityVisibility.Public);
-        c.SchemaVersion.Should().Be(2,
-            "Sprint 3 principle update bumped the default schema version");
+        c.SchemaVersion.Should().Be(3,
+            "the hierarchical-community work bumped the default schema version to 3; "
+            + "this assertion still expected 2 and had been failing since");
         c.OwnerPlayerId.Should().NotBe(Guid.Empty);
     }
 }

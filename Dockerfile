@@ -1,46 +1,65 @@
 # ─── Stage 1: build ───────────────────────────────────────────────────────────
 # Use the full SDK image (not alpine) for the build stage. Alpine-based SDK images
 # can fail with certain NuGet packages that rely on native code (e.g. MongoDB
-# driver native libraries, ImageSharp). The build stage is discarded after
+# driver native libraries, SkiaSharp). The build stage is discarded after
 # publish, so its size does not affect the final image.
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+# SDK pinned to an exact patch, for reproducibility. The floating `10.0` tag
+# moved from .302 to .400 mid-session, which is exactly the kind of drift that
+# makes "it built yesterday" untrustworthy. Bump deliberately, and re-run
+# `node scripts/ux-smoke.mjs 8080` against the container afterwards.
+FROM mcr.microsoft.com/dotnet/sdk:10.0.302 AS build
 WORKDIR /src
 
-# ── Restore layer (cache-optimised) ───────────────────────────────────────────
-# Copy only the .csproj files for the production dependency chain first:
-#   Model <- Repository <- Services <- Web
+# ── Restore ───────────────────────────────────────────────────────────────────
+# The full source is copied BEFORE restore, on purpose.
 #
-# Docker re-uses this layer on subsequent builds as long as no .csproj has
-# changed, even when source code has changed — giving high cache hit rates for
-# the expensive `dotnet restore` step.
+# This used to be a cache-optimised two-step: copy only the .csproj files,
+# restore, then copy src/ and publish with --no-restore. That gave a stable
+# restore layer across source-only edits, and it silently broke the image.
 #
-# We restore against the Web project only (not the whole solution) because the
-# test projects are excluded from the build context via .dockerignore and are not
-# needed to publish the web app.
+# Restoring against a tree containing only .csproj files — no wwwroot, no
+# .razor — computes the static-web-assets graph for an effectively empty web
+# project. `publish --no-restore` then reuses that state and emits NO
+# `wwwroot/_framework`, so `blazor.web.js` is missing from the image.
+#
+# On .NET 8 that was invisible, because blazor.web.js was served by an endpoint
+# registered by MapRazorComponents rather than from static assets. On .NET 9+
+# `MapStaticAssets` serves it out of the endpoints manifest, so the missing
+# asset becomes a 404: `window.Blazor` never defines, the SignalR circuit never
+# connects, and every interactive page renders correctly while being completely
+# inert. /healthz still returns 200. Nothing in the logs complains.
+#
+# Reproduced by running both orderings against a clean tree in the same SDK
+# image: csproj-first restore -> _framework ABSENT; source-first -> present.
+#
+# The cost is that any source change now busts the restore layer. That is worth
+# paying to not ship a dead app. If build time becomes a problem, the right fix
+# is a NuGet package cache mount, not reordering this back.
 COPY NinetyNine.sln .
-
-COPY src/NinetyNine.Model/NinetyNine.Model.csproj           src/NinetyNine.Model/
-COPY src/NinetyNine.Repository/NinetyNine.Repository.csproj src/NinetyNine.Repository/
-COPY src/NinetyNine.Services/NinetyNine.Services.csproj     src/NinetyNine.Services/
-COPY src/NinetyNine.Web/NinetyNine.Web.csproj               src/NinetyNine.Web/
-
-RUN dotnet restore src/NinetyNine.Web/NinetyNine.Web.csproj
-
-# ── Full source copy + publish ────────────────────────────────────────────────
-# Copy source *after* restore so that source-only changes do not bust the
-# restore cache layer above.
 COPY src/ src/
+
+# Restore and publish for the one runtime the image runs on. Without a RID,
+# publish ships native libraries for every platform any package supports —
+# measured at 471 MB of runtimes/ (Windows builds alone ~320 MB), against
+# ~13 MB for linux-musl-x64 (libSkiaSharp.so for avatar processing).
+# Restore and publish must agree on the RID, or --no-restore fails.
+ARG RID=linux-musl-x64
+RUN dotnet restore src/NinetyNine.Web/NinetyNine.Web.csproj -r $RID
+
+# ── Publish ───────────────────────────────────────────────────────────────────
 
 RUN dotnet publish src/NinetyNine.Web/NinetyNine.Web.csproj \
         -c Release \
+        -r $RID \
+        --self-contained false \
         -o /app/publish \
         --no-restore
 
 # ─── Stage 2: runtime ─────────────────────────────────────────────────────────
-# aspnet:8.0-alpine produces an image ~100-130 MB vs ~220 MB for the Debian
+# aspnet:10.0-alpine produces an image ~100-130 MB vs ~220 MB for the Debian
 # variant. The official Microsoft aspnet images ship with a pre-created non-root
 # user whose UID is exposed via the $APP_UID build argument (default 1654).
-FROM mcr.microsoft.com/dotnet/aspnet:8.0-alpine AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 
 WORKDIR /app
 

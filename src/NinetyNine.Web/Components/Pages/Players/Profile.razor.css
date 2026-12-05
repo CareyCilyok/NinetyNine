@@ -397,9 +397,12 @@
     color: var(--nn-text-tertiary);
 }
 
-/* "Certified" badge — gold treatment matches the WIP-pill vocabulary,
-   but with stronger fill so it reads as positive rather than provisional. */
-.nn-profile-page__rating-certified {
+/* "Established" badge — solid gold fill, reads as a completed sample.
+   Class name kept as __rating-certified so the scoped selector stays stable;
+   renaming it is cosmetic churn best folded into the component-consolidation
+   pass rather than done piecemeal here. */
+.nn-profile-page__rating-certified,
+.nn-profile-page__rating-provisional {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -409,11 +412,22 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+    border-radius: var(--nn-radius-sm);
+    line-height: 1;
+}
+
+.nn-profile-page__rating-certified {
     color: var(--nn-text-on-accent);
     background-color: var(--nn-accent-gold);
     border: 1px solid var(--nn-accent-gold);
-    border-radius: var(--nn-radius-sm);
-    line-height: 1;
+}
+
+/* "Provisional" — outlined rather than filled, so a partial sample reads as
+   in-progress instead of as a lesser award. */
+.nn-profile-page__rating-provisional {
+    color: var(--nn-text-tertiary);
+    background-color: transparent;
+    border: 1px solid var(--nn-border-subtle);
 }
 
 .nn-profile-page__rating-empty {
