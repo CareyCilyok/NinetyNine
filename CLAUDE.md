@@ -59,6 +59,22 @@ perfectly and did nothing**. See DEF-012.
 `UseStaticFiles`). `DOTNET_ROLL_FORWARD` is gone from `launchSettings.json`;
 a bare `dotnet run` works natively.
 
+### Build with an absolute path on this machine
+
+`/home/carey/source` is a symlink to `/fast/source`. The dotnet CLI resolves a
+**relative** project or solution path through the symlink (`/home/...`) while the
+source globs resolve under `/fast/...`. The mixed paths make the Razor generator
+fall back to bare file names, and the two `Index.razor` pages collide:
+`CS8785 … hintName 'Index_razor.decl.g.cs' must be unique`, then `CS0246 'App'
+not found`. Pass an absolute path and it builds cleanly:
+
+```bash
+dotnet build /fast/source/repos/NinetyNine/NinetyNine.sln
+```
+
+If the error has already happened, delete `src/*/obj src/*/bin tests/*/obj
+tests/*/bin` first — the mixed-path outputs persist.
+
 ### Verifying the UI actually works
 
 Unit and bUnit tests cannot catch a dead circuit — bUnit renders components
