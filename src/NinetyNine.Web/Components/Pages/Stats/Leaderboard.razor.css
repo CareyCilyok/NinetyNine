@@ -29,7 +29,9 @@
 }
 
 /* ── Filter form (scope select + Efren toggle) ──────────────────────── */
-.nn-leaderboard__filter-form {
+/* ::deep — this class sits on a child component (EditForm), whose element never
+   carries this file's scope attribute; without it the rule matches nothing. */
+::deep .nn-leaderboard__filter-form {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

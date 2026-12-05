@@ -26,7 +26,7 @@
     gap: var(--nn-space-2);
     min-width: 0;
     min-height: 146px;
-    padding: 8px 8px 10px;
+    padding: 8px 4px 10px;
     border-radius: var(--nn-radius-md);
 
     /* Default appearance — overridden by per-state classes below. */
@@ -67,12 +67,17 @@
 }
 
 /* -------------------------------------------------------------------
-   CONTROLS — Break + Ball buttons in a 1fr/1fr grid.
+   CONTROLS — Break stacked over Ball.
+
+   These were side by side (1fr 1fr). Two 44px-wide buttons plus a gap need
+   ~94px, but a column of the nine-frame grid is ~49px at common laptop
+   widths — so the Ball button spilled into the next frame's column. Stacked,
+   each button takes the full column width and only height is spent.
    ------------------------------------------------------------------- */
 
 .frame-cell-controls {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
 }
 
@@ -95,11 +100,13 @@
     transition: background-color var(--nn-transition-fast),
                 border-color var(--nn-transition-fast),
                 color var(--nn-transition-fast);
-    /* Both axes. min-height alone let these collapse to ~13px wide inside
-       the nine-column grid; WCAG 2.2 SC 2.5.8 floors at 24px and a cue in
-       the other hand argues for the full 44. */
+    /* Full 44px height (a cue in the other hand argues for it). Width is the
+       column's: the grid floors columns so a button never drops below ~32px,
+       above WCAG 2.2 SC 2.5.8's 24px. A 44px min-width here forced the
+       buttons wider than their column and they overflowed into the next one. */
     min-height: var(--nn-touch-target);
-    min-width: var(--nn-touch-target);
+    min-width: 0;
+    width: 100%;
 }
 
 .frame-cell-control:hover:not(:disabled):not(.frame-cell-control--on):not(.frame-cell-control--open) {

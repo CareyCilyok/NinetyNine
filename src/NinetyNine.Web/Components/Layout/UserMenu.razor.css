@@ -237,11 +237,11 @@
 /* -------------------------------------------------------------------
    Light theme overrides — re-tint caret for the light palette.
    ------------------------------------------------------------------- */
-:global([data-bs-theme="light"]) .nn-user__caret {
+[data-bs-theme="light"] .nn-user__caret {
     filter: invert(42%) sepia(6%) saturate(363%) hue-rotate(176deg) brightness(94%) contrast(87%);
 }
 
-:global([data-bs-theme="light"]) .nn-user__trigger:hover .nn-user__caret {
+[data-bs-theme="light"] .nn-user__trigger:hover .nn-user__caret {
     filter: invert(12%) sepia(8%) saturate(668%) hue-rotate(182deg) brightness(92%) contrast(88%);
 }
 

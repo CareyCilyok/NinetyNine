@@ -9,6 +9,18 @@
      1. Teal text color
      2. Muted teal background (10% alpha teal, driven by --nn-accent-teal-rgb)
      3. 3px teal left border (the primary visual anchor)
+
+   Every .nn-nav__link selector goes through `.nn-nav ::deep`. The <a> is
+   rendered by the NavLink component, not by NavMenu, so it never carries
+   NavMenu's b-xxxx scope attribute — a bare `.nn-nav__link` selector
+   compiles to `.nn-nav__link[b-xxxx]` and matches nothing. Until this was
+   fixed, none of the link styling below applied: links rendered inline,
+   in the default link colour, with no active state or touch-target height.
+
+   Light-theme rules use a plain `[data-bs-theme="light"]` ancestor. They
+   were written as CSS-Modules `:global(...)`, which Blazor's isolation does
+   not understand — it passed the token through, the selector was invalid,
+   and the browser dropped every one of those rules.
    ===================================================================== */
 
 .nn-nav {
@@ -28,7 +40,7 @@
    Link row — flex(row): icon + label. NavLink renders an <a>, which
    inherits Bootstrap/anchor styles from app.css; we reset them here.
    ------------------------------------------------------------------- */
-.nn-nav__link {
+.nn-nav ::deep .nn-nav__link {
     display: flex;
     align-items: center;
     gap: var(--nn-space-3);
@@ -51,13 +63,13 @@
                 border-color var(--nn-transition-fast);
 }
 
-.nn-nav__link:hover {
+.nn-nav ::deep .nn-nav__link:hover {
     background-color: var(--nn-bg-tertiary);
     color: var(--nn-text-primary);
     text-decoration: none;
 }
 
-.nn-nav__link:focus-visible {
+.nn-nav ::deep .nn-nav__link:focus-visible {
     outline: 2px solid var(--nn-focus-ring);
     outline-offset: 2px;
     color: var(--nn-text-primary);
@@ -68,18 +80,18 @@
    Active state — NavLink auto-applies the `active` class on the
    current route. Use that to stamp the teal treatment.
    ------------------------------------------------------------------- */
-.nn-nav__link.active {
+.nn-nav ::deep .nn-nav__link.active {
     color: var(--nn-accent-teal);
     background-color: rgba(var(--nn-accent-teal-rgb), 0.10);
     border-left-color: var(--nn-accent-teal);
 }
 
-.nn-nav__link.active:hover {
+.nn-nav ::deep .nn-nav__link.active:hover {
     background-color: rgba(var(--nn-accent-teal-rgb), 0.18);
     color: var(--nn-accent-teal-hover);
 }
 
-.nn-nav__link.active .nn-nav__icon {
+.nn-nav ::deep .nn-nav__link.active .nn-nav__icon {
     /* Re-tint the black SVG toward the brand teal when active. */
     filter: invert(63%) sepia(81%) saturate(344%) hue-rotate(118deg) brightness(91%) contrast(87%);
 }
@@ -98,8 +110,8 @@
     transition: filter var(--nn-transition-fast);
 }
 
-.nn-nav__link:hover .nn-nav__icon,
-.nn-nav__link:focus-visible .nn-nav__icon {
+.nn-nav ::deep .nn-nav__link:hover .nn-nav__icon,
+.nn-nav ::deep .nn-nav__link:focus-visible .nn-nav__icon {
     /* Closer to --nn-text-primary on dark. */
     filter: invert(92%) sepia(3%) saturate(162%) hue-rotate(174deg) brightness(95%) contrast(89%);
 }
@@ -161,8 +173,8 @@
 
 /* Active row: lift the WIP color to full gold so it still reads against
    the teal-tinted active background. */
-.nn-nav__link.active .nn-nav__wip,
-.nn-nav__link[aria-current="page"] .nn-nav__wip {
+.nn-nav ::deep .nn-nav__link.active .nn-nav__wip,
+.nn-nav ::deep .nn-nav__link[aria-current="page"] .nn-nav__wip {
     background-color: rgba(var(--nn-accent-gold-rgb), 0.18);
     border-color: var(--nn-accent-gold);
 }
@@ -171,7 +183,7 @@
    aria-current — NavLink also sets aria-current="page" on the active
    anchor; make sure we don't style that any differently than .active.
    ------------------------------------------------------------------- */
-.nn-nav__link[aria-current="page"] {
+.nn-nav ::deep .nn-nav__link[aria-current="page"] {
     color: var(--nn-accent-teal);
     background-color: rgba(var(--nn-accent-teal-rgb), 0.10);
     border-left-color: var(--nn-accent-teal);
@@ -181,7 +193,7 @@
    Reduced motion — no icon tint or background transitions.
    ------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-    .nn-nav__link,
+    .nn-nav ::deep .nn-nav__link,
     .nn-nav__icon {
         transition: none;
     }
@@ -191,17 +203,17 @@
    Light theme overrides — darker base tint for the icons on a pale
    background so they don't wash out.
    ------------------------------------------------------------------- */
-:global([data-bs-theme="light"]) .nn-nav__icon {
+[data-bs-theme="light"] .nn-nav__icon {
     /* Tint black SVG -> mid-gray on the light background. */
     filter: invert(42%) sepia(6%) saturate(363%) hue-rotate(176deg) brightness(94%) contrast(87%);
 }
 
-:global([data-bs-theme="light"]) .nn-nav__link:hover .nn-nav__icon,
-:global([data-bs-theme="light"]) .nn-nav__link:focus-visible .nn-nav__icon {
+[data-bs-theme="light"] .nn-nav ::deep .nn-nav__link:hover .nn-nav__icon,
+[data-bs-theme="light"] .nn-nav ::deep .nn-nav__link:focus-visible .nn-nav__icon {
     filter: invert(12%) sepia(8%) saturate(668%) hue-rotate(182deg) brightness(92%) contrast(88%);
 }
 
-:global([data-bs-theme="light"]) .nn-nav__link.active .nn-nav__icon {
+[data-bs-theme="light"] .nn-nav ::deep .nn-nav__link.active .nn-nav__icon {
     /* Darker teal for light theme accent. */
     filter: invert(34%) sepia(55%) saturate(527%) hue-rotate(127deg) brightness(94%) contrast(92%);
 }

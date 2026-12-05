@@ -218,17 +218,17 @@
 /* -------------------------------------------------------------------
    Light theme overrides — the overlay needs less opacity on light.
    ------------------------------------------------------------------- */
-:global([data-bs-theme="light"]) .nn-layout__overlay {
+[data-bs-theme="light"] .nn-layout__overlay {
     /* On light the bg-primary-derived scrim is too pale; ride the
        surface-overlay token instead for a darker scrim. */
     background-color: color-mix(in srgb, var(--nn-surface-overlay) 50%, transparent);
 }
 
-:global([data-bs-theme="light"]) .nn-sidebar__brand-glyph {
+[data-bs-theme="light"] .nn-sidebar__brand-glyph {
     /* Darker teal for the light theme. */
     filter: invert(34%) sepia(55%) saturate(527%) hue-rotate(127deg) brightness(94%) contrast(92%);
 }
 
-:global([data-bs-theme="light"]) .nn-layout__menu-icon {
+[data-bs-theme="light"] .nn-layout__menu-icon {
     filter: invert(12%) sepia(8%) saturate(668%) hue-rotate(182deg) brightness(92%) contrast(88%);
 }

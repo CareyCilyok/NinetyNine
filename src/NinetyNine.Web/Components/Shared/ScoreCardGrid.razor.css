@@ -46,16 +46,17 @@
    DESKTOP — 9-column frame grid
    ------------------------------------------------------------------- */
 
-/* Columns are floored at the touch target rather than minmax(0, 1fr).
-   With a 0 floor, nine columns divide whatever width is available and the
-   in-cell Break/Ball buttons collapse with them — on a landscape phone
-   they computed to roughly 13px wide, since .frame-cell-control constrains
-   min-height but nothing constrained width. The grid now scrolls sideways
-   before any control drops below 44px. */
+/* Columns are floored rather than minmax(0, 1fr): with a 0 floor the in-cell
+   Break/Ball buttons collapsed to ~13px. The floor is 40px — a full-width
+   button inside a 4px-padded cell stays >= 32px. It was the 44px touch
+   target, but each cell also held TWO 44px buttons side by side, so cells
+   overflowed into their neighbours and the grid scrolled sideways on a
+   laptop. The buttons now stack (FrameCell.razor.css), and nine 40px columns
+   plus gaps fit the narrowest desktop layout (768px less the sidebar). */
 .sc-grid {
     display: none;
-    grid-template-columns: repeat(9, minmax(var(--nn-touch-target), 1fr));
-    gap: var(--nn-space-2);
+    grid-template-columns: repeat(9, minmax(40px, 1fr));
+    gap: var(--nn-space-1);
     align-items: stretch;
     width: 100%;
     overflow-x: auto;

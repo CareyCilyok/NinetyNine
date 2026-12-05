@@ -261,6 +261,25 @@
         padding: var(--nn-space-3);
     }
 
+    /* Inline "·" separators only work while their neighbours share a line.
+       On a phone these rows wrap, and the dot was left dangling at the end
+       of a line ("7 ft ·", "Current frame: 1 / 9 ·"). Break the lines
+       deliberately and drop the dots that would sit at a break. */
+    .nn-play-page__footer-info {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--nn-space-1);
+    }
+
+    .nn-play-page__footer-sep,
+    .nn-play-page__sep:has(+ .nn-play-page__when) {
+        display: none;
+    }
+
+    .nn-play-page__when {
+        flex-basis: 100%;
+    }
+
     .nn-play-page__complete-inner {
         padding: var(--nn-space-5) var(--nn-space-4);
     }

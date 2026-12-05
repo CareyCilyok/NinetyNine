@@ -153,7 +153,9 @@
     color: var(--nn-text-primary);
 }
 
-.nn-new-match-page__roster-select {
+/* ::deep — this class sits on a child component (InputSelect), whose element never
+   carries this file's scope attribute; without it the rule matches nothing. */
+.nn-new-match-page__roster-row ::deep .nn-new-match-page__roster-select {
     flex: 1 1 auto;
     min-width: 0;
 }
@@ -196,7 +198,13 @@
         flex-wrap: wrap;
     }
 
-    .nn-new-match-page__roster-select {
+    /* Keep every seat's Efren toggle right-aligned, matching row 1 where the
+       "You" name (flex: 1) already pushes it there. */
+    .nn-new-match-page__efren-toggle {
+        margin-left: auto;
+    }
+
+    .nn-new-match-page__roster-row ::deep .nn-new-match-page__roster-select {
         order: 3;
         width: 100%;
         flex-basis: 100%;
