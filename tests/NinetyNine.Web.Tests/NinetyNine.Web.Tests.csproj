@@ -16,6 +16,22 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
+  <!--
+    GHSA-pgww-w46g-26qg: AngleSharp < 1.5.0, mXSS when SANITISING untrusted HTML
+    (annotation-xml integration-point bypass). bunit 1.35.3 pulls AngleSharp 1.1.2.
+    Not reachable here: AngleSharp only parses this app's own rendered component
+    markup, inside a test assembly that never ships. CI builds with -warnaserror,
+    so the audit warning would otherwise fail the build.
+    A pin cannot fix it: bunit 1.x implements AngleSharp's DOM interfaces in its
+    own wrappers, and both 1.5.0 and 1.11.0 changed those interfaces (13 and 134
+    tests fail with TypeLoad / MissingMethod). No bunit 1.x release depends on a
+    patched AngleSharp (1.38-1.40 use 1.2.0). The real fix is migrating to bunit
+    2.x; remove this suppression with that migration. Tracked in DEF-016.
+  -->
+  <ItemGroup>
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-pgww-w46g-26qg" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\NinetyNine.Model\NinetyNine.Model.csproj" />
     <ProjectReference Include="..\..\src\NinetyNine.Services\NinetyNine.Services.csproj" />

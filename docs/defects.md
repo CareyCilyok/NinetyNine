@@ -641,3 +641,36 @@ through `docker compose config` round-trips the secret byte-for-byte.
 - Login is still plain HTTP (no TLS), so new passwords cross the network in clear.
 - `Security:EmailHashKey` in production is the `appsettings.json` default
   (`dev-only-change-in-production`); nothing overrides it. Not investigated here.
+
+---
+
+## DEF-016 — bUnit pins a vulnerable AngleSharp in the Web test project
+
+**Discovered:** 2026-12-05 · **Status:** Open — advisory suppressed in tests only · **Severity:** Low (test-only)
+
+### Symptom
+
+CI builds with `-warnaserror`, so `NU1902` for AngleSharp 1.1.2
+([GHSA-pgww-w46g-26qg](https://github.com/advisories/GHSA-pgww-w46g-26qg), mXSS when
+sanitising untrusted HTML, fixed in 1.5.0) failed the build. AngleSharp arrives only
+through `bunit` 1.35.3 in `NinetyNine.Web.Tests`.
+
+### Why not pinned
+
+bUnit 1.x implements AngleSharp's DOM interfaces in its own wrapper classes, so it
+breaks binarily when AngleSharp adds interface members. With AngleSharp 1.11.0, 134
+of 211 tests failed (`TypeLoadException`); with 1.5.0 on bUnit 1.40.0, 13 failed
+(`MissingMethodException` on `IHtmlCollection<T>.get_Item`). No bUnit 1.x release
+depends on a patched AngleSharp (1.38–1.40 use 1.2.0).
+
+### Current handling
+
+`NuGetAuditSuppress` for this one advisory in
+`tests/NinetyNine.Web.Tests/NinetyNine.Web.Tests.csproj`, with the reasoning inline.
+Not reachable: AngleSharp parses only the app's own rendered markup, in an assembly
+that never ships. Production projects are unaffected and still fail on any advisory.
+
+### Fix
+
+Migrate the Web tests to bUnit 2.x (`TestContext` → `BunitContext`, `RenderComponent`
+→ `Render`, among others), then remove the suppression.
