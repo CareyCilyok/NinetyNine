@@ -53,7 +53,16 @@ public interface IStatisticsService
     /// than 5 completed games of the discipline, return the simple
     /// average across all their games (best-of-N is undefined when
     /// N &lt; 5). Confidence is <c>min(GameCount, 20) × 5</c> percent —
-    /// at 20 games the rating is "certified".
+    /// at 20 games the sample window is full and the rating is
+    /// "established".
+    /// <para>
+    /// The threshold describes sample completeness, nothing more. It was
+    /// previously labelled "certified", which implies an authority validated
+    /// the number; none did. For scale, Fargo Rate — the rating pool players
+    /// actually cite — treats roughly 200 games as its robustness threshold.
+    /// This is a 20-game golf-handicap average and should not be read as
+    /// carrying comparable weight.
+    /// </para>
     /// <para>
     /// On-demand computation; not cached on the Player document. The
     /// active dataset is small (≤ 20 games per discipline per player by
@@ -89,9 +98,12 @@ public interface IStatisticsService
 /// <param name="GameCount">Total completed games of this discipline.</param>
 /// <param name="ConfidencePercent">
 /// Confidence band: <c>min(GameCount, 20) × 5</c>%. Zero when no games;
-/// 100% (= "certified") at 20 games.
+/// 100% (= "established") at 20 games.
 /// </param>
-/// <param name="IsCertified">True when GameCount ≥ 20.</param>
+/// <param name="IsEstablished">
+/// True when GameCount ≥ 20 — i.e. the best-5-of-last-20 window is full.
+/// A statement about sample completeness, not about validation.
+/// </param>
 /// <param name="UsedHandicapFormula">
 /// True when the rating is the average of the best 5 of the last 20
 /// games (≥ 5 completed games); false when it's the simple average
@@ -103,7 +115,7 @@ public sealed record NinetyNineRating(
     double Rating,
     int GameCount,
     int ConfidencePercent,
-    bool IsCertified,
+    bool IsEstablished,
     bool UsedHandicapFormula)
 {
     /// <summary>True when the player has at least one completed game of this discipline.</summary>

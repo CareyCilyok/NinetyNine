@@ -249,7 +249,7 @@ public sealed class StatisticsService(
     {
         int gameCount = completedDisciplineGames.Count;
         int confidence = Math.Min(gameCount, 20) * 5;
-        bool certified = gameCount >= 20;
+        bool established = gameCount >= 20;
 
         if (gameCount == 0)
         {
@@ -258,7 +258,7 @@ public sealed class StatisticsService(
                 Rating: 0,
                 GameCount: 0,
                 ConfidencePercent: 0,
-                IsCertified: false,
+                IsEstablished: false,
                 UsedHandicapFormula: false);
         }
 
@@ -272,7 +272,7 @@ public sealed class StatisticsService(
                 Rating: simpleAvg,
                 GameCount: gameCount,
                 ConfidencePercent: confidence,
-                IsCertified: false,
+                IsEstablished: false,
                 UsedHandicapFormula: false);
         }
 
@@ -292,7 +292,7 @@ public sealed class StatisticsService(
             Rating: bestFiveAvg,
             GameCount: gameCount,
             ConfidencePercent: confidence,
-            IsCertified: certified,
+            IsEstablished: established,
             UsedHandicapFormula: true);
     }
 }

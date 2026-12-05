@@ -197,11 +197,22 @@
                                 <span class="nn-profile-page__rating-discipline">
                                     @DisciplineLabel(discipline)
                                 </span>
-                                @if (rating.IsCertified)
+                                @* "Established" describes the sample, not a validation.
+                                   Showing the provisional state too is the more useful
+                                   signal: it tells the player why the number still moves. *@
+                                @if (rating.IsEstablished)
                                 {
                                     <span class="nn-profile-page__rating-certified"
-                                          title="Certified — at least 20 completed games of this discipline"
-                                          aria-label="certified">Certified</span>
+                                          title="Established — based on a full window of 20 completed games of this discipline"
+                                          aria-label="established rating">Established</span>
+                                }
+                                else if (rating.HasRating)
+                                {
+                                    <span class="nn-profile-page__rating-provisional"
+                                          title="@($"Provisional — {rating.GameCount} of 20 games toward a full rating window")"
+                                          aria-label="@($"provisional rating, {rating.GameCount} of 20 games")">
+                                        Provisional
+                                    </span>
                                 }
                             </div>
 
