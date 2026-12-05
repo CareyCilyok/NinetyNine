@@ -176,7 +176,20 @@ if (app.Environment.IsDevelopment())
     app.UseHttpLogging();
 }
 
-app.UseStaticFiles();
+// MapStaticAssets is the .NET 9+ replacement for UseStaticFiles: it serves
+// build-time assets from the fingerprinted static-web-assets manifest, and it
+// is what serves `_framework/blazor.web.js`.
+//
+// This is not cosmetic. While the app targeted net8.0 but ran on a .NET 10
+// runtime via DOTNET_ROLL_FORWARD (the only way to start it here, since no
+// .NET 8 runtime is installed), UseStaticFiles alone did NOT serve that
+// script — it 404'd, window.Blazor stayed undefined, the circuit never
+// connected, and EVERY interactive page silently degraded to dead markup.
+// Nothing threw; the pages rendered and no control worked.
+//
+// Docker was unaffected because it pins aspnet:8.0-alpine, a real .NET 8
+// runtime. Now that every project targets net10.0 this is simply correct.
+app.MapStaticAssets();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

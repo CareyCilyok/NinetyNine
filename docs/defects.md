@@ -422,3 +422,60 @@ The advisory ([GHSA-9j88-vvj5-vhgr](https://github.com/advisories/GHSA-9j88-vvj5
 ### Related
 
 Updates the "0 warnings/errors" claim in [docs/redesign-completion-report.md](docs/redesign-completion-report.md) — that claim was accurate at v0.1.7 but is now stale because of the newly-published advisory.
+
+---
+
+## DEF-011 — `[SupplyParameterFromForm]` property initializers (BL0008)
+
+**Status:** Open · **Introduced:** pre-existing · **Surfaced by:** .NET 10 upgrade
+
+The .NET 10 SDK ships analyzer **BL0008**: a `[SupplyParameterFromForm]`
+property with a property initializer can be overwritten with `null` during a
+form post. It fires on **19 form pages** — sign-in, registration, password
+reset/forgot, resend verification, account deletion, venue edit, friends,
+profile edit, settings activity.
+
+Suppressed via `<NoWarn>$(NoWarn);BL0008</NoWarn>` in `NinetyNine.Web.csproj`
+so the runtime upgrade could land. **This is deferred work, not a dismissal** —
+the analyzer describes a footgun this project has already been bitten by (a
+model with nested `List<T>` binding to `null` on the initial GET is why
+`Matches/NewMatch` had to move to `InteractiveServer` with a plain field).
+
+**Fix:** per page, drop the initializer and initialize in `OnInitialized`:
+
+```csharp
+[SupplyParameterFromForm] private LoginModel? _model { get; set; }
+protected override void OnInitialized() => _model ??= new();
+```
+
+Do it a form at a time and exercise each post-back. These are the auth and
+account-deletion paths; a regression here locks users out.
+
+---
+
+## DEF-012 — Local `dotnet run` served no Blazor circuit (fixed)
+
+**Status:** Fixed in the .NET 10 upgrade · **Severity:** was total, locally
+
+The app targeted `net8.0`; this machine has only .NET 9 and 10 runtimes, so
+`dotnet run` required `DOTNET_ROLL_FORWARD=LatestMajor` and executed on ASP.NET
+Core 10. Under .NET 9+, `_framework/blazor.web.js` is served by the
+fingerprinted static-asset pipeline (`MapStaticAssets`), and the app called
+only `UseStaticFiles`.
+
+Result: **`blazor.web.js` 404'd, `window.Blazor` was undefined, the SignalR
+circuit never connected, and every `@rendermode InteractiveServer` page
+rendered correctly but was completely inert.** No exception, no error banner —
+pages looked right and no control worked. Games/Play, Matches/NewMatch,
+ConcurrentMatchPlay and the sidebar were all dead.
+
+Docker was never affected (pins `aspnet:8.0-alpine`, a real .NET 8 runtime), so
+the deployed Azure app was fine throughout.
+
+**Fixed by:** targeting `net10.0` everywhere and switching to
+`app.MapStaticAssets()`. `DOTNET_ROLL_FORWARD` removed from `launchSettings.json`.
+
+**Guard added:** `scripts/ux-smoke.mjs` drives a real browser over CDP and
+asserts the circuit connects and controls actually respond. It fails loudly on
+exactly this class of breakage, which no unit or bUnit test can see — bUnit
+renders components without a circuit, so it passes either way.
