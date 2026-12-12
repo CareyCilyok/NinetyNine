@@ -27,6 +27,11 @@ updates:
         applies-to: version-updates
         update-types:
           - patch
+    ignore:
+      # FluentAssertions 8+ moved to the Xceed license (paid for commercial
+      # use). Stay on the Apache-2.0 line: 7.x is the last Apache major.
+      - dependency-name: FluentAssertions
+        versions: [">= 8.0.0"]
 
   # GitHub Actions used in .github/workflows/**.
   - package-ecosystem: github-actions
