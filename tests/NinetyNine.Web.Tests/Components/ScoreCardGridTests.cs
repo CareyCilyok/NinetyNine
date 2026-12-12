@@ -12,7 +12,7 @@ namespace NinetyNine.Web.Tests.Components;
 /// Class prefix "Redesigned_" on shared method names avoids xUnit class-collision warnings
 /// even though each class is in its own namespace.
 /// </summary>
-public class Redesigned_ScoreCardGridTests : TestContext
+public class Redesigned_ScoreCardGridTests : BunitContext
 {
     // ─── Test-data helpers ───────────────────────────────────────────────────
 
@@ -53,7 +53,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     public void Redesigned_Grid_Renders_Exactly_Nine_FrameCells()
     {
         var game = MakeGame(completedCount: 0);
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -66,7 +66,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     public void Redesigned_Grid_NullGame_DoesNotRenderGridCells()
     {
         // When Game is null, EnsureFrames() returns empty — no FrameCells emitted
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, (Game?)null)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -83,7 +83,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     {
         // Frame 1 is active (completedCount == 0 -> frame 1 IsActive)
         var game = MakeGame(completedCount: 0);
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.Edit));
 
@@ -97,7 +97,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     public void Redesigned_Grid_CompletedFrames_HaveCompletedCssClass()
     {
         var game = MakeGame(completedCount: 3);
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -111,7 +111,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     {
         // With completedCount=2, frames 3-9 are pending (not active, not completed)
         var game = MakeGame(completedCount: 2);
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -135,7 +135,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     {
         // v0.3.3: in-cell Break/Ball buttons exist but are disabled in View mode.
         var game = MakeGame(completedCount: 0); // frame 1 is active
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -152,7 +152,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     {
         // Active frame's in-cell Break and Ball buttons are interactive in Edit mode.
         var game = MakeGame(completedCount: 0); // frame 1 is active
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.Edit));
 
@@ -172,7 +172,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     public void Redesigned_Grid_SummaryStrip_IsRendered_WhenGameIsNotNull()
     {
         var game = MakeGame(completedCount: 4);
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -182,7 +182,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     [Fact]
     public void Redesigned_Grid_SummaryStrip_IsNotRendered_WhenGameIsNull()
     {
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, (Game?)null)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -193,7 +193,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     public void Redesigned_Grid_SummaryStrip_ShowsCompletedFrameCount()
     {
         var game = MakeGame(completedCount: 5);
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -210,7 +210,7 @@ public class Redesigned_ScoreCardGridTests : TestContext
     public void Redesigned_Grid_FrameNumberBadges_AreOneThrough9_InOrder()
     {
         var game = MakeGame(completedCount: 0);
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 

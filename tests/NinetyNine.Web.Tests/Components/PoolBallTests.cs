@@ -8,14 +8,14 @@ namespace NinetyNine.Web.Tests.Components;
 /// SVG renderer for a numbered pool/billiard ball used throughout the v2
 /// score-card UI.
 /// </summary>
-public class PoolBallTests : TestContext
+public class PoolBallTests : BunitContext
 {
     // ─── Basic rendering ──────────────────────────────────────────────────────
 
     [Fact]
     public void PoolBall_Renders_SvgRoot()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 1));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 1));
 
         cut.Find("svg").Should().NotBeNull(
             "PoolBall must render an inline <svg> element");
@@ -24,7 +24,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_DefaultSize_IsThirtySix_Pixels()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 1));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 1));
 
         var svg = cut.Find("svg");
         svg.GetAttribute("width").Should().Be("36",
@@ -36,7 +36,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_CustomSize_IsHonored()
     {
-        var cut = RenderComponent<PoolBall>(p => p
+        var cut = Render<PoolBall>(p => p
             .Add(x => x.Number, 3)
             .Add(x => x.Size, 64));
 
@@ -50,7 +50,7 @@ public class PoolBallTests : TestContext
     {
         // The internal geometry is sized in viewBox coordinates so the ball
         // scales uniformly regardless of the Size prop.
-        var cut = RenderComponent<PoolBall>(p => p
+        var cut = Render<PoolBall>(p => p
             .Add(x => x.Number, 5)
             .Add(x => x.Size, 128));
 
@@ -62,7 +62,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_HasAriaLabel_WithBallNumber()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 7));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 7));
 
         cut.Find("svg").GetAttribute("aria-label").Should().Be("7 ball",
             "aria-label must announce the ball number");
@@ -71,7 +71,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_RoleIs_Img()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 4));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 4));
 
         cut.Find("svg").GetAttribute("role").Should().Be("img",
             "the ball is meaningful imagery and should expose role=img");
@@ -80,7 +80,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_RendersBallNumber_AsTextContent()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 6));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 6));
 
         var text = cut.Find("text");
         text.TextContent.Trim().Should().Be("6",
@@ -100,7 +100,7 @@ public class PoolBallTests : TestContext
     [InlineData(8)]
     public void PoolBall_NumbersOneThroughEight_AreSolid_ByDefault(int number)
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, number));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, number));
 
         // Solid balls use a single shaded circle and no stripe rect.
         cut.FindAll("rect").Should().BeEmpty(
@@ -110,7 +110,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_NumberNine_IsStriped_ByDefault()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 9));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 9));
 
         // Striped balls render a horizontal band as a <rect> over a white sphere.
         cut.FindAll("rect").Should().HaveCount(1,
@@ -120,7 +120,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_StripedTrueOverride_ForcesStripePattern()
     {
-        var cut = RenderComponent<PoolBall>(p => p
+        var cut = Render<PoolBall>(p => p
             .Add(x => x.Number, 3)
             .Add(x => x.Striped, true));
 
@@ -131,7 +131,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_StripedFalseOverride_ForcesSolidPattern()
     {
-        var cut = RenderComponent<PoolBall>(p => p
+        var cut = Render<PoolBall>(p => p
             .Add(x => x.Number, 9)
             .Add(x => x.Striped, false));
 
@@ -153,7 +153,7 @@ public class PoolBallTests : TestContext
     [InlineData(9, "#e5c107")] // yellow (striped)
     public void PoolBall_RendersStandardPbColor_PerBallNumber(int number, string expectedHex)
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, number));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, number));
 
         // The pigment color appears as a stop on the base radial gradient and,
         // for the striped 9-ball, as the stripe rect's fill. We match either
@@ -167,7 +167,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_Default_IsNotDim()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 1));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 1));
 
         cut.Find("svg").ClassList.Should().NotContain("nn-pool-ball--dim",
             "default render must not carry the dim modifier class");
@@ -176,7 +176,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_DimTrue_AppliesDimModifierClass()
     {
-        var cut = RenderComponent<PoolBall>(p => p
+        var cut = Render<PoolBall>(p => p
             .Add(x => x.Number, 1)
             .Add(x => x.Dim, true));
 
@@ -187,7 +187,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_AlwaysCarries_BaseClass()
     {
-        var cut = RenderComponent<PoolBall>(p => p
+        var cut = Render<PoolBall>(p => p
             .Add(x => x.Number, 5)
             .Add(x => x.Dim, true));
 
@@ -200,7 +200,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_RendersNumberDisc_AndSpecularHighlight()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 2));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 2));
 
         // A solid ball produces three circles: shaded base, white number disc,
         // and the upper-left specular highlight.
@@ -211,7 +211,7 @@ public class PoolBallTests : TestContext
     [Fact]
     public void PoolBall_StripedBall_RendersFourCircles()
     {
-        var cut = RenderComponent<PoolBall>(p => p.Add(x => x.Number, 9));
+        var cut = Render<PoolBall>(p => p.Add(x => x.Number, 9));
 
         // Striped: white sphere + shaded overlay circle + number disc + highlight.
         cut.FindAll("circle").Should().HaveCount(4,

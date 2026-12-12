@@ -16,14 +16,14 @@ namespace NinetyNine.Web.Tests.Components;
 /// reachable and correctly labelled.
 /// </para>
 /// </summary>
-public class FrameRackTests : TestContext
+public class FrameRackTests : BunitContext
 {
     // ─── Fixed rack ───────────────────────────────────────────────────────────
 
     [Fact]
     public void Rack_RendersAllNineBalls()
     {
-        var cut = RenderComponent<FrameRack>();
+        var cut = Render<FrameRack>();
 
         cut.FindAll(".nn-rack__ball").Should().HaveCount(9,
             "every ball must be present every frame — the rack never changes shape");
@@ -36,7 +36,7 @@ public class FrameRackTests : TestContext
         // every frame. The desktop grid walks the active cell across nine
         // columns, so no control is ever twice in the same place and muscle
         // memory is impossible. Order here is load-bearing, not cosmetic.
-        var cut = RenderComponent<FrameRack>();
+        var cut = Render<FrameRack>();
 
         var labels = cut.FindAll(".nn-rack__ball")
             .Select(b => b.GetAttribute("aria-label") ?? "")
@@ -54,7 +54,7 @@ public class FrameRackTests : TestContext
     {
         // The 9 scoring 2 is the app's most-missed rule and is surfaced
         // nowhere else in the scoring UI.
-        var cut = RenderComponent<FrameRack>();
+        var cut = Render<FrameRack>();
 
         cut.FindAll(".nn-rack__worth").Should().HaveCount(1,
             "only the 9-ball carries a points multiplier");
@@ -66,7 +66,7 @@ public class FrameRackTests : TestContext
     [Fact]
     public void Rack_NonNineBalls_AnnounceOnePoint()
     {
-        var cut = RenderComponent<FrameRack>();
+        var cut = Render<FrameRack>();
 
         var three = cut.FindAll(".nn-rack__ball")[2];
         three.GetAttribute("aria-label").Should().Contain("worth 1 point");
@@ -79,7 +79,7 @@ public class FrameRackTests : TestContext
     {
         var selected = new HashSet<int> { 2, 5, 9 };
 
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.BallsPocketed, selected));
 
         var balls = cut.FindAll(".nn-rack__ball");
@@ -95,7 +95,7 @@ public class FrameRackTests : TestContext
     [Fact]
     public void Rack_SelectedBalls_AnnouncePocketedState()
     {
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.BallsPocketed, new HashSet<int> { 4 }));
 
         var balls = cut.FindAll(".nn-rack__ball");
@@ -106,7 +106,7 @@ public class FrameRackTests : TestContext
     [Fact]
     public void Rack_NullSelection_TreatedAsEmpty()
     {
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.BallsPocketed, (IReadOnlySet<int>?)null));
 
         cut.FindAll(".nn-rack__ball")
@@ -118,10 +118,10 @@ public class FrameRackTests : TestContext
     [Fact]
     public void Rack_BreakBar_ReflectsBonusState()
     {
-        var off = RenderComponent<FrameRack>(p => p.Add(x => x.BreakBonus, false));
+        var off = Render<FrameRack>(p => p.Add(x => x.BreakBonus, false));
         off.Find(".nn-rack__break").GetAttribute("aria-pressed").Should().Be("false");
 
-        var on = RenderComponent<FrameRack>(p => p.Add(x => x.BreakBonus, true));
+        var on = Render<FrameRack>(p => p.Add(x => x.BreakBonus, true));
         on.Find(".nn-rack__break").GetAttribute("aria-pressed").Should().Be("true");
         on.Find(".nn-rack__break").ClassList.Should().Contain("nn-rack__break--on");
     }
@@ -131,7 +131,7 @@ public class FrameRackTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.OnBreakToggle, EventCallback.Factory.Create(this, () => fired = true)));
 
         cut.Find(".nn-rack__break").Click();
@@ -146,7 +146,7 @@ public class FrameRackTests : TestContext
     {
         int? received = null;
 
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.OnBallToggle, EventCallback.Factory.Create<int>(this, n => received = n)));
 
         cut.FindAll(".nn-rack__ball")[6].Click();   // seventh cell => ball 7
@@ -160,7 +160,7 @@ public class FrameRackTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.BallsPocketed, new HashSet<int> { 1 })
             .Add(x => x.OnBallsClear, EventCallback.Factory.Create(this, () => fired = true)));
 
@@ -174,7 +174,7 @@ public class FrameRackTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.OnBreakAndRun, EventCallback.Factory.Create(this, () => fired = true)));
 
         cut.Find(".nn-rack__action--run").Click();
@@ -187,7 +187,7 @@ public class FrameRackTests : TestContext
     [Fact]
     public void Rack_Clear_IsDisabled_WhenNothingEntered()
     {
-        var cut = RenderComponent<FrameRack>();
+        var cut = Render<FrameRack>();
 
         cut.Find(".nn-rack__action").HasAttribute("disabled").Should().BeTrue(
             "there is nothing to clear on an untouched frame");
@@ -196,7 +196,7 @@ public class FrameRackTests : TestContext
     [Fact]
     public void Rack_Clear_IsEnabled_WhenOnlyBreakBonusSet()
     {
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.BreakBonus, true));
 
         cut.Find(".nn-rack__action").HasAttribute("disabled").Should().BeFalse(
@@ -208,7 +208,7 @@ public class FrameRackTests : TestContext
     [Fact]
     public void Rack_Disabled_DisablesEveryControl()
     {
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.BallsPocketed, new HashSet<int> { 3 })
             .Add(x => x.Disabled, true));
 
@@ -224,7 +224,7 @@ public class FrameRackTests : TestContext
     {
         int? received = null;
 
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.Disabled, true)
             .Add(x => x.OnBallToggle, EventCallback.Factory.Create<int>(this, n => received = n)));
 
@@ -241,7 +241,7 @@ public class FrameRackTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<FrameRack>(p => p
+        var cut = Render<FrameRack>(p => p
             .Add(x => x.Disabled, true)
             .Add(x => x.OnBreakToggle, EventCallback.Factory.Create(this, () => fired = true)));
 
@@ -255,7 +255,7 @@ public class FrameRackTests : TestContext
     [Fact]
     public void Rack_HasGroupRole_AndAccessibleName()
     {
-        var cut = RenderComponent<FrameRack>();
+        var cut = Render<FrameRack>();
 
         var root = cut.Find(".nn-rack");
         root.GetAttribute("role").Should().Be("group");
@@ -268,7 +268,7 @@ public class FrameRackTests : TestContext
         // Nothing here may be a div with a click handler: this surface is used
         // one-handed at a table and must stay operable by keyboard and by
         // assistive tech without bespoke key handling.
-        var cut = RenderComponent<FrameRack>();
+        var cut = Render<FrameRack>();
 
         cut.FindAll(".nn-rack button").Should().HaveCount(
             1 + 9 + 2,

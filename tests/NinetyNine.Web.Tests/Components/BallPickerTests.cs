@@ -10,14 +10,14 @@ namespace NinetyNine.Web.Tests.Components;
 /// The picker is a controlled view: it never owns state, only renders the
 /// supplied <c>Selected</c> set and fires events back to the parent.
 /// </summary>
-public class BallPickerTests : TestContext
+public class BallPickerTests : BunitContext
 {
     // ─── Render shape ─────────────────────────────────────────────────────────
 
     [Fact]
     public void BallPicker_Renders_NineBallButtons()
     {
-        var cut = RenderComponent<BallPicker>();
+        var cut = Render<BallPicker>();
 
         // Each ball is a button with class .nn-ball-picker__ball.
         cut.FindAll(".nn-ball-picker__ball")
@@ -27,7 +27,7 @@ public class BallPickerTests : TestContext
     [Fact]
     public void BallPicker_Renders_ClearAndDoneButtons()
     {
-        var cut = RenderComponent<BallPicker>();
+        var cut = Render<BallPicker>();
 
         cut.Find(".nn-ball-picker__clear").Should().NotBeNull();
         cut.Find(".nn-ball-picker__done").Should().NotBeNull();
@@ -36,7 +36,7 @@ public class BallPickerTests : TestContext
     [Fact]
     public void BallPicker_HasGroupRole_AndAccessibleName()
     {
-        var cut = RenderComponent<BallPicker>();
+        var cut = Render<BallPicker>();
 
         var root = cut.Find(".nn-ball-picker");
 
@@ -53,7 +53,7 @@ public class BallPickerTests : TestContext
     {
         var selected = new HashSet<int> { 3, 7 };
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.Selected, (IReadOnlySet<int>)selected));
 
         var balls = cut.FindAll(".nn-ball-picker__ball");
@@ -72,7 +72,7 @@ public class BallPickerTests : TestContext
     {
         var selected = new HashSet<int> { 5 };
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.Selected, (IReadOnlySet<int>)selected));
 
         cut.FindAll(".nn-ball-picker__ball--selected")
@@ -84,7 +84,7 @@ public class BallPickerTests : TestContext
     {
         var selected = new HashSet<int> { 9 };
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.Selected, (IReadOnlySet<int>)selected));
 
         cut.FindAll(".nn-ball-picker__check")
@@ -94,7 +94,7 @@ public class BallPickerTests : TestContext
     [Fact]
     public void BallPicker_NoSelections_RendersNoCheckBadges()
     {
-        var cut = RenderComponent<BallPicker>();
+        var cut = Render<BallPicker>();
 
         cut.FindAll(".nn-ball-picker__check").Should().BeEmpty();
     }
@@ -103,7 +103,7 @@ public class BallPickerTests : TestContext
     public void BallPicker_NullSelected_TreatedAs_Empty()
     {
         // Defensive: parent may pass null; the picker must render without throwing.
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.Selected, (IReadOnlySet<int>?)null));
 
         cut.FindAll(".nn-ball-picker__ball").Should().HaveCount(9);
@@ -117,7 +117,7 @@ public class BallPickerTests : TestContext
     {
         int? toggled = null;
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.OnToggle, EventCallback.Factory.Create<int>(this, n => toggled = n)));
 
         cut.FindAll(".nn-ball-picker__ball")[2].Click();    // ball 3
@@ -130,7 +130,7 @@ public class BallPickerTests : TestContext
     {
         bool cleared = false;
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.OnClear, EventCallback.Factory.Create(this, () => cleared = true)));
 
         cut.Find(".nn-ball-picker__clear").Click();
@@ -143,7 +143,7 @@ public class BallPickerTests : TestContext
     {
         bool done = false;
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.OnDone, EventCallback.Factory.Create(this, () => done = true)));
 
         cut.Find(".nn-ball-picker__done").Click();
@@ -157,7 +157,7 @@ public class BallPickerTests : TestContext
         bool done = false;
         int? toggled = null;
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.OnToggle, EventCallback.Factory.Create<int>(this, n => toggled = n))
             .Add(x => x.OnDone, EventCallback.Factory.Create(this, () => done = true)));
 
@@ -172,7 +172,7 @@ public class BallPickerTests : TestContext
     [Fact]
     public void BallPicker_DoneLabel_NoBalls_ReadsNoBalls()
     {
-        var cut = RenderComponent<BallPicker>();
+        var cut = Render<BallPicker>();
 
         cut.Find(".nn-ball-picker__done").TextContent
             .Should().Contain("no balls",
@@ -184,7 +184,7 @@ public class BallPickerTests : TestContext
     {
         var selected = new HashSet<int> { 1 };
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.Selected, (IReadOnlySet<int>)selected));
 
         cut.Find(".nn-ball-picker__done").TextContent
@@ -197,7 +197,7 @@ public class BallPickerTests : TestContext
     {
         var selected = new HashSet<int> { 2, 5, 7 };
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.Selected, (IReadOnlySet<int>)selected));
 
         cut.Find(".nn-ball-picker__done").TextContent
@@ -210,7 +210,7 @@ public class BallPickerTests : TestContext
     {
         var selected = new HashSet<int> { 1, 2 };
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.Selected, (IReadOnlySet<int>)selected));
 
         cut.Find(".nn-ball-picker__done").GetAttribute("aria-label")
@@ -222,7 +222,7 @@ public class BallPickerTests : TestContext
     [Fact]
     public void BallPicker_RendersBreakAndRunButton()
     {
-        var cut = RenderComponent<BallPicker>();
+        var cut = Render<BallPicker>();
 
         cut.Find(".nn-ball-picker__break-and-run").Should().NotBeNull(
             "Break & Run shortcut must render at the top of the picker");
@@ -231,7 +231,7 @@ public class BallPickerTests : TestContext
     [Fact]
     public void BallPicker_BreakAndRunButton_HasAccessibleLabel()
     {
-        var cut = RenderComponent<BallPicker>();
+        var cut = Render<BallPicker>();
 
         var btn = cut.Find(".nn-ball-picker__break-and-run");
         btn.GetAttribute("aria-label")
@@ -244,7 +244,7 @@ public class BallPickerTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.OnBreakAndRun, EventCallback.Factory.Create(this, () => fired = true)));
 
         cut.Find(".nn-ball-picker__break-and-run").Click();
@@ -261,7 +261,7 @@ public class BallPickerTests : TestContext
         bool cleared = false;
         bool done = false;
 
-        var cut = RenderComponent<BallPicker>(p => p
+        var cut = Render<BallPicker>(p => p
             .Add(x => x.OnToggle, EventCallback.Factory.Create<int>(this, _ => toggled = true))
             .Add(x => x.OnClear, EventCallback.Factory.Create(this, () => cleared = true))
             .Add(x => x.OnDone, EventCallback.Factory.Create(this, () => done = true)));
@@ -276,7 +276,7 @@ public class BallPickerTests : TestContext
     [Fact]
     public void BallPicker_BreakAndRunAndClear_AreSeparateButtons()
     {
-        var cut = RenderComponent<BallPicker>();
+        var cut = Render<BallPicker>();
 
         cut.FindAll(".nn-ball-picker__break-and-run").Should().HaveCount(1);
         cut.FindAll(".nn-ball-picker__clear").Should().HaveCount(1);

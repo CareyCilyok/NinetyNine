@@ -8,7 +8,7 @@ namespace NinetyNine.Web.Tests;
 /// <summary>
 /// bUnit tests for the <see cref="FrameCell"/> Blazor component.
 /// </summary>
-public class FrameCellTests : TestContext
+public class FrameCellTests : BunitContext
 {
     private static Frame MakeFrame(int number = 1) => new Frame
     {
@@ -21,7 +21,7 @@ public class FrameCellTests : TestContext
     public void FrameCell_Renders_FrameNumber()
     {
         var frame = MakeFrame(3);
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
@@ -35,7 +35,7 @@ public class FrameCellTests : TestContext
     {
         // Active, not completed frame should show "-" placeholders
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.View));
@@ -59,7 +59,7 @@ public class FrameCellTests : TestContext
             IsCompleted = true
         };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
@@ -73,7 +73,7 @@ public class FrameCellTests : TestContext
     public void FrameCell_ActiveEditMode_HasActiveCssClass()
     {
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit));
@@ -95,7 +95,7 @@ public class FrameCellTests : TestContext
             RunningTotal = 5
         };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
@@ -107,7 +107,7 @@ public class FrameCellTests : TestContext
     public void FrameCell_AriaLabel_IncludesFrameNumber_ForPendingFrame()
     {
         var frame = MakeFrame(5);
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
@@ -128,7 +128,7 @@ public class FrameCellTests : TestContext
             IsCompleted = true
         };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
@@ -144,7 +144,7 @@ public class FrameCellTests : TestContext
     {
         // v0.3.3: in-cell Break and Ball buttons replace the wrap-cell Score button.
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit));
@@ -163,7 +163,7 @@ public class FrameCellTests : TestContext
     {
         // View mode renders the Break/Ball buttons but they must not be interactive.
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.View));
@@ -180,7 +180,7 @@ public class FrameCellTests : TestContext
         bool toggled = false;
         var frame = MakeFrame();
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit)
@@ -197,7 +197,7 @@ public class FrameCellTests : TestContext
         bool opened = false;
         var frame = MakeFrame();
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit)
@@ -216,7 +216,7 @@ public class FrameCellTests : TestContext
         bool closed = false;
         var frame = MakeFrame();
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit)
@@ -232,7 +232,7 @@ public class FrameCellTests : TestContext
     public void FrameCell_PickerOpen_RendersBallPicker()
     {
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit)
@@ -246,7 +246,7 @@ public class FrameCellTests : TestContext
     public void FrameCell_PickerClosed_DoesNot_RenderBallPicker()
     {
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit)
@@ -265,7 +265,7 @@ public class FrameCellTests : TestContext
         var frame = MakeFrame();
         var balls = (IReadOnlySet<int>)new HashSet<int> { 1, 9 };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit)
@@ -283,7 +283,7 @@ public class FrameCellTests : TestContext
         var frame = MakeFrame();
         var balls = (IReadOnlySet<int>)new HashSet<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit)
@@ -300,7 +300,7 @@ public class FrameCellTests : TestContext
         var frame = MakeFrame();
         var balls = (IReadOnlySet<int>)new HashSet<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit)
@@ -318,7 +318,7 @@ public class FrameCellTests : TestContext
     public void FrameCell_DefaultGame_HasNo_EfrenModifier()
     {
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p.Add(x => x.Frame, frame));
+        var cut = Render<FrameCell>(p => p.Add(x => x.Frame, frame));
 
         cut.Find("[role='listitem']").ClassList
             .Should().NotContain("frame-cell-efren");
@@ -328,7 +328,7 @@ public class FrameCellTests : TestContext
     public void FrameCell_EfrenVariant_AppliesEfrenModifier()
     {
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsEfrenVariant, true));
 
@@ -342,7 +342,7 @@ public class FrameCellTests : TestContext
         // Diamond marks "earned the hard way" — only meaningful on
         // completed frames. Pending Efren frames get the ring only.
         var frame = MakeFrame();
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsEfrenVariant, true));
 
@@ -362,7 +362,7 @@ public class FrameCellTests : TestContext
             IsCompleted = true
         };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsEfrenVariant, true));
 
@@ -385,7 +385,7 @@ public class FrameCellTests : TestContext
             IsCompleted = true
         };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsEfrenVariant, false));
 

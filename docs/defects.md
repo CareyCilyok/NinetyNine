@@ -610,7 +610,7 @@ email verification. TLS (no TLS yet) belongs with it.
 
 ## DEF-016 — bUnit pins a vulnerable AngleSharp in the Web test project
 
-**Discovered:** 2026-12-05 · **Status:** Open — advisory suppressed in tests only · **Severity:** Low (test-only)
+**Discovered:** 2026-12-05 · **Status:** Fixed 2026-12-12 — bUnit 2.15.2 (AngleSharp 1.10.1), suppression removed · **Severity:** Low (test-only)
 
 ### Symptom
 
@@ -639,6 +639,26 @@ that never ships. Production projects are unaffected and still fail on any advis
 Migrate the Web tests to bUnit 2.x (`TestContext` → `BunitContext`, `RenderComponent`
 → `Render`, among others), then remove the suppression.
 
+
+### Resolution (2026-12-12)
+
+Migrated `NinetyNine.Web.Tests` to **bUnit 2.15.2**, which depends on AngleSharp
+1.10.1. The migration was mechanical: 11 classes `: TestContext` → `: BunitContext`,
+181 `RenderComponent<T>(…)` → `Render<T>(…)`; nothing else in the suite used a
+renamed API. All 271 tests pass. The `NuGetAuditSuppress` is gone.
+
+Dependabot's PR (#13) proposed 2.7.2, which still pulls AngleSharp **1.4.0** — under
+the 1.5.0 fix, so it would not have closed this.
+
+bUnit 2.15.2 brings `Microsoft.AspNetCore.Components.Web` 10.0.13, and with it
+`Microsoft.Extensions.Validation` 10.0.13, which is under GHSA-rqwp-67g9-2w53
+(CVE-2026-136568, High, fixed in 10.0.16). The test project pins
+`Microsoft.Extensions.Validation` 10.0.16 directly; drop the pin once a bUnit
+release depends on ≥ 10.0.16. The app is unaffected — it gets Validation from the
+ASP.NET Core shared framework, which production runs at 10.0.16.
+
+`dotnet list package --vulnerable --include-transitive` now reports no vulnerable
+packages in any project.
 ---
 
 ## DEF-017 — ASP.NET Core DoS advisories against Identity.Core 10.0.0 broke the build

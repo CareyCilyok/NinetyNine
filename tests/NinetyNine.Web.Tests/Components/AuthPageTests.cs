@@ -23,7 +23,7 @@ namespace NinetyNine.Web.Tests.Components;
 /// [SupplyParameterFromQuery] parameters are supplied via NavigationManager navigation
 /// (bUnit requirement — they cannot be passed through the parameter builder).
 /// </summary>
-public class AuthPageTests : TestContext
+public class AuthPageTests : BunitContext
 {
     // ─── Stub services ────────────────────────────────────────────────────────
 
@@ -165,7 +165,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices();
 
-        var cut = RenderComponent<Register>();
+        var cut = Render<Register>();
 
         cut.Find("#email").Should().NotBeNull("email field must be present");
         cut.Find("#display-name").Should().NotBeNull("display-name field must be present");
@@ -179,7 +179,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices();
 
-        var cut = RenderComponent<Register>();
+        var cut = Render<Register>();
 
         var submit = cut.Find("button[type='submit']");
         submit.Should().NotBeNull();
@@ -191,7 +191,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices();
 
-        var cut = RenderComponent<Register>();
+        var cut = Render<Register>();
 
         var link = cut.FindAll("a").FirstOrDefault(a => a.GetAttribute("href") == "/login");
         link.Should().NotBeNull("'Already have an account?' link pointing to /login must be rendered");
@@ -202,7 +202,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices();
 
-        var cut = RenderComponent<Register>();
+        var cut = Render<Register>();
 
         cut.FindAll(".alert-danger").Should().BeEmpty("no errors on initial render");
         cut.FindAll(".alert-success").Should().BeEmpty("no success on initial render");
@@ -217,7 +217,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices();
 
-        var cut = RenderComponent<Login>();
+        var cut = Render<Login>();
 
         // Sign-in accepts display name or email (63a51b5), so the field is #identifier.
         cut.Find("#identifier").Should().NotBeNull("identifier (display name or email) field must be present");
@@ -229,7 +229,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices();
 
-        var cut = RenderComponent<Login>();
+        var cut = Render<Login>();
 
         var anchors = cut.FindAll("a").Select(a => a.GetAttribute("href")).ToList();
         anchors.Should().Contain("/forgot-password", "forgot-password link must be present");
@@ -241,7 +241,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices(mockEnabled: false, environment: "Production");
 
-        var cut = RenderComponent<Login>();
+        var cut = Render<Login>();
 
         cut.FindAll(".nn-auth-mock").Should().BeEmpty(
             "mock auth section must not appear when IsMockEnabled is false");
@@ -252,7 +252,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices(mockEnabled: true, environment: "Development");
 
-        var cut = RenderComponent<Login>();
+        var cut = Render<Login>();
 
         cut.Find(".nn-auth-mock").Should().NotBeNull(
             "mock auth section must appear when IsMockEnabled is true");
@@ -263,7 +263,7 @@ public class AuthPageTests : TestContext
     {
         SetupAuthServices();
 
-        var cut = RenderComponent<Login>();
+        var cut = Render<Login>();
 
         cut.FindAll(".alert-danger").Should().BeEmpty("no error alert on initial render");
     }
@@ -285,7 +285,7 @@ public class AuthPageTests : TestContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("http://localhost/verify-email");
 
-        var cut = RenderComponent<VerifyEmail>();
+        var cut = Render<VerifyEmail>();
 
         cut.Find(".alert-danger").Should().NotBeNull("missing token must render an error alert");
         cut.FindAll("a").Any(a =>
@@ -306,7 +306,7 @@ public class AuthPageTests : TestContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("http://localhost/verify-email?Token=abc123verifytoken");
 
-        var cut = RenderComponent<VerifyEmail>();
+        var cut = Render<VerifyEmail>();
 
         stub.VerifyCallCount.Should().Be(1, "VerifyEmailAsync must be called once");
         stub.LastVerifyToken.Should().Be("abc123verifytoken");
@@ -324,7 +324,7 @@ public class AuthPageTests : TestContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("http://localhost/verify-email?Token=valid-token-xyz");
 
-        var cut = RenderComponent<VerifyEmail>();
+        var cut = Render<VerifyEmail>();
 
         cut.Find(".alert-success").Should().NotBeNull("success alert must appear after successful verification");
     }
@@ -341,7 +341,7 @@ public class AuthPageTests : TestContext
         Services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>),
             typeof(NullLogger<>));
 
-        var cut = RenderComponent<ForgotPassword>();
+        var cut = Render<ForgotPassword>();
 
         cut.Find("#email").Should().NotBeNull("email field must be present");
         cut.Find("button[type='submit']").Should().NotBeNull("submit button must be present");
@@ -355,7 +355,7 @@ public class AuthPageTests : TestContext
         Services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>),
             typeof(NullLogger<>));
 
-        var cut = RenderComponent<ForgotPassword>();
+        var cut = Render<ForgotPassword>();
 
         // Before submit, the EditForm should be present
         cut.FindAll("form").Should().NotBeEmpty("form must be visible before submission");
@@ -374,7 +374,7 @@ public class AuthPageTests : TestContext
         Services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>),
             typeof(NullLogger<>));
 
-        var cut = RenderComponent<ResendVerification>();
+        var cut = Render<ResendVerification>();
 
         cut.Find("#email").Should().NotBeNull("email field must be present");
         cut.FindAll(".alert-success").Should().BeEmpty("no success message before submission");
@@ -397,7 +397,7 @@ public class AuthPageTests : TestContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("http://localhost/reset-password");
 
-        var cut = RenderComponent<ResetPassword>();
+        var cut = Render<ResetPassword>();
 
         cut.Find(".alert-danger").Should().NotBeNull("error alert must be shown when token is missing");
 
@@ -418,7 +418,7 @@ public class AuthPageTests : TestContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("http://localhost/reset-password?Token=valid-reset-token-abc");
 
-        var cut = RenderComponent<ResetPassword>();
+        var cut = Render<ResetPassword>();
 
         cut.Find("#new-password").Should().NotBeNull("new-password field must be present");
         cut.Find("#confirm-password").Should().NotBeNull("confirm-password field must be present");

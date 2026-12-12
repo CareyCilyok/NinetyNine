@@ -6,12 +6,12 @@ namespace NinetyNine.Web.Tests;
 /// <summary>
 /// bUnit tests for the <see cref="AvatarImage"/> Blazor component.
 /// </summary>
-public class AvatarImageTests : TestContext
+public class AvatarImageTests : BunitContext
 {
     [Fact]
     public void AvatarImage_RendersImg_WhenAvatarUrlSupplied()
     {
-        var cut = RenderComponent<AvatarImage>(p => p
+        var cut = Render<AvatarImage>(p => p
             .Add(x => x.AvatarUrl, "/api/avatars/some-id")
             .Add(x => x.DisplayName, "Alice")
             .Add(x => x.SizePx, 48));
@@ -25,7 +25,7 @@ public class AvatarImageTests : TestContext
     [Fact]
     public void AvatarImage_RendersInitialsFallback_WhenAvatarUrlIsNull()
     {
-        var cut = RenderComponent<AvatarImage>(p => p
+        var cut = Render<AvatarImage>(p => p
             .Add(x => x.AvatarUrl, (string?)null)
             .Add(x => x.DisplayName, "Bob")
             .Add(x => x.SizePx, 40));
@@ -38,7 +38,7 @@ public class AvatarImageTests : TestContext
     [Fact]
     public void AvatarImage_RendersInitialsFallback_WhenAvatarUrlIsEmpty()
     {
-        var cut = RenderComponent<AvatarImage>(p => p
+        var cut = Render<AvatarImage>(p => p
             .Add(x => x.AvatarUrl, "")
             .Add(x => x.DisplayName, "Carol")
             .Add(x => x.SizePx, 40));
@@ -50,7 +50,7 @@ public class AvatarImageTests : TestContext
     [Fact]
     public void AvatarImage_Initials_FromSingleWordDisplayName()
     {
-        var cut = RenderComponent<AvatarImage>(p => p
+        var cut = Render<AvatarImage>(p => p
             .Add(x => x.AvatarUrl, (string?)null)
             .Add(x => x.DisplayName, "Alice"));
 
@@ -61,7 +61,7 @@ public class AvatarImageTests : TestContext
     [Fact]
     public void AvatarImage_Initials_FromTwoWordDisplayName()
     {
-        var cut = RenderComponent<AvatarImage>(p => p
+        var cut = Render<AvatarImage>(p => p
             .Add(x => x.AvatarUrl, (string?)null)
             .Add(x => x.DisplayName, "John Doe"));
 
@@ -72,7 +72,7 @@ public class AvatarImageTests : TestContext
     [Fact]
     public void AvatarImage_Initials_QuestionMark_WhenDisplayNameEmpty()
     {
-        var cut = RenderComponent<AvatarImage>(p => p
+        var cut = Render<AvatarImage>(p => p
             .Add(x => x.AvatarUrl, (string?)null)
             .Add(x => x.DisplayName, ""));
 
@@ -83,7 +83,7 @@ public class AvatarImageTests : TestContext
     [Fact]
     public void AvatarImage_ContainerHasCorrectDimensions()
     {
-        var cut = RenderComponent<AvatarImage>(p => p
+        var cut = Render<AvatarImage>(p => p
             .Add(x => x.AvatarUrl, "/api/avatars/x")
             .Add(x => x.DisplayName, "Test")
             .Add(x => x.SizePx, 64));
@@ -96,7 +96,7 @@ public class AvatarImageTests : TestContext
     [Fact]
     public void AvatarImage_ImgHasCorrectWidthAndHeight()
     {
-        var cut = RenderComponent<AvatarImage>(p => p
+        var cut = Render<AvatarImage>(p => p
             .Add(x => x.AvatarUrl, "/api/avatars/player-1")
             .Add(x => x.DisplayName, "Dave")
             .Add(x => x.SizePx, 56));

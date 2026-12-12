@@ -7,12 +7,12 @@ namespace NinetyNine.Web.Tests;
 /// <summary>
 /// bUnit tests for the <see cref="VisibilityToggle"/> Blazor component.
 /// </summary>
-public class VisibilityToggleTests : TestContext
+public class VisibilityToggleTests : BunitContext
 {
     [Fact]
     public void VisibilityToggle_InitialState_MatchesBoundValue_True()
     {
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "Email")
             .Add(x => x.Value, true));
 
@@ -23,7 +23,7 @@ public class VisibilityToggleTests : TestContext
     [Fact]
     public void VisibilityToggle_InitialState_MatchesBoundValue_False()
     {
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "Phone")
             .Add(x => x.Value, false));
 
@@ -34,7 +34,7 @@ public class VisibilityToggleTests : TestContext
     [Fact]
     public void VisibilityToggle_ShowsPublicBadge_WhenValueIsTrue()
     {
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "Avatar")
             .Add(x => x.Value, true));
 
@@ -44,7 +44,7 @@ public class VisibilityToggleTests : TestContext
     [Fact]
     public void VisibilityToggle_ShowsPrivateBadge_WhenValueIsFalse()
     {
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "Avatar")
             .Add(x => x.Value, false));
 
@@ -56,7 +56,7 @@ public class VisibilityToggleTests : TestContext
     {
         bool? received = null;
 
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "RealName")
             .Add(x => x.Value, false)
             .Add(x => x.ValueChanged, EventCallback.Factory.Create<bool>(this, v => received = v)));
@@ -72,7 +72,7 @@ public class VisibilityToggleTests : TestContext
     {
         bool? received = null;
 
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "Email")
             .Add(x => x.Value, true)
             .Add(x => x.ValueChanged, EventCallback.Factory.Create<bool>(this, v => received = v)));
@@ -86,7 +86,7 @@ public class VisibilityToggleTests : TestContext
     [Fact]
     public void VisibilityToggle_LabelIsRendered()
     {
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "My Custom Label")
             .Add(x => x.Value, false));
 
@@ -96,7 +96,7 @@ public class VisibilityToggleTests : TestContext
     [Fact]
     public void VisibilityToggle_InputAndLabelAreLinked()
     {
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "Email")
             .Add(x => x.Value, false));
 
@@ -109,7 +109,7 @@ public class VisibilityToggleTests : TestContext
     [Fact]
     public void VisibilityToggle_HasSwitchRole()
     {
-        var cut = RenderComponent<VisibilityToggle>(p => p
+        var cut = Render<VisibilityToggle>(p => p
             .Add(x => x.Label, "Email")
             .Add(x => x.Value, false));
 

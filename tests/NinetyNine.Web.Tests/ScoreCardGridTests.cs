@@ -12,7 +12,7 @@ namespace NinetyNine.Web.Tests;
 /// in the production Web project; these tests cover the FrameCell primitives
 /// that will compose it.
 /// </summary>
-public class ScoreCardGridTests : TestContext
+public class ScoreCardGridTests : BunitContext
 {
     private static List<Frame> MakeNineFrames(Guid gameId)
     {
@@ -33,7 +33,7 @@ public class ScoreCardGridTests : TestContext
 
         // Render each frame as a FrameCell — verifies 9 independent columns
         var cells = frames.Select(f =>
-            RenderComponent<FrameCell>(p => p
+            Render<FrameCell>(p => p
                 .Add(x => x.Frame, f)
                 .Add(x => x.IsActive, f.IsActive)
                 .Add(x => x.Mode, ScoreCardMode.View))).ToList();
@@ -45,7 +45,7 @@ public class ScoreCardGridTests : TestContext
     public void Grid_EachFrameCell_HasThreeSubRows()
     {
         var frame = new Frame { FrameId = Guid.NewGuid(), FrameNumber = 1 };
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
@@ -61,7 +61,7 @@ public class ScoreCardGridTests : TestContext
         var frames = MakeNineFrames(gameId);
 
         // Render the active frame (frame 1)
-        var activeCell = RenderComponent<FrameCell>(p => p
+        var activeCell = Render<FrameCell>(p => p
             .Add(x => x.Frame, frames[0])
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.Edit));
@@ -84,7 +84,7 @@ public class ScoreCardGridTests : TestContext
             IsCompleted = true
         };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, false));
 
@@ -98,7 +98,7 @@ public class ScoreCardGridTests : TestContext
     {
         var frame = new Frame { FrameId = Guid.NewGuid(), FrameNumber = 2 };
 
-        var cut = RenderComponent<FrameCell>(p => p
+        var cut = Render<FrameCell>(p => p
             .Add(x => x.Frame, frame)
             .Add(x => x.IsActive, true)
             .Add(x => x.Mode, ScoreCardMode.View));
@@ -121,7 +121,7 @@ public class ScoreCardGridTests : TestContext
         var frameNumbers = frames
             .Select(f =>
             {
-                var cut = RenderComponent<FrameCell>(p => p
+                var cut = Render<FrameCell>(p => p
                     .Add(x => x.Frame, f)
                     .Add(x => x.IsActive, f.IsActive));
                 // Trim() because .frame-number now wraps a PoolBall SVG whose
@@ -145,7 +145,7 @@ public class ScoreCardGridTests : TestContext
             Frames = MakeNineFrames(gameId)
         };
 
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 
@@ -165,7 +165,7 @@ public class ScoreCardGridTests : TestContext
             Frames = MakeNineFrames(gameId)
         };
 
-        var cut = RenderComponent<ScoreCardGrid>(p => p
+        var cut = Render<ScoreCardGrid>(p => p
             .Add(x => x.Game, game)
             .Add(x => x.Mode, ScoreCardMode.View));
 

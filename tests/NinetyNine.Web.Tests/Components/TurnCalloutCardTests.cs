@@ -8,14 +8,14 @@ namespace NinetyNine.Web.Tests.Components;
 /// bUnit tests for the <see cref="TurnCalloutCard"/> Blazor component — the
 /// gold-tinted "your turn" header that sits atop the v2 Play screen.
 /// </summary>
-public class TurnCalloutCardTests : TestContext
+public class TurnCalloutCardTests : BunitContext
 {
     // ─── Render shape ─────────────────────────────────────────────────────────
 
     [Fact]
     public void TurnCallout_RendersEyebrow_HeadlineAndButton()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1));
 
         cut.Find(".nn-turn-callout__eyebrow").Should().NotBeNull();
@@ -26,7 +26,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_HeadlineReadsFrameNOf9()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 4));
 
         cut.Find(".nn-turn-callout__headline").TextContent.Trim()
@@ -36,7 +36,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_FinishButton_IncludesFrameNumber()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 7));
 
         cut.Find(".nn-turn-callout__finish").TextContent
@@ -46,7 +46,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_FinishButton_HasAriaLabelWithFrameNumber()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 5));
 
         // The label now carries the consequence as well as the frame. A screen
@@ -59,7 +59,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_DefaultEyebrowReadsYourTurn()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1));
 
         cut.Find(".nn-turn-callout__eyebrow").TextContent.Trim()
@@ -69,7 +69,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_EyebrowOverride_IsHonored()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.Eyebrow, "Carey's inning"));
 
@@ -82,7 +82,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_RendersBothInningBallAndNineBall_ForFrames1Through8()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 3));
 
         var balls = cut.Find(".nn-turn-callout__balls");
@@ -93,7 +93,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_OnFrame9_RendersOnlyOneBall()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 9));
 
         var balls = cut.Find(".nn-turn-callout__balls");
@@ -106,7 +106,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_DefaultHelperText_ExplainsBreakAndBall()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1));
 
         // Asserts the two concepts, not two literal control names. The copy
@@ -121,7 +121,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_HelperText_CanBeSuppressed()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.HelperText, (string?)null));
 
@@ -134,7 +134,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_DefaultCanFinish_IsEnabled()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1));
 
         cut.Find(".nn-turn-callout__finish").HasAttribute("disabled")
@@ -144,7 +144,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_CanFinishFalse_DisablesButton()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.CanFinish, false));
 
@@ -155,7 +155,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_CanFinishTrue_EnablesButton()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.CanFinish, true));
 
@@ -170,7 +170,7 @@ public class TurnCalloutCardTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.OnFinishFrame, EventCallback.Factory.Create(this, () => fired = true)));
 
@@ -184,7 +184,7 @@ public class TurnCalloutCardTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.CanFinish, false)
             .Add(x => x.OnFinishFrame, EventCallback.Factory.Create(this, () => fired = true)));
@@ -202,7 +202,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_HasRegionRole_AndAccessibleName()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 2));
 
         var section = cut.Find(".nn-turn-callout");
@@ -215,7 +215,7 @@ public class TurnCalloutCardTests : TestContext
     {
         // The headline + button already announce the frame; the ball pair is
         // decorative and must not double-announce to screen readers.
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1));
 
         cut.Find(".nn-turn-callout__balls").GetAttribute("aria-hidden")
@@ -227,7 +227,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_RendersScratchButton()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1));
 
         cut.Find(".nn-turn-callout__scratch").Should().NotBeNull(
@@ -237,7 +237,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_ScratchButton_AriaLabelIncludesFrameNumber()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 4));
 
         cut.Find(".nn-turn-callout__scratch").GetAttribute("aria-label")
@@ -250,7 +250,7 @@ public class TurnCalloutCardTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.OnScratchOnBreak, EventCallback.Factory.Create(this, () => fired = true)));
 
@@ -267,7 +267,7 @@ public class TurnCalloutCardTests : TestContext
         bool finishFired = false;
         bool scratchFired = false;
 
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.OnFinishFrame, EventCallback.Factory.Create(this, () => finishFired = true))
             .Add(x => x.OnScratchOnBreak, EventCallback.Factory.Create(this, () => scratchFired = true)));
@@ -285,7 +285,7 @@ public class TurnCalloutCardTests : TestContext
         // CanFinish gates the Finish button only. Scratch is always usable
         // because its purpose is "record an empty frame" — needing to gate
         // it would defeat the point.
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.CanFinish, false));
 
@@ -303,7 +303,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_ZeroPendingPoints_FinishButtonSaysNoScore()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.PendingPoints, 0));
 
@@ -315,7 +315,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_NonZeroPendingPoints_FinishButtonShowsDelta()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.PendingPoints, 7));
 
@@ -326,7 +326,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_PendingPoints_AreAnnouncedInAriaLabel()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 3)
             .Add(x => x.PendingPoints, 4));
 
@@ -339,7 +339,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_Busy_DisablesFinishAndScratch()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.Busy, true));
 
@@ -354,7 +354,7 @@ public class TurnCalloutCardTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.Busy, true)
             .Add(x => x.OnFinishFrame, EventCallback.Factory.Create(this, () => fired = true)));
@@ -371,7 +371,7 @@ public class TurnCalloutCardTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 1)
             .Add(x => x.Busy, true)
             .Add(x => x.OnScratchOnBreak, EventCallback.Factory.Create(this, () => fired = true)));
@@ -386,7 +386,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_CanUndoFalse_RendersNoUndoButton()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 3)
             .Add(x => x.CanUndo, false));
 
@@ -397,7 +397,7 @@ public class TurnCalloutCardTests : TestContext
     [Fact]
     public void TurnCallout_CanUndoTrue_RendersUndoButtonForPreviousFrame()
     {
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 3)
             .Add(x => x.CanUndo, true));
 
@@ -413,7 +413,7 @@ public class TurnCalloutCardTests : TestContext
         bool undoFired = false;
         bool finishFired = false;
 
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 4)
             .Add(x => x.CanUndo, true)
             .Add(x => x.OnUndo, EventCallback.Factory.Create(this, () => undoFired = true))
@@ -430,7 +430,7 @@ public class TurnCalloutCardTests : TestContext
     {
         bool fired = false;
 
-        var cut = RenderComponent<TurnCalloutCard>(p => p
+        var cut = Render<TurnCalloutCard>(p => p
             .Add(x => x.FrameNumber, 4)
             .Add(x => x.CanUndo, true)
             .Add(x => x.Busy, true)
