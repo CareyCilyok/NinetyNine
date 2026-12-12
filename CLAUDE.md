@@ -200,12 +200,14 @@ export TESTCONTAINERS_RYUK_DISABLED=true
 `mongo:7` is already present locally, so with Ryuk skipped the containers start normally.
 Ryuk only handles orphan cleanup; without it, check `docker ps -a` after an aborted run.
 
-Two things this does *not* fix, both pre-existing and reproducible at a clean `HEAD`:
-
-- Running either integration assembly **whole** still exceeds ~250s and reports connection
-  timeouts out of `NinetyNineDbContext.EnsureIndexes`. Running **one test class at a time**
-  passes cleanly and fast (all 10 Repository classes green, 90 tests, ~60s total).
-- So for a green signal, iterate per class rather than per assembly:
+Whole-assembly runs now pass: Repository.Tests 106/106 in ~90s, Services.Tests 288/288 in
+~3 min. They used to exceed ~250s with connection timeouts that *looked* like they came out
+of `EnsureIndexes`. The cause was mongod inside the container running out of file
+descriptors (one fresh database per test is ~50 WiredTiger files, against Docker's default
+`nofile` of 2048). It crashed with exit 14 about 35 databases in. Both `MongoFixture`s now
+raise `nofile` to 64000; see DEF-020. If a "connection timeout" run comes back, check
+`docker logs` on the exited `mongo:7` container for `Too many open files` before blaming
+the driver. Per-class runs still work for a fast loop:
 
 ```bash
 export TESTCONTAINERS_RYUK_DISABLED=true
@@ -275,6 +277,10 @@ renumber.**
 
 - One `I{Entity}Repository` + `{Entity}Repository` pair per collection under `Repositories/`.
 - `NinetyNineDbContext` / `INinetyNineDbContext` expose `IMongoCollection<T>` accessors.
+- `NinetyNineIndexes.EnsureAsync` holds the index set. `Program.cs` runs it **once** at startup
+  (`app.Services.EnsureNinetyNineIndexesAsync()`, before seeding, uncaught so startup fails
+  fast). Keep the scoped `NinetyNineDbContext` constructor free of I/O: it runs per request and
+  per circuit (DEF-020). A new index goes in `NinetyNineIndexes`, not the context.
 - `BsonConfiguration.Register()` installs class maps and **must run before any DI wiring touches
   MongoDB types** — it is the first statement in `Program.cs`.
 - `Storage/GridFsAvatarStore` handles avatar binaries via GridFS.
@@ -424,8 +430,8 @@ backlog entry are still current.
 
 [docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-021. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`), **DEF-016** (test-only AngleSharp advisory, suppressed until the bUnit 2.x
-migration), **DEF-020** (`NinetyNineDbContext` runs `EnsureIndexes` on every DI scope) and
-**DEF-021** (player emails in production logs).
+migration) and **DEF-021** (player emails in production logs). DEF-020 (indexes created on
+every DI scope) is fixed: indexes are created once at startup.
 
 **Production has no SMTP provider** (DEF-018). The closed beta runs with
 `Auth:RequireEmailVerification=false` (set in `docker-compose.yml`), so self-registered
