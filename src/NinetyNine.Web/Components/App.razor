@@ -63,7 +63,7 @@
                 </p>
                 <button type="button"
                         class="nn-reconnect__button"
-                        onclick="window.Blazor.reconnect()">
+                        data-nn-reconnect-action="retry">
                     Try again
                 </button>
             </div>
@@ -75,7 +75,7 @@
                 </p>
                 <button type="button"
                         class="nn-reconnect__button"
-                        onclick="location.reload()">
+                        data-nn-reconnect-action="reload">
                     Reload
                 </button>
             </div>
@@ -85,6 +85,7 @@
     <Routes />
     <script src="_framework/blazor.web.js"></script>
     <script src="lib/signalr/signalr.min.js"></script>
+    <script src="js/reconnect-ui.js"></script>
     <script src="js/notification-badge.js"></script>
     <script src="js/leaderboard-refresh.js"></script>
 </body>
