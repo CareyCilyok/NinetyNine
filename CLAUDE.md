@@ -346,7 +346,7 @@ per-game. Consult the `poolplayer` agent for pool terminology and rules question
 ## Deployment
 
 Production runs on an Azure Linux VM: Docker container built from [Dockerfile](Dockerfile)
-(SDK 8.0 build stage → `aspnet:8.0-alpine` runtime), image pushed to GHCR by
+(SDK 10.0 build stage → `aspnet:10.0-alpine` runtime), image pushed to GHCR by
 `.github/workflows/deploy.yml`, backed by MongoDB Atlas. Infrastructure is Bicep
 ([infra/main.bicep](infra/main.bicep)) with `scripts/provision-azure.sh`,
 `bootstrap-secrets.sh`, and `teardown-azure.sh`.
@@ -389,7 +389,7 @@ The discipline is: **don't change the model in isolation**. The downstream surfa
 
 ## Feature state
 
-Last tag is **v0.9.2**. Everything below has shipped.
+Last tag is **v0.10.0**. Everything below has shipped.
 
 | Area | Shipped in | Notes |
 | --- | --- | --- |
@@ -401,7 +401,9 @@ Last tag is **v0.9.2**. Everything below has shipped.
 | About page, SignalR hub, polls/voting, user lifecycle | v0.7.x–v0.8.x | Sprints 6–10 of the v2 roadmap |
 | Hierarchical communities + Global root, player browse | v0.8.x | |
 | Per-discipline ratings, solo matches | v0.9.x | |
-| Azure deploy pipeline, beta-test accounts | untagged, post-v0.9.2 | 5 commits past the tag |
+| Azure deploy pipeline, beta-test accounts, sign-in by display name | v0.10.0 | Bicep IaC, GHCR deploy workflow, 7 seeded testers |
+| .NET 10 upgrade, Rack/Turn aggregate, 8-foot tables, race-to-N by rounds | v0.10.0 | Fixed DEF-012; Rack/Turn is persistable but has no scoring service or UI yet |
+| v0.10 scoring/navigation remediation, SkiaSharp avatars, Established/Provisional ratings | v0.10.0 | Browser smoke + screenshot scripts; DEF-013/014 fixed |
 
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
@@ -411,13 +413,12 @@ Last tag is **v0.9.2**. Everything below has shipped.
 players converge to the template on every startup, including a password-drift heal pass.
 Expiration sweep runs for stale pending items.
 
-### Stale planning docs — read with care
+### v2 roadmap — completed
 
-[docs/plans/v2-roadmap.md](docs/plans/v2-roadmap.md) still says *"Approved 2026-04-12 — Sprint 6
-next"* and its changelog stops at 2026-04-12, but Sprints 6–10 have all shipped. Its version
-milestones (v0.1.3 → v0.1.7) never matched the actual tags either. Treat the sprint *content*
-as accurate and the *status* as stale. The architectural decisions (AD-1 through AD-7) and the
-TD-1 backlog entry are still current.
+[docs/plans/v2-roadmap.md](docs/plans/v2-roadmap.md) is complete: Sprints 6–10 shipped across
+v0.7.x–v0.9.x (status corrected 2026-12-12). Its planned version milestones (v0.1.3 → v0.1.7)
+never matched the actual tags. The architectural decisions (AD-1 through AD-7) and the TD-1
+backlog entry are still current.
 
 ### Open defects
 

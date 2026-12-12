@@ -2,7 +2,7 @@
 
 <!-- markdownlint-disable MD060 -->
 
-**Status:** Approved 2026-04-12 — Sprint 6 next
+**Status:** Completed — Sprints 6–10 shipped across v0.7.x–v0.9.x (status corrected 2026-12-12). The version milestones in this plan never matched the actual tags; AD-1–AD-7 and the TD-1 backlog entry remain current.
 **Owner:** Carey
 **Scope:** Technical debt cleanup, About page, user lifecycle, SignalR real-time, voting/polls, and multi-player matches.
 **Predecessor:** [friends-communities-v1.md](friends-communities-v1.md) (Sprints 0–5, completed at v0.1.2)
@@ -956,3 +956,4 @@ Email/password authentication is fully wired and works in production: `AuthEndpo
 | --- | --- | --- |
 | 2026-04-12 | Initial plan drafted. Sprints 6–10 scoped from feature backlog captured same day. Three expert agents (George/poolplayer, Software Architect, HCD Expert) consulted in parallel; findings synthesized into sprint stories with modified Fibonacci story point estimates. | Carey + Claude synthesis of 3 specialist sub-plans |
 | 2026-04-12 | Plan approved. Added AD-6 (no Redis in v0.1.x) and AD-7 (live match updates are performance-critical) based on Redis architecture assessment and owner input on the multi-device scoring use case. | Carey + Claude |
+| 2026-12-12 | Status corrected: Sprints 6–10 shipped (v0.7.x–v0.9.x). Planned milestone versions (v0.1.3 → v0.1.7) were never used as tags. No sprint content changed. | Carey + Claude |

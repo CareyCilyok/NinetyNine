@@ -484,7 +484,7 @@ renders components without a circuit, so it passes either way.
 
 ## DEF-013 — New ImageSharp and Pkcs advisories broke the build
 
-**Discovered:** 2026-12-05 · **Status:** Fixed (uncommitted working tree) · **Severity:** build-blocking; advisories up to High
+**Discovered:** 2026-12-05 · **Status:** Fixed in `36732bc` (MailKit), `0fb4c3a` (ImageSharp → SkiaSharp), released in v0.10.0 · **Severity:** build-blocking; advisories up to High
 
 ### Symptom
 
@@ -523,7 +523,7 @@ Alpine). See DEF-014. ImageSharp is no longer referenced.
 
 ## DEF-014 — Avatar upload and removal were never wired up
 
-**Discovered:** 2026-12-05 · **Status:** Fixed (uncommitted working tree) · **Severity:** feature dead since Wave 5 (7ed057b); privacy gap latent
+**Discovered:** 2026-12-05 · **Status:** Fixed in `0fb4c3a`, released in v0.10.0 · **Severity:** feature dead since Wave 5 (7ed057b); privacy gap latent
 
 ### Symptom
 
