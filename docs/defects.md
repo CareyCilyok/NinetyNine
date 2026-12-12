@@ -638,3 +638,51 @@ that never ships. Production projects are unaffected and still fail on any advis
 
 Migrate the Web tests to bUnit 2.x (`TestContext` → `BunitContext`, `RenderComponent`
 → `Render`, among others), then remove the suppression.
+
+---
+
+## DEF-017 — ASP.NET Core DoS advisories against Identity.Core 10.0.0 broke the build
+
+**Discovered:** 2026-12-12 · **Status:** Fixed — `Microsoft.Extensions.*` aligned on 10.0.16 · **Severity:** build-blocking; advisories up to High
+
+### Symptom
+
+Advisories published 2026-12-10, five days after the last CI run, so nothing had
+restored against them yet:
+
+| Advisory | CVE | Severity | Affects | First patched |
+| --- | --- | --- | --- | --- |
+| [GHSA-47j5-f64q-w7xc](https://github.com/advisories/GHSA-47j5-f64q-w7xc) | CVE-2026-136581 | Moderate | Identity.Core and the ASP.NET Core runtime, 10.0.0–10.0.15 | 10.0.16 |
+| [GHSA-fq9x-gv3c-8fxr](https://github.com/advisories/GHSA-fq9x-gv3c-8fxr) | CVE-2026-133289 | High | Identity.Core 10.0.0–10.0.15 | 10.0.16 |
+
+Both are ASP.NET Core denial-of-service bugs. `Microsoft.Extensions.Identity.Core`
+10.0.0 is referenced directly by `NinetyNine.Services` (for `PasswordHasher<Player>`)
+and by `NinetyNine.Services.Tests`. A fresh restore of `master` at `e10a671` fails with
+NU1902/NU1903 promoted to errors by `TreatWarningsAsErrors` — the same mechanism as
+DEF-010 and DEF-013.
+
+The `e10a671` deploy still went green: `docker/build-push-action` uses `cache-from:
+type=gha`, and with no `.csproj` change the `dotnet restore` layer came from cache, so
+the audit never ran. **A cached restore layer hides newly published advisories** until
+some `.csproj` changes.
+
+### Fix
+
+- `Microsoft.Extensions.Identity.Core` 10.0.0 → 10.0.16 in Services and Services.Tests.
+- Every other `Microsoft.Extensions.*` 10.0.x reference in Repository, Services,
+  Repository.Tests and Services.Tests → 10.0.16 as well. Bumping Identity.Core alone
+  fails with NU1605 (package downgrade, also an error): 10.0.16 depends on
+  `Options`, `Logging.Abstractions`, `DependencyInjection.Abstractions` and
+  `Configuration` ≥ 10.0.16, which the projects pinned at 10.0.0 / 10.0.5. This
+  supersedes the Dependabot PRs that bumped those packages piecemeal.
+- Runtime side: no change needed. The Dockerfile's runtime stage is the floating
+  `aspnet:10.0-alpine` tag, and the image deployed from `e10a671` already carries
+  `ASPNET_VERSION=10.0.16`.
+
+Verified: solution builds with 0 warnings; `dotnet list package --vulnerable
+--include-transitive` reports only DEF-016's AngleSharp; Model 130/130, Web 211/211,
+`PasswordValidatorTests` 25/25, `AuthServiceTests` 34/37. The 3 `ResetPassword_*`
+failures are the Testcontainers Mongo dropping its connection
+(`MongoConnectionException`, then 30 s server-selection timeouts) when the class runs
+whole; the same 4 `ResetPassword_*` tests pass 4/4 run alone. That is the
+whole-assembly instability already noted in `CLAUDE.md`, not this change.

@@ -422,15 +422,17 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-016. Open: **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-017. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`) and **DEF-016** (test-only AngleSharp advisory, suppressed until the bUnit 2.x
 migration). **DEF-015** — production seeds the beta with the public dev password — is an
 accepted risk while the app is a closed pre-alpha beta: production deliberately runs
 `Seed:Mode=Development`, because that is how beta testers are created and added. Don't
 "fix" it by switching production to `Production` mode; that freezes the tester roster
 (see DEF-015 for what a fix must preserve).
-DEF-010 and DEF-013 were NuGet advisories escalated to build errors by
+DEF-010, DEF-013 and DEF-017 were NuGet advisories escalated to build errors by
 `TreatWarningsAsErrors` — expect that class of break again whenever a new advisory publishes.
+The Docker build caches its `dotnet restore` layer, so a deploy can go green against a new
+advisory until some `.csproj` changes; a local or CI restore is the real signal.
 DEF-001's status line still reads "Partially fixed" but predates the S6.1 seeder reconcile
 rewrite — verify before acting on it.
 
