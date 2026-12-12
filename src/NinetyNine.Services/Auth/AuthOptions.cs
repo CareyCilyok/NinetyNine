@@ -1,0 +1,25 @@
+namespace NinetyNine.Services.Auth;
+
+/// <summary>
+/// Authentication behaviour switches, bound from the <c>Auth</c> configuration section.
+/// </summary>
+public sealed class AuthOptions
+{
+    /// <summary>
+    /// When <c>true</c> (the default), a new account must verify its email address
+    /// before it can sign in, and registration is rolled back if the verification
+    /// email cannot be sent.
+    /// <para>
+    /// When <c>false</c>, sign-in does not check <see cref="NinetyNine.Model.Player.EmailVerified"/>
+    /// and a failed verification email is logged but does not undo the registration.
+    /// This exists for the closed beta, which has no SMTP provider configured: without
+    /// it, self-registration on production can never succeed (DEF-018). Accounts are
+    /// still stored with <c>EmailVerified = false</c>, so turning the switch back on
+    /// later asks those players to verify rather than silently trusting them.
+    /// </para>
+    /// <para>
+    /// Must be <c>true</c> before a public launch.
+    /// </para>
+    /// </summary>
+    public bool RequireEmailVerification { get; set; } = true;
+}

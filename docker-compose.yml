@@ -41,6 +41,17 @@ services:
       # stops being written to the live Atlas DB. Override at deploy time
       # with SEED_MODE=Production in the GitHub Actions environment / VM env.
       Seed__Mode: ${SEED_MODE:-Development}
+      # Closed beta: no SMTP provider is configured, so a verification email
+      # can never arrive. With verification required, self-registration could
+      # never produce an account that signs in (DEF-018). SET TO true ONCE
+      # Email__* SMTP settings are supplied, and before the first real launch.
+      Auth__RequireEmailVerification: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
+
+    volumes:
+      # Data Protection key ring (auth + antiforgery cookies). Without this the
+      # keys live in the container's writable layer and every deploy replaces
+      # them, signing everyone out and breaking forms left open (DEF-019).
+      - dp_keys:/var/ninetynine/keys
 
     healthcheck:
       # /healthz is mapped via MapHealthChecks in Program.cs and includes a
@@ -60,3 +71,7 @@ services:
         max-file: "5"
 
 # No MongoDB service here — production uses MongoDB Atlas.
+
+volumes:
+  dp_keys:
+    # Survives `docker compose down` and image pulls; only `down -v` removes it.

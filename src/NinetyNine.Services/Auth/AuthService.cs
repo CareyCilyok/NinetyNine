@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NinetyNine.Model;
 using NinetyNine.Repository.Repositories;
 
@@ -40,6 +41,7 @@ public sealed partial class AuthService : IAuthService
     private readonly IPasswordHasher<Player> _passwordHasher;
     private readonly ILogger<AuthService> _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly AuthOptions _options;
 
     static AuthService()
     {
@@ -57,18 +59,21 @@ public sealed partial class AuthService : IAuthService
     /// <param name="passwordHasher">PBKDF2 password hasher from ASP.NET Core Identity.</param>
     /// <param name="logger">Structured logger.</param>
     /// <param name="timeProvider">Time provider for testability. Defaults to <see cref="TimeProvider.System"/>.</param>
+    /// <param name="options">Authentication switches. Defaults to <see cref="AuthOptions"/>'s defaults (verification required).</param>
     public AuthService(
         IPlayerRepository playerRepository,
         IEmailSender emailSender,
         IPasswordHasher<Player> passwordHasher,
         ILogger<AuthService> logger,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IOptions<AuthOptions>? options = null)
     {
         _playerRepository = playerRepository;
         _emailSender = emailSender;
         _passwordHasher = passwordHasher;
         _logger = logger;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _options = options?.Value ?? new AuthOptions();
     }
 
     /// <inheritdoc />
@@ -149,7 +154,22 @@ public sealed partial class AuthService : IAuthService
 
         // Construct the absolute verification URL and send the email.
         var verifyUrl = $"{verifyUrlBase.TrimEnd('/')}/verify-email?token={Uri.EscapeDataString(verificationToken)}";
-        await _emailSender.SendVerificationAsync(normalizedEmail, displayName, verifyUrl, ct);
+        var sent = await TrySendEmailAsync(
+            () => _emailSender.SendVerificationAsync(normalizedEmail, displayName, verifyUrl, ct),
+            "verification", player.PlayerId);
+
+        if (!sent && _options.RequireEmailVerification)
+        {
+            // The player could never verify, so could never sign in — and the
+            // display name and email would stay reserved by a dead record.
+            // Undo the registration so the person can simply try again (DEF-018).
+            await _playerRepository.DeleteAsync(player.PlayerId, CancellationToken.None);
+            _logger.LogWarning(
+                "Registration of player {PlayerId} rolled back: verification email could not be sent.",
+                player.PlayerId);
+            return AuthResult<Player>.Fail(
+                "We couldn't send your verification email, so your account wasn't created. Please try again later.");
+        }
 
         return AuthResult<Player>.Ok(player);
     }
@@ -185,7 +205,7 @@ public sealed partial class AuthService : IAuthService
 
         // Check email verification before lockout to give actionable feedback to legitimate users.
         // Per spec §7.5 note: this is an acceptable minor enumeration leak for UX reasons.
-        if (!player.EmailVerified)
+        if (_options.RequireEmailVerification && !player.EmailVerified)
         {
             _logger.LogWarning("Login failed: email not verified for player {PlayerId}.", player.PlayerId);
             return AuthResult<Player>.Fail("Please verify your email before signing in.");
@@ -301,10 +321,15 @@ public sealed partial class AuthService : IAuthService
         await _playerRepository.UpdateAsync(player, ct);
 
         var verifyUrl = $"{verifyUrlBase.TrimEnd('/')}/verify-email?token={Uri.EscapeDataString(newToken)}";
-        await _emailSender.SendVerificationAsync(normalizedEmail, player.DisplayName, verifyUrl, ct);
-
-        _logger.LogInformation(
-            "Verification email resent for player {PlayerId}.", player.PlayerId);
+        // Failure is logged by TrySendEmailAsync; the caller still gets Ok so the
+        // response never reveals whether the address has an account.
+        if (await TrySendEmailAsync(
+                () => _emailSender.SendVerificationAsync(normalizedEmail, player.DisplayName, verifyUrl, ct),
+                "verification (resend)", player.PlayerId))
+        {
+            _logger.LogInformation(
+                "Verification email resent for player {PlayerId}.", player.PlayerId);
+        }
 
         return AuthResult.Ok();
     }
@@ -331,12 +356,39 @@ public sealed partial class AuthService : IAuthService
         await _playerRepository.UpdateAsync(player, ct);
 
         var resetUrl = $"{resetUrlBase.TrimEnd('/')}/reset-password?token={Uri.EscapeDataString(resetToken)}";
-        await _emailSender.SendPasswordResetAsync(normalizedEmail, player.DisplayName, resetUrl, ct);
-
-        _logger.LogInformation(
-            "Password reset email sent for player {PlayerId}.", player.PlayerId);
+        // As with resend: a delivery failure is logged, and the caller still gets
+        // Ok so the response never reveals whether the address has an account.
+        if (await TrySendEmailAsync(
+                () => _emailSender.SendPasswordResetAsync(normalizedEmail, player.DisplayName, resetUrl, ct),
+                "password reset", player.PlayerId))
+        {
+            _logger.LogInformation(
+                "Password reset email sent for player {PlayerId}.", player.PlayerId);
+        }
 
         return AuthResult.Ok();
+    }
+
+    /// <summary>
+    /// Sends one transactional email, converting a delivery failure into a
+    /// <c>false</c> result instead of an exception. Every caller has already
+    /// written to the database by the time it sends, so an exception escaping
+    /// here used to surface as an unhandled 500 after the write had committed
+    /// (DEF-018). Cancellation still propagates.
+    /// </summary>
+    private async Task<bool> TrySendEmailAsync(Func<Task> send, string purpose, Guid playerId)
+    {
+        try
+        {
+            await send();
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex,
+                "Could not send {Purpose} email for player {PlayerId}.", purpose, playerId);
+            return false;
+        }
     }
 
     /// <inheritdoc />

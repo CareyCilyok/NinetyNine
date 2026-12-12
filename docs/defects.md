@@ -686,3 +686,133 @@ failures are the Testcontainers Mongo dropping its connection
 (`MongoConnectionException`, then 30 s server-selection timeouts) when the class runs
 whole; the same 4 `ResetPassword_*` tests pass 4/4 run alone. That is the
 whole-assembly instability already noted in `CLAUDE.md`, not this change.
+
+---
+
+## DEF-018 — Self-registration on production always failed with a bare 500
+
+**Discovered:** 2026-12-12 (registering `Weatherby66`) · **Status:** Fixed — non-fatal email, beta verification switch, `/Error` page · **Severity:** High — no new player could ever join through the site
+
+### Symptom
+
+Submitting `/register` on production returned HTTP 500 with no page. The form came
+back blank on reload, and trying again said the display name was taken.
+
+### Root cause
+
+Three faults in a row:
+
+1. **No SMTP on production, ever.** `Email:Provider` is `MailKit` in
+   `appsettings.json`, `Email:SmtpHost` is empty, and neither `docker-compose.yml`
+   nor the VM's `.env` supplies any `Email__*` value. Every send throws
+   `ArgumentException: The host name cannot be empty`. The seven beta testers never
+   hit it because the seeder creates them already verified.
+2. **The send ran after the write and was not caught.** `AuthService.RegisterAsync`
+   saved the player, then awaited `SendVerificationAsync`; `MailKitEmailSender`
+   rethrows as `InvalidOperationException`, which escaped to the request. The player
+   stayed in `players` with `EmailVerified = false`: unable to sign in (verification
+   is required), with its display name and email reserved. `ResendVerificationAsync`
+   and `ForgotPasswordAsync` had the same shape.
+3. **`/Error` did not exist.** `UseExceptionHandler("/Error")` re-executed into a
+   404, logged `The exception handler configured on ExceptionHandlerOptions produced
+   a 404 status response`, and gave up — hence a 500 with no body.
+
+### Fix
+
+- `AuthService.TrySendEmailAsync` wraps every send; a delivery failure is logged and
+  returned as `false` instead of thrown. Cancellation still propagates.
+- **Registration with verification required:** if the email fails, the new player is
+  deleted and the page says *"We couldn't send your verification email, so your
+  account wasn't created."* Nothing is left reserved.
+- **Resend / forgot password:** a failure is logged and the call still returns `Ok`,
+  preserving the no-enumeration response.
+- **`Auth:RequireEmailVerification`** (`AuthOptions`, default `true`). When `false`,
+  sign-in skips the `EmailVerified` check and a failed verification email does not
+  undo the registration. Accounts are still stored unverified, so turning it back on
+  asks those players to verify. Production's `docker-compose.yml` sets it from
+  `AUTH_REQUIRE_EMAIL_VERIFICATION`, **defaulting to `false` for the closed beta**.
+  It must be `true`, with real `Email__*` SMTP settings, before a public launch.
+- `Components/Pages/Error.razor` with a service-free `ErrorLayout`, and
+  `UseExceptionHandler("/Error", createScopeForErrors: true)`. `MainLayout` cannot be
+  used there: its sidebar constructs `NinetyNineDbContext`, which throws when the
+  database is the thing that failed (see DEF-020).
+
+### Verified
+
+`AuthServiceEmailFailureTests` (6, against real Mongo): rollback frees name and
+email; retry works; verification off keeps the account and signs in; verification on
+still blocks unverified sign-in; resend and forgot password don't throw. Published
+build in Production mode, real browser: verification on → the rollback message and
+no record left; verification off → "You can sign in now", then sign-in succeeds;
+with Mongo stopped, `/Error` renders its page with status 500. Existing
+`AuthServiceTests` unchanged (34/37, the same 3 Testcontainers `ResetPassword_*`
+connection drops, 4/4 alone); Web 270/270; ux-smoke 13/13.
+
+### Remaining
+
+- Password reset cannot work on the beta until SMTP exists; the page says to check
+  email and nothing arrives.
+- The `Weatherby66` record created before this fix is unverified. With the switch
+  off it can sign in as-is.
+
+---
+
+## DEF-019 — Production key ring was not persisted; every deploy signed everyone out
+
+**Discovered:** 2026-12-12 · **Status:** Fixed — `dp_keys` volume in `docker-compose.yml` · **Severity:** Medium
+
+### Symptom
+
+After a deploy, the production log showed `The antiforgery token could not be
+decrypted … The key {…} was not found in the key ring`.
+
+### Root cause
+
+`Program.cs` persists Data Protection keys to `/var/ninetynine/keys`, and the
+Dockerfile creates that directory and says to mount a volume there. The development
+compose file does (`dp_keys`); the production `docker-compose.yml` did not. The keys
+lived in the container's writable layer, and each deploy's new container generated a
+new ring — invalidating every auth cookie (everyone signed out) and every form left
+open across the deploy.
+
+### Fix
+
+Named volume `dp_keys:/var/ninetynine/keys` on the `web` service. The deploy
+workflow copies `docker-compose.yml` to the VM, so it applies on the next deploy;
+that deploy still starts with a fresh ring, and every later one keeps it. A new
+named volume copies the image directory's ownership (`$APP_UID`), so the non-root
+app can write to it.
+
+The startup warning *"No XML encryptor configured"* remains: keys are stored
+unencrypted on the volume. Acceptable on a single-tenant VM; revisit with TLS.
+
+---
+
+## DEF-020 — `NinetyNineDbContext` creates indexes on every DI scope
+
+**Discovered:** 2026-12-12 · **Status:** Open · **Severity:** Medium (performance; latent reliability)
+
+`NinetyNineDbContext` is registered **scoped**
+(`Repository/DependencyInjection.cs`) and its constructor calls `EnsureIndexes()`.
+So every HTTP request and every Blazor circuit that resolves a repository issues the
+full set of `createIndexes` commands to MongoDB before doing any work — round trips
+to Atlas on each page. It also means any page whose layout touches a repository fails
+outright during a database outage (found while fixing DEF-018), and it is a likely
+cause of the whole-assembly Testcontainers timeouts noted in `CLAUDE.md`, whose stack
+traces end in `EnsureIndexes`.
+
+Fix direction: run index creation once at startup (a hosted service or an explicit
+call after `BsonConfiguration.Register()`), and keep the context's constructor free
+of I/O.
+
+---
+
+## DEF-021 — Production logs player email addresses in plain text
+
+**Discovered:** 2026-12-12 · **Status:** Open · **Severity:** Low (privacy)
+
+`AuthService` logs `Registered new player {PlayerId} with email {Email}` at
+Information, and `MailKitEmailSender` logs the recipient on every send and failure.
+Container logs on the VM therefore hold players' addresses. `Security:EmailHashKey`
+exists in configuration, which suggests hashing was intended. Fix: log the player ID
+only, or an HMAC of the address using that key.

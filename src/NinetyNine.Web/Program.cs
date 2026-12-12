@@ -74,6 +74,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 // "Mock"    = in-memory test accumulator adapter;
 // anything else (including "Console" or unset) = structured-log fallback adapter.
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
+// Auth:RequireEmailVerification — see AuthOptions. Off only on the closed beta (DEF-018).
+builder.Services.Configure<NinetyNine.Services.Auth.AuthOptions>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddSingleton<ServicesIEmailSender>(sp =>
 {
     var settings = sp.GetRequiredService<IOptions<EmailSettings>>().Value;
@@ -190,7 +192,9 @@ app.Use(async (context, next) =>
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error");
+    // createScopeForErrors: render /Error in a fresh DI scope, as the Blazor
+    // template does, so it never reuses the failed request's services.
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 
 if (app.Environment.IsDevelopment())

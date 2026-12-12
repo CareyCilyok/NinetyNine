@@ -422,9 +422,15 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-017. Open: **DEF-011** (BL0008, suppressed
-via `NoWarn`) and **DEF-016** (test-only AngleSharp advisory, suppressed until the bUnit 2.x
-migration). **DEF-015** — production seeds the beta with the public dev password — is an
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-021. Open: **DEF-011** (BL0008, suppressed
+via `NoWarn`), **DEF-016** (test-only AngleSharp advisory, suppressed until the bUnit 2.x
+migration), **DEF-020** (`NinetyNineDbContext` runs `EnsureIndexes` on every DI scope) and
+**DEF-021** (player emails in production logs).
+
+**Production has no SMTP provider** (DEF-018). The closed beta runs with
+`Auth:RequireEmailVerification=false` (set in `docker-compose.yml`), so self-registered
+accounts sign in unverified and password reset sends nothing. Before a public launch:
+supply `Email__*` SMTP settings and set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — production seeds the beta with the public dev password — is an
 accepted risk while the app is a closed pre-alpha beta: production deliberately runs
 `Seed:Mode=Development`, because that is how beta testers are created and added. Don't
 "fix" it by switching production to `Production` mode; that freezes the tester roster

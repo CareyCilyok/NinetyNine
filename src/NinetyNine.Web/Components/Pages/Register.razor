@@ -3,6 +3,7 @@
 @inject IPlayerService PlayerService
 @inject NavigationManager Navigation
 @inject ILogger<Register> Logger
+@inject Microsoft.Extensions.Options.IOptions<AuthOptions> AuthOptions
 @using System.ComponentModel.DataAnnotations
 @using NinetyNine.Services.Auth
 
@@ -152,7 +153,9 @@
 
             if (result.Success)
             {
-                _successMessage = "Account created. Check your email to verify your account before signing in.";
+                _successMessage = AuthOptions.Value.RequireEmailVerification
+                    ? "Account created. Check your email to verify your account before signing in."
+                    : "Account created. You can sign in now.";
             }
             else
             {

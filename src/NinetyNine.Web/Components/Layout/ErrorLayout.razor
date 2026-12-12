@@ -1,0 +1,12 @@
+@inherits LayoutComponentBase
+
+@*
+    Layout for /Error only. MainLayout's sidebar and user menu inject services
+    that construct NinetyNineDbContext, so when the failure being reported is the
+    database itself, rendering MainLayout throws a second time and the exception
+    handler gives up with a bare 500. This layout injects nothing.
+*@
+
+<main id="nn-main-content">
+    @Body
+</main>

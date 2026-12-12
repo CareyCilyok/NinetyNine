@@ -1,0 +1,46 @@
+@page "/Error"
+@layout NinetyNine.Web.Components.Layout.ErrorLayout
+@using System.Diagnostics
+
+@*
+    Target of app.UseExceptionHandler("/Error") (Program.cs, non-Development).
+    Until DEF-018 this page did not exist: the handler re-executed into a 404,
+    gave up, and the browser got a bare 500 with no page at all.
+
+    Static SSR, no form, no service calls, and a layout with no injected
+    services (ErrorLayout), so it renders even when the failure was the database. The status code stays the 500 the handler set.
+*@
+
+<PageTitle>Something went wrong &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-auth-page">
+    <div class="nn-auth-card">
+        <div class="nn-auth-card__wordmark" aria-hidden="true">NinetyNine</div>
+        <h1 class="nn-auth-card__title">Something went wrong</h1>
+        <p class="nn-auth-card__subtitle">
+            The server hit an error and couldn't finish that request. Nothing you
+            entered is lost on our side &mdash; going back and trying again usually works.
+        </p>
+
+        @if (!string.IsNullOrEmpty(RequestId))
+        {
+            <p class="nn-error-ref">
+                If it keeps happening, mention this reference:
+                <code>@RequestId</code>
+            </p>
+        }
+
+        <p class="nn-auth-card__aside">
+            <a href="/">Back to home</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}
