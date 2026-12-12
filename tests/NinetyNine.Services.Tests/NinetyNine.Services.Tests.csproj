@@ -19,7 +19,7 @@
          (JSON Schema draft 2020-12). Drift between the two fails CI. -->
     <PackageReference Include="JsonSchema.Net" Version="7.2.3" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
 
   <ItemGroup>
