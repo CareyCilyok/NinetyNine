@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Json.Schema;
 using NinetyNine.Model;
@@ -45,9 +46,10 @@ public class MockDataSchemaValidationTests
         File.Exists(schemaPath).Should().BeTrue($"schema file should exist: {schemaPath}");
 
         var schema = JsonSchema.FromFile(schemaPath);
-        var data = JsonNode.Parse(File.ReadAllText(dataPath));
+        // JsonSchema.Net 9 evaluates a JsonElement, not a JsonNode.
+        using var data = JsonDocument.Parse(File.ReadAllText(dataPath));
 
-        var result = schema.Evaluate(data, Strict);
+        var result = schema.Evaluate(data.RootElement, Strict);
 
         if (!result.IsValid)
         {
@@ -180,7 +182,8 @@ public class MockDataSchemaValidationTests
             foreach (var (path, msg) in results.Errors)
                 yield return $"{results.InstanceLocation}: {path}: {msg}";
         }
-        foreach (var child in results.Details)
+        // Details is null on a leaf result as of JsonSchema.Net 9.
+        foreach (var child in results.Details ?? [])
             foreach (var e in CollectErrors(child))
                 yield return e;
     }
