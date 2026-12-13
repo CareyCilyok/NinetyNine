@@ -1,0 +1,79 @@
+/* ScoreStrip — nine equal cells on one row, from a 320px phone upward.
+   Cell height comes from --nn-strip-height so a host page can enlarge it. */
+
+.nn-strip {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-strip__item { min-width: 0; }
+
+.nn-strip__cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: var(--nn-strip-height, 3.5rem);
+    padding: 0;
+    background-color: var(--nn-bg-secondary);
+    border: 1.5px dashed var(--nn-border-default);
+    border-radius: var(--nn-radius-sm);
+    color: var(--nn-text-secondary);
+    font: inherit;
+    font-family: var(--nn-font-mono);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+
+.nn-strip__num {
+    font-size: var(--nn-text-2xs);
+    color: var(--nn-text-secondary);
+}
+
+.nn-strip__score {
+    font-size: var(--nn-strip-score-size, var(--nn-text-sm));
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-strip__total {
+    font-size: var(--nn-text-2xs);
+    color: var(--nn-text-secondary);
+}
+
+.nn-strip__cell--done {
+    border-style: solid;
+    border-color: var(--nn-accent-teal-muted);
+    cursor: pointer;
+}
+
+.nn-strip__cell--done:hover:not(:disabled) {
+    border-color: var(--nn-accent-teal);
+}
+
+.nn-strip__cell--active {
+    border-style: solid;
+    border-color: var(--nn-accent-gold);
+    background-color: var(--nn-accent-gold-muted);
+}
+
+.nn-strip__cell--active .nn-strip__score,
+.nn-strip__cell--active .nn-strip__total,
+.nn-strip__cell--active .nn-strip__num {
+    color: var(--nn-text-primary);
+}
+
+.nn-strip__cell--editing {
+    border-color: var(--nn-accent-gold);
+    box-shadow: 0 0 0 2px var(--nn-accent-gold);
+}
+
+.nn-strip__cell:focus-visible {
+    outline: 2px solid var(--nn-accent-teal);
+    outline-offset: 2px;
+}

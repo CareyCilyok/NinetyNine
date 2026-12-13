@@ -37,7 +37,8 @@
         OnBreakToggle  : Break bar tapped
         OnBallToggle   : a ball tapped, with its number
         OnBallsClear   : Clear tapped
-        OnBreakAndRun  : Break & run tapped — fills a perfect frame
+        OnBreakAndRun  : "All nine" tapped — the host fills all nine balls
+        BreakScratch / ScratchEndsFrame / OnBreakScratch : scratch on the break
 *@
 
 <div class="nn-rack" role="group" aria-label="Score this frame">
@@ -45,25 +46,45 @@
     @* Break bar. Full width and first, because it is the one input tied to
        a specific moment — the break — and asking for it after the balls
        would invert the order of play. *@
-    <button type="button"
-            class="@BreakButtonClass"
-            disabled="@Disabled"
-            aria-pressed="@(BreakBonus ? "true" : "false")"
-            aria-label="Pocketed a ball on the break. Worth 1 bonus point."
-            @onclick="HandleBreakToggle">
-        <span class="nn-rack__break-mark" aria-hidden="true">
-            @if (BreakBonus)
-            {
-                <svg viewBox="0 0 12 12" width="14" height="14" fill="none"
-                     stroke="currentColor" stroke-width="2.4"
-                     stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M2.5 6L5 8.5L9.5 3.5" />
-                </svg>
-            }
-        </span>
-        <span class="nn-rack__break-label">Pocketed on the break</span>
-        <span class="nn-rack__break-worth" aria-hidden="true">+1</span>
-    </button>
+    <div class="nn-rack__break-row">
+        <button type="button"
+                class="@BreakButtonClass"
+                disabled="@(Disabled || BreakScratch)"
+                data-nn-key="b"
+                aria-pressed="@(BreakBonus ? "true" : "false")"
+                aria-label="Ball on the break. Worth 1 bonus point."
+                @onclick="HandleBreakToggle">
+            <span class="nn-rack__break-mark" aria-hidden="true">
+                @if (BreakBonus)
+                {
+                    <svg viewBox="0 0 12 12" width="14" height="14" fill="none"
+                         stroke="currentColor" stroke-width="2.4"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2.5 6L5 8.5L9.5 3.5" />
+                    </svg>
+                }
+            </span>
+            <span class="nn-rack__break-label">Ball on the break</span>
+            <span class="nn-rack__break-worth" aria-hidden="true">+1</span>
+        </button>
+
+        @* Scratch on the break. Standard game: a toggle that forfeits the
+           bonus and nothing else. Efren game: the frame is over at zero, so
+           the control says so. Hidden when the host does not handle it. *@
+        @if (OnBreakScratch.HasDelegate)
+        {
+            <button type="button"
+                    class="@ScratchButtonClass"
+                    disabled="@Disabled"
+                    data-nn-key="s"
+                    aria-pressed="@(BreakScratch ? "true" : "false")"
+                    aria-label="@ScratchAriaLabel"
+                    @onclick="HandleBreakScratch">
+                <span class="nn-rack__scratch-label">Scratch</span>
+                <span class="nn-rack__scratch-effect" aria-hidden="true">@(ScratchEndsFrame ? "frame over" : "no bonus")</span>
+            </button>
+        }
+    </div>
 
     @* The rack. Fixed 3x3, ascending left-to-right, top-to-bottom. *@
     <div class="nn-rack__balls" role="group" aria-label="Balls pocketed">
@@ -76,9 +97,10 @@
                     class="@BallButtonClass(isSelected)"
                     disabled="@Disabled"
                     aria-pressed="@(isSelected ? "true" : "false")"
+                    data-nn-key="@ball"
                     aria-label="@BallAriaLabel(ball, isSelected)"
                     @onclick="() => HandleBallToggle(ball)">
-                <PoolBall Number="@ball" Size="64" Dim="@(!isSelected)" />
+                <PoolBall Number="@ball" Size="64" />
 
                 @* The 9 scores 2, every other ball scores 1. That rule is
                    invisible anywhere else in the UI, and it is the single
@@ -106,6 +128,7 @@
         <button type="button"
                 class="nn-rack__action"
                 disabled="@(Disabled || !HasAnyInput)"
+                data-nn-key="c"
                 aria-label="Clear everything entered for this frame"
                 @onclick="HandleClear">
             Clear
@@ -113,9 +136,12 @@
         <button type="button"
                 class="nn-rack__action nn-rack__action--run"
                 disabled="@Disabled"
-                aria-label="Break and run — pocketed on the break and ran all nine balls, a perfect 11-point frame"
+                data-nn-key="a"
+                aria-label="@(RunIsBreakAndRun
+                    ? "Break and run — pocketed on the break and ran all nine balls, a perfect 11-point frame"
+                    : "All nine balls pocketed, worth 10 points. The break bonus is set separately.")"
                 @onclick="HandleBreakAndRun">
-            Break &amp; run
+            @(RunIsBreakAndRun ? "Break & run" : "All nine")
         </button>
     </div>
 </div>
@@ -130,7 +156,35 @@
     [Parameter] public EventCallback OnBallsClear { get; set; }
     [Parameter] public EventCallback OnBreakAndRun { get; set; }
 
-    private bool HasAnyInput => BreakBonus || (BallsPocketed?.Count ?? 0) > 0;
+    /// <summary>
+    /// True when the host's OnBreakAndRun also sets the break bonus (the
+    /// match-play grid). False (default) when it fills the nine balls only.
+    /// </summary>
+    [Parameter] public bool RunIsBreakAndRun { get; set; }
+
+    /// <summary>The break was a scratch (standard game: bonus forfeited).</summary>
+    [Parameter] public bool BreakScratch { get; set; }
+
+    /// <summary>True in an Efren game, where a scratch on the break ends the frame at zero.</summary>
+    [Parameter] public bool ScratchEndsFrame { get; set; }
+
+    /// <summary>Scratch tapped. Leave unbound to hide the control.</summary>
+    [Parameter] public EventCallback OnBreakScratch { get; set; }
+
+    private bool HasAnyInput => BreakBonus || BreakScratch || (BallsPocketed?.Count ?? 0) > 0;
+
+    private string ScratchButtonClass =>
+        BreakScratch ? "nn-rack__scratch nn-rack__scratch--on" : "nn-rack__scratch";
+
+    private string ScratchAriaLabel => ScratchEndsFrame
+        ? "Scratch on the break. In an Efren game the frame is over with no score."
+        : "Scratch on the break. Forfeits the break bonus; balls pocketed still count and you keep shooting.";
+
+    private async Task HandleBreakScratch()
+    {
+        if (Disabled) return;
+        if (OnBreakScratch.HasDelegate) await OnBreakScratch.InvokeAsync();
+    }
 
     private string BreakButtonClass =>
         BreakBonus ? "nn-rack__break nn-rack__break--on" : "nn-rack__break";

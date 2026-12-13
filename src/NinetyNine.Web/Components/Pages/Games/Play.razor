@@ -1,146 +1,257 @@
 @page "/games/{GameId:guid}/play"
+@using Microsoft.JSInterop
+@using NinetyNine.Services.Models
 @attribute [Authorize]
 @rendermode InteractiveServer
+@implements IDisposable
 @inject IGameService GameService
 @inject IVenueService VenueService
+@inject IStatisticsService StatisticsService
 @inject IHttpContextAccessor HttpContextAccessor
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @inject ILogger<Play> Logger
 
-<PageTitle>
-    @(_game is not null ? $"Frame {_game.CurrentFrameNumber} / 9" : "Playing") &mdash; NinetyNine
-</PageTitle>
+@*
+    Games/Play — record a game of 99 at the table.
 
-<div class="nn-page nn-play-page">
+    One layout for phone and laptop, built from the December 2026 UX review
+    (docs/design/ux-review-2026-12, alternative A):
 
-    @if (_loading)
-    {
-        <div class="nn-play-page__loading" aria-live="polite" aria-busy="true">
-            <span class="spinner-border spinner-border-sm me-2"
-                  role="status"
-                  aria-hidden="true"></span>
-            Loading game&hellip;
-        </div>
-    }
-    else if (_game is null)
-    {
-        <div class="nn-play-page__not-found">
-            <h1 class="nn-play-page__not-found-title">Game not found</h1>
-            <p class="nn-play-page__not-found-body">
-                This game does not exist or you do not have access to it.
+        top bar      frame number and the running total, always visible
+        score strip  all nine frames; a finished frame is a button that edits it
+        rack         the break bar, scratch, nine balls, Clear / All nine
+        commit bar   Undo and Finish, at the bottom where the thumb is
+
+    Nothing scrolls on a phone and no control moves between frames. At 1024px
+    and wider the rack and commit bar become a fixed panel on the right and
+    the keyboard works (1-9, B, S, C, A, Enter — see wwwroot/js/play-session.js).
+
+    The half-entered frame is mirrored to localStorage on every tap, because a
+    locked phone drops the Blazor circuit and the entry lives nowhere else.
+*@
+
+<PageTitle>@PageTitleText &mdash; NinetyNine</PageTitle>
+
+@if (_loading)
+{
+    <div class="nn-page nn-play-state" aria-live="polite" aria-busy="true">Loading game&hellip;</div>
+}
+else if (_game is null)
+{
+    <div class="nn-page nn-play-state">
+        <h1 class="nn-play-state__title">Game not found</h1>
+        <p>This game does not exist or you do not have access to it.</p>
+        <a href="/games" class="btn btn-outline-secondary">Back to history</a>
+    </div>
+}
+else
+{
+    var editing = _editFrame is not null;
+    var done = _game.IsCompleted;
+
+    <div class="@RootClass" data-nn-play>
+
+        @* ── Top bar ─────────────────────────────────────────────────── *@
+        <header class="nn-play__top">
+            <div class="nn-play__where">
+                <h1 class="nn-play__frame">
+                    @if (done) { <text>Game complete</text> }
+                    else { <text>Frame @_game.CurrentFrameNumber <span class="nn-play__of">of 9</span></text> }
+                </h1>
+                <p class="nn-play__meta">
+                    @if (_game.IsEfrenVariant) { <span class="nn-play__efren">Efren</span> }
+                    @(_venueName ?? "Practice") &middot; @TableSizeLabel(_game.TableSize)
+                </p>
+            </div>
+
+            <p class="nn-play__total" aria-live="polite" aria-atomic="true">
+                <span class="visually-hidden">Total </span>
+                <span class="nn-play__total-value">@_game.TotalScore</span><span class="nn-play__total-max">/99</span>
             </p>
-            <a href="/games" class="btn btn-outline-secondary">Back to history</a>
+
+            <details class="nn-play__more">
+                <summary aria-label="Game options">&#8943;</summary>
+                <div class="nn-play__menu">
+                    <a href="/games">Exit to history</a>
+                    <a href="/games/@GameId">Game details</a>
+                    @if (!done)
+                    {
+                        @if (_confirmAbandon)
+                        {
+                            <button type="button" class="nn-play__menu-danger" @onclick="HandleAbandon">
+                                Yes, delete this game
+                            </button>
+                            <button type="button" @onclick="() => _confirmAbandon = false">Keep playing</button>
+                        }
+                        else
+                        {
+                            <button type="button" @onclick="() => _confirmAbandon = true">Abandon game&hellip;</button>
+                        }
+                    }
+                </div>
+            </details>
+        </header>
+
+        @* ── Score strip ─────────────────────────────────────────────── *@
+        <div class="nn-play__strip">
+            <ScoreStrip Game="_game"
+                        PendingPoints="@(editing ? 0 : Entry.Points)"
+                        EditingFrame="_editFrame"
+                        Disabled="_committing"
+                        OnFrameSelected="HandleFrameSelected" />
         </div>
-    }
-    else if (_game.IsCompleted)
-    {
-        <div class="nn-play-page__complete" aria-live="assertive">
-            <div class="nn-play-page__complete-inner">
-                <div class="nn-play-page__complete-icon" aria-hidden="true">&#127921;</div>
-                <h1 class="nn-play-page__complete-title">Game Complete!</h1>
-                <p class="nn-play-page__complete-score">
-                    Final score:
-                    <strong class="@(_game.IsPerfectGame ? "nn-play-page__perfect-score" : "")">
-                        @_game.TotalScore
-                    </strong>
-                    <span class="nn-play-page__complete-max">/ 99</span>
+
+        @* ── One status line: error, edit banner, or the last thing saved ── *@
+        <div class="nn-play__notice" role="status" aria-live="polite">
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <p class="nn-play__msg nn-play__msg--error">@_errorMessage</p>
+            }
+            else if (editing)
+            {
+                <p class="nn-play__msg nn-play__msg--edit">
+                    Editing frame @_editFrame
+                    @if (_editLegacy) { <span> &middot; was @_editOriginalScore; re-enter the balls</span> }
+                </p>
+            }
+            else if (_toast is not null)
+            {
+                <p class="nn-play__msg nn-play__msg--saved">
+                    <span>@_toast.Message</span>
+                    <button type="button" class="nn-play__msg-action" disabled="@_committing"
+                            @onclick="() => HandleFrameSelected(_toast.Frame)">
+                        Edit
+                    </button>
+                </p>
+            }
+            else if (done)
+            {
+                <p class="nn-play__msg">Tap a frame to correct it.</p>
+            }
+        </div>
+
+        @if (done && !editing)
+        {
+            @* ── Game complete: what the session said ─────────────────── *@
+            <section class="nn-play__summary" aria-label="Game summary">
+                <p class="nn-play__final">
+                    <span class="@(_game.IsPerfectGame ? "nn-play__final-value nn-play__final-value--perfect" : "nn-play__final-value")">@_game.TotalScore</span>
+                    <span class="nn-play__final-max">/ 99</span>
                 </p>
                 @if (_game.IsPerfectGame)
                 {
-                    <p class="nn-play-page__perfect-label">Perfect game!</p>
+                    <p class="nn-play__perfect">Perfect game</p>
                 }
-                <div class="nn-play-page__complete-actions">
-                    <a href="/games/@GameId" class="btn btn-primary">View details</a>
-                    <a href="/play" class="btn btn-outline-secondary">New game</a>
-                </div>
-            </div>
-        </div>
-    }
-    else
-    {
-        @* Header strip — venue, table size, start time, status pill *@
-        <header class="nn-play-page__header">
-            <div class="nn-play-page__meta">
-                <span class="nn-play-page__venue" aria-label="Venue">
-                    @(_venueName ?? "Unknown venue")
-                </span>
-                <span class="nn-play-page__sep" aria-hidden="true">&middot;</span>
-                <span class="nn-play-page__table-size">
-                    @TableSizeLabel(_game.TableSize)
-                </span>
-                <span class="nn-play-page__sep" aria-hidden="true">&middot;</span>
-                <time class="nn-play-page__when"
-                      datetime="@_game.WhenPlayed.ToString("O")"
-                      title="@_game.WhenPlayed.ToLocalTime().ToString("f")">
-                    Started @_game.WhenPlayed.ToLocalTime().ToString("MMM d, h:mm tt")
-                </time>
-            </div>
-            <div class="nn-play-page__state-pill">
-                <span class="badge nn-play-page__state-badge nn-play-page__state-badge--inprogress"
-                      aria-label="Game in progress">
-                    In progress
-                </span>
-            </div>
-        </header>
 
-        @if (!string.IsNullOrEmpty(_errorMessage))
+                <dl class="nn-play__facts">
+                    @if (_stats is not null && _stats.GamesCompleted > 1)
+                    {
+                        <div>
+                            <dt>vs your average</dt>
+                            <dd class="@DeltaClass(_game.TotalScore - _stats.AverageScore)">@FormatDelta(_game.TotalScore - _stats.AverageScore)</dd>
+                        </div>
+                        <div>
+                            <dt>Your best</dt>
+                            <dd>@_stats.BestScore</dd>
+                        </div>
+                    }
+                    <div>
+                        <dt>Breaks with a ball</dt>
+                        <dd>@_game.Frames.Count(f => f.BreakBonus == 1) / 9</dd>
+                    </div>
+                    <div>
+                        <dt>Best frame</dt>
+                        <dd>@(_game.BestFrame?.FrameScore ?? 0)</dd>
+                    </div>
+                    @if (NineBallsMade is { } nines)
+                    {
+                        <div>
+                            <dt>9-balls made</dt>
+                            <dd>@nines / 9</dd>
+                        </div>
+                    }
+                </dl>
+
+                <div class="nn-play__summary-actions">
+                    <a href="/play" class="btn btn-primary nn-play__finish">Play again</a>
+                    <a href="/stats/me" class="btn btn-outline-secondary">Progress</a>
+                </div>
+            </section>
+        }
+        else
         {
-            <div class="alert alert-danger nn-play-page__error" role="alert">
-                @_errorMessage
+            @* ── Entry: the rack ─────────────────────────────────────── *@
+            <section class="nn-play__entry" aria-label="@(editing ? $"Edit frame {_editFrame}" : $"Score frame {_game.CurrentFrameNumber}")">
+                <FrameRack BreakBonus="_breakBonus"
+                           BallsPocketed="_balls"
+                           BreakScratch="_breakScratch"
+                           ScratchEndsFrame="_game.IsEfrenVariant"
+                           Disabled="_committing"
+                           OnBreakToggle="HandleBreakToggle"
+                           OnBallToggle="HandleBallToggle"
+                           OnBallsClear="HandleClear"
+                           OnBreakAndRun="HandleAllNine"
+                           OnBreakScratch="HandleBreakScratch" />
+            </section>
+
+            @* ── Commit bar ──────────────────────────────────────────── *@
+            <div class="nn-play__commit">
+                @if (editing)
+                {
+                    <button type="button" class="nn-play__secondary" disabled="@_committing" @onclick="CancelEdit">
+                        Cancel
+                    </button>
+                    <button type="button" class="btn btn-primary nn-play__finish"
+                            data-nn-key="enter"
+                            disabled="@(_committing || Entry.Problem is not null)"
+                            @onclick="HandleSaveEdit">
+                        @(Entry.Problem is null ? $"Save frame {_editFrame} · {Entry.Points}" : FinishBlockedLabel)
+                    </button>
+                }
+                else
+                {
+                    @if (CanUndo)
+                    {
+                        <button type="button" class="nn-play__secondary" disabled="@_committing"
+                                aria-label="@($"Undo frame {_game.CurrentFrameNumber - 1} and score it again")"
+                                @onclick="HandleUndo">
+                            Undo @(_game.CurrentFrameNumber - 1)
+                        </button>
+                    }
+                    <button type="button" class="btn btn-primary nn-play__finish"
+                            data-nn-key="enter"
+                            disabled="@(_committing || Entry.Problem is not null)"
+                            aria-label="@FinishAriaLabel"
+                            @onclick="HandleFinishFrame">
+                        @if (Entry.Problem is not null)
+                        {
+                            @FinishBlockedLabel
+                        }
+                        else
+                        {
+                            <span>@(_game.CurrentFrameNumber == 9 ? "Finish game" : $"Finish frame {_game.CurrentFrameNumber}")</span>
+                            <span class="nn-play__delta">@(Entry.Points == 0 ? "no score" : $"+{Entry.Points}") &rarr; @(_game.RunningTotal + Entry.Points)</span>
+                        }
+                    </button>
+                }
             </div>
         }
 
-        @* Turn callout card — eyebrow, "Frame N of 9", helper text, ball pair, Undo,
-           Scratch-break shortcut, Finish-frame button.
-
-           CanFinish stays unbound (null = enabled) on purpose: a zero-scoring frame
-           is legal in 99 (dry break then a miss), so disabling Finish would block a
-           real outcome. The accidental-zero problem is solved by PendingPoints, which
-           makes the button read "· no score" before it commits rather than after.
-
-           Eyebrow override flags Efren-variant games at the top of the page. *@
-        <TurnCalloutCard FrameNumber="@_game.CurrentFrameNumber"
-                         Eyebrow="@(_game.IsEfrenVariant ? "Efren · your turn" : "Your turn")"
-                         PendingPoints="@PendingPoints"
-                         Busy="@_committing"
-                         CanUndo="@CanUndo"
-                         OnFinishFrame="HandleFinishFrame"
-                         OnUndo="HandleUndo"
-                         ScratchEndsFrame="@_game.IsEfrenVariant"
-                         OnScratchOnBreak="HandleScratchOnBreak" />
-
-        @* Score card — desktop grid + mobile picker, all driven by the in-flight buffer *@
-        <section class="nn-play-page__main" aria-label="Score card">
-            <ScoreCardGrid Game="_game"
-                           Mode="ScoreCardMode.Edit"
-                           ActiveBreakBonus="_breakBonus"
-                           ActiveBallsPocketed="_ballsPocketed"
-                           ActivePickerOpen="_pickerOpen"
-                           ActiveLiveRunningTotal="_liveRunningTotal"
-                           Busy="_committing"
-                           OnBreakToggle="HandleBreakToggle"
-                           OnBallToggle="HandleBallToggle"
-                           OnBallsClear="HandleBallsClear"
-                           OnBreakAndRun="HandleBreakAndRun"
-                           OnPickerOpen="HandlePickerOpen"
-                           OnPickerClose="HandlePickerClose" />
-        </section>
-
-        @* Footer — frame indicator, running score, exit *@
-        <footer class="nn-play-page__footer">
-            <div class="nn-play-page__footer-info">
-                <span class="nn-play-page__frame-indicator">
-                    Current frame: <strong>@_game.CurrentFrameNumber</strong> / 9
-                </span>
-                <span class="nn-play-page__footer-sep" aria-hidden="true">&middot;</span>
-                <span class="nn-play-page__score-so-far" aria-live="polite" aria-atomic="true">
-                    Score so far: <strong class="nn-play-page__score-value">@_game.TotalScore</strong> / 99
-                </span>
-            </div>
-            <a href="/games" class="nn-play-page__exit-link">Exit to history</a>
-        </footer>
-    }
-</div>
+        @* ── Laptop side notes ───────────────────────────────────────── *@
+        <aside class="nn-play__side" aria-label="Game info">
+            <dl class="nn-play__facts">
+                <div><dt>Frames done</dt><dd>@_game.CompletedFrames / 9</dd></div>
+                <div><dt>Average / frame</dt><dd>@_game.AverageScore.ToString("0.0")</dd></div>
+                <div><dt>Started</dt><dd>@_game.WhenPlayed.ToLocalTime().ToString("MMM d, h:mm tt")</dd></div>
+            </dl>
+            <p class="nn-play__keys">
+                Keys: <kbd>1</kbd>&ndash;<kbd>9</kbd> balls &middot; <kbd>B</kbd> break &middot; <kbd>S</kbd> scratch &middot;
+                <kbd>A</kbd> all nine &middot; <kbd>C</kbd> clear &middot; <kbd>Enter</kbd> finish
+            </p>
+        </aside>
+    </div>
+}
 
 @code {
     [Parameter] public Guid GameId { get; set; }
@@ -150,27 +261,36 @@
     private string _errorMessage = "";
     private string? _venueName;
     private Guid? _playerId;
+    private PlayerStats? _stats;
 
-    // ── In-flight buffer for the active frame ────────────────────────────────
-    // Local-only state. Refreshing the page discards in-flight edits — the
-    // README's data model only persists completed frames server-side. This
-    // matches the v2 mockup behavior.
-
+    // ── The entry being built for a frame ────────────────────────────────────
     private bool _breakBonus;
-    private HashSet<int> _ballsPocketed = new();
-    private bool _pickerOpen;
+    private bool _breakScratch;
+    private HashSet<int> _balls = new();
 
-    // Guards against a double-tap committing two frames. Blazor Server round-trips
-    // the click, so without this a second tap lands while the first await is still
-    // in flight and scores the *next* frame with the same buffer.
+    private FrameEntry Entry => new(_breakBonus, _balls.ToArray(), _breakScratch);
+
+    // ── Editing a finished frame ─────────────────────────────────────────────
+    private int? _editFrame;
+    private bool _editLegacy;          // the frame has no stored ball set
+    private int _editOriginalScore;
+    private FrameEntry? _stashedEntry; // the live entry, parked while editing
+
+    // Guards against a double tap committing two frames: Blazor Server
+    // round-trips the click, so a second tap can land mid-await.
     private bool _committing;
+    private bool _confirmAbandon;
+    private bool _restored;
 
-    // ── Initial load ─────────────────────────────────────────────────────────
+    private sealed record Toast(string Message, int Frame);
+    private Toast? _toast;
+    private CancellationTokenSource? _toastCts;
+
+    // ── Load ─────────────────────────────────────────────────────────────────
 
     protected override void OnInitialized()
     {
-        var user = HttpContextAccessor.HttpContext?.User;
-        var claim = user?.FindFirst(ClaimNames.PlayerId)?.Value;
+        var claim = HttpContextAccessor.HttpContext?.User?.FindFirst(ClaimNames.PlayerId)?.Value;
         if (Guid.TryParse(claim, out var id))
             _playerId = id;
     }
@@ -183,186 +303,196 @@
             return;
         }
 
-        await LoadGameAsync();
+        var game = await GameService.GetGameAsync(GameId);
+
+        // Ownership guard: don't reveal existence — just "not found".
+        if (game is not null && game.PlayerId == _playerId)
+        {
+            if (game.GameState == GameState.NotStarted)
+                game.InitializeFrames();
+
+            _game = game;
+
+            try
+            {
+                _venueName = (await VenueService.GetAsync(game.VenueId))?.Name;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Could not resolve venue {VenueId} for game {GameId}.", game.VenueId, GameId);
+            }
+
+            if (game.IsCompleted)
+                await LoadStatsAsync();
+        }
+
         _loading = false;
     }
 
-    private async Task LoadGameAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var game = await GameService.GetGameAsync(GameId);
-
-        // Ownership guard: don't reveal existence via 403 — just show "not found".
-        if (game is null || game.PlayerId != _playerId)
-        {
-            _game = null;
-            return;
-        }
-
-        // Redirect completed games to the details page.
-        if (game.IsCompleted)
-        {
-            Navigation.NavigateTo($"/games/{GameId}", forceLoad: false);
-            return;
-        }
-
-        // Defensive: initialize frames if somehow still NotStarted.
-        if (game.GameState == GameState.NotStarted)
-        {
-            game.InitializeFrames();
-            Logger.LogWarning(
-                "Game {GameId} was in NotStarted state on Play page load — frames initialized defensively.",
-                GameId);
-        }
-
-        _game = game;
+        // Restore a half-entered frame once the circuit is live (JS interop is
+        // not available during prerender).
+        if (_restored || _game is null || _game.IsCompleted || !RendererInfo.IsInteractive) return;
+        _restored = true;
 
         try
         {
-            var venue = await VenueService.GetAsync(game.VenueId);
-            _venueName = venue?.Name;
+            var saved = await JS.InvokeAsync<string?>("nnPlay.load", StorageKey);
+            if (TryParseEntry(saved, out var entry)
+                && (entry.BreakBonus || entry.BreakScratch || entry.BallsPocketed.Count > 0))
+            {
+                ApplyEntry(entry);
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            Logger.LogDebug(ex, "Could not restore a saved entry for game {GameId}.", GameId);
+        }
+    }
+
+    private async Task LoadStatsAsync()
+    {
+        try
+        {
+            _stats = await StatisticsService.GetPlayerStatsAsync(
+                _playerId!.Value, efrenOnly: _game!.IsEfrenVariant);
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Could not resolve venue {VenueId} for game {GameId}.", game.VenueId, GameId);
+            Logger.LogWarning(ex, "Could not load stats for the game summary.");
         }
     }
 
-    // ── Computed values ──────────────────────────────────────────────────────
+    // ── Derived ──────────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Convert a set of pocketed ball numbers to the BallCount points value
-    /// the model expects: the 9-ball is worth 2 points, every other ball is
-    /// worth 1. Pocketing all 9 balls scores 8 + 2 = 10, which is the model's
-    /// per-frame BallCount ceiling.
-    /// </summary>
-    private static int BallPoints(IReadOnlySet<int>? balls) =>
-        balls is null ? 0 : balls.Sum(b => b == 9 ? 2 : 1);
-
-    /// <summary>
-    /// Running total displayed on the active cell: completed frames' running
-    /// total + (in-flight break bonus + ball points). Recomputed on every
-    /// buffer change.
-    /// </summary>
-    private int? _liveRunningTotal => _game is null ? null : ComputeLiveRunningTotal();
-
-    private int ComputeLiveRunningTotal()
+    private string PageTitleText => _game switch
     {
-        var completedTotal = _game!.RunningTotal; // last completed frame's RunningTotal, or 0
-        return completedTotal + PendingPoints;
+        null => "Playing",
+        { IsCompleted: true } g => $"Game complete · {g.TotalScore}",
+        var g => $"Frame {g.CurrentFrameNumber} of 9 · {g.TotalScore}",
+    };
+
+    private string RootClass
+    {
+        get
+        {
+            var c = "nn-play";
+            if (_game!.IsEfrenVariant) c += " nn-play--efren";
+            if (_game.IsCompleted && _editFrame is null) c += " nn-play--done";
+            return c;
+        }
     }
 
-    /// <summary>
-    /// Points the in-flight buffer will commit: break bonus plus ball points.
-    /// Surfaced on the Finish button so the commit announces its own delta.
-    /// </summary>
-    private int PendingPoints => (_breakBonus ? 1 : 0) + BallPoints(_ballsPocketed);
+    private string StorageKey => $"{GameId:N}:{_game?.CurrentFrameNumber}";
 
-    /// <summary>
-    /// Undo is available from frame 2 onward while the game is still in play.
-    /// <see cref="IGameService.ResetFrameAsync"/> requires an in-progress game,
-    /// and a completed game has already left this page for the details view.
-    /// </summary>
     private bool CanUndo =>
-        _game is not null && _game.IsInProgress && _game.CurrentFrameNumber > 1;
+        _game is { IsInProgress: true, CurrentFrameNumber: > 1 } && _editFrame is null;
 
-    // ── Event handlers (in-flight buffer manipulation) ───────────────────────
+    private string FinishBlockedLabel => _breakBonus && _balls.Count == 0
+        ? "Tap the ball made on the break"
+        : Entry.Problem ?? "";
 
-    private void HandleBreakToggle()
+    private string FinishAriaLabel => Entry.Problem is not null
+        ? FinishBlockedLabel
+        : $"Finish frame {_game!.CurrentFrameNumber}: {Entry.Points} points, running total {_game.RunningTotal + Entry.Points}";
+
+    /// <summary>9-balls made, when every frame recorded its ball set; otherwise unknown.</summary>
+    private int? NineBallsMade =>
+        _game!.Frames.All(f => f.BallsPocketed is not null)
+            ? _game.Frames.Count(f => f.BallsPocketed!.Contains(9))
+            : null;
+
+    private static string FormatDelta(double d) => d >= 0 ? $"+{d:0.0}" : $"{d:0.0}";
+    private static string DeltaClass(double d) => d >= 0 ? "nn-play__up" : "nn-play__down";
+
+    // ── Entry handlers ───────────────────────────────────────────────────────
+
+    private async Task HandleBallToggle(int ball)
     {
+        if (!_balls.Add(ball)) _balls.Remove(ball);
+        await PersistEntryAsync();
+    }
+
+    private async Task HandleBreakToggle()
+    {
+        if (_breakScratch) return; // a scratch forfeits the bonus
         _breakBonus = !_breakBonus;
+        await PersistEntryAsync();
     }
 
-    private void HandleBallToggle(int ballNumber)
+    private async Task HandleClear()
     {
-        if (!_ballsPocketed.Add(ballNumber))
-            _ballsPocketed.Remove(ballNumber);
-    }
-
-    /// <summary>
-    /// Clears everything entered for this frame — balls AND the break bonus.
-    ///
-    /// <para>
-    /// This used to clear only the balls, leaving the break bonus set, so a
-    /// "cleared" frame still committed 1 point. The control is labelled just
-    /// "Clear" and its accessible name says "clear everything entered for this
-    /// frame"; leaving a point behind made the label untrue.
-    /// </para>
-    /// </summary>
-    private void HandleBallsClear()
-    {
-        _ballsPocketed.Clear();
+        _balls.Clear();
         _breakBonus = false;
+        _breakScratch = false;
+        await PersistEntryAsync();
     }
 
-    /// <summary>
-    /// Break & Run shortcut: the player broke legally, pocketed on the
-    /// break (break bonus = 1), and ran the rest of the table (all 9
-    /// balls pocketed). Fills the in-flight buffer with the perfect
-    /// frame and closes the picker. The user still has to tap
-    /// Finish-frame to land it — gives them a moment to undo if the
-    /// shortcut was a mis-tap.
-    /// </summary>
-    private void HandleBreakAndRun()
+    /// <summary>All nine balls. The break bonus stays whatever it was: it is a
+    /// separate fact about the break, and this is not always a break-and-run.</summary>
+    private async Task HandleAllNine()
     {
-        _breakBonus = true;
-        _ballsPocketed = new HashSet<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
-        _pickerOpen = false;
+        _balls = new HashSet<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+        await PersistEntryAsync();
     }
 
-    private void HandlePickerOpen() => _pickerOpen = true;
-    private void HandlePickerClose() => _pickerOpen = false;
-
     /// <summary>
-    /// Scratch on the break. The two variants have different rules (owner,
-    /// 2026-12-12):
-    /// <list type="bullet">
-    ///   <item><b>Standard:</b> the inning continues. Only the break bonus is
-    ///   forfeited; balls pocketed on the break are kept. So this clears the
-    ///   bonus and leaves the frame open — it must not commit.</item>
-    ///   <item><b>Efren:</b> the frame is over at 0/0/0. This commits a zero frame.</item>
-    /// </list>
+    /// Scratch on the break. Standard game: a toggle — the bonus is forfeited,
+    /// balls pocketed are kept, and the inning continues, so nothing is
+    /// committed. Efren game: the frame is over at 0/0/0.
     /// </summary>
-    private async Task HandleScratchOnBreak()
+    private async Task HandleBreakScratch()
     {
         if (_game is null || _committing) return;
 
-        _breakBonus = false;
-        _pickerOpen = false;
-
-        if (_game.IsEfrenVariant)
+        if (!_game.IsEfrenVariant)
         {
-            _ballsPocketed = new();
-            await HandleFinishFrame();
+            _breakScratch = !_breakScratch;
+            if (_breakScratch) _breakBonus = false;
+            await PersistEntryAsync();
+            return;
         }
+
+        _breakBonus = false;
+        _balls = new();
+        _breakScratch = true;
+
+        if (_editFrame is null)
+            await HandleFinishFrame();
     }
 
-    // ── Finish frame: persist the in-flight buffer, reset, advance ───────────
+    // ── Commit ───────────────────────────────────────────────────────────────
 
     private async Task HandleFinishFrame()
     {
-        if (_game is null || _committing) return;
+        if (_game is null || _committing || _editFrame is not null) return;
+        var entry = Entry;
+        if (entry.Problem is not null) return;
 
         _errorMessage = "";
         _committing = true;
+        var frameNumber = _game.CurrentFrameNumber;
+        var key = StorageKey;
 
         try
         {
-            var frameNumber = _game.CurrentFrameNumber;
-            var breakBonus = _breakBonus ? 1 : 0;
-            // 9-ball is worth 2 points; all other balls 1.
-            var ballCount = BallPoints(_ballsPocketed);
+            _game = await GameService.RecordFrameAsync(GameId, frameNumber, entry);
+            ResetEntry();
+            await ClearSavedAsync(key);
 
-            _game = await GameService.RecordFrameAsync(
-                GameId, frameNumber, breakBonus, ballCount, notes: null);
+            ShowToast(new Toast(
+                $"Frame {frameNumber} saved: {(entry.Points == 0 ? "no score" : $"+{entry.Points}")}",
+                frameNumber));
 
-            // Reset the buffer for the next frame.
-            ResetBuffer();
+            if (_game.IsCompleted)
+                await LoadStatsAsync();
         }
         catch (Exception ex)
         {
-            _errorMessage = "Failed to record the frame. Please try again.";
-            Logger.LogWarning(ex,
-                "Failed to record frame for game {GameId}.", GameId);
+            _errorMessage = "Could not save the frame. Check your connection and try again.";
+            Logger.LogWarning(ex, "Failed to record frame {FrameNumber} for game {GameId}.", frameNumber, GameId);
         }
         finally
         {
@@ -371,10 +501,8 @@
     }
 
     /// <summary>
-    /// Reopens the previously completed frame for re-scoring.
-    /// <see cref="IGameService.ResetFrameAsync"/> clears that frame, makes it
-    /// active again, rewinds <see cref="Game.CurrentFrameNumber"/>, and
-    /// recalculates running totals from that point forward.
+    /// Reopens the previous frame with what was entered for it, so a wrong tap
+    /// is corrected rather than re-entered from nothing.
     /// </summary>
     private async Task HandleUndo()
     {
@@ -382,19 +510,23 @@
 
         _errorMessage = "";
         _committing = true;
-
         var target = _game.CurrentFrameNumber - 1;
+        var previous = EntryOf(_game.Frames.First(f => f.FrameNumber == target));
+        var staleKey = StorageKey;
 
         try
         {
             _game = await GameService.ResetFrameAsync(GameId, target);
-            ResetBuffer();
+            await ClearSavedAsync(staleKey);
+            DismissToast();
+
+            if (previous is not null) ApplyEntry(previous); else ResetEntry();
+            await PersistEntryAsync();
         }
         catch (Exception ex)
         {
             _errorMessage = "Could not reopen the last frame. Please try again.";
-            Logger.LogWarning(ex,
-                "Failed to reset frame {FrameNumber} for game {GameId}.", target, GameId);
+            Logger.LogWarning(ex, "Failed to reset frame {FrameNumber} for game {GameId}.", target, GameId);
         }
         finally
         {
@@ -402,11 +534,220 @@
         }
     }
 
-    private void ResetBuffer()
+    // ── Editing a finished frame ─────────────────────────────────────────────
+
+    private void HandleFrameSelected(int frameNumber)
+    {
+        if (_game is null || _committing) return;
+
+        if (_editFrame == frameNumber)
+        {
+            CancelEdit();
+            return;
+        }
+
+        var frame = _game.Frames.FirstOrDefault(f => f.FrameNumber == frameNumber);
+        if (frame is null || !frame.IsCompleted) return;
+
+        // Park the live entry the first time; switching between frames while
+        // editing must not overwrite it.
+        _stashedEntry ??= Entry;
+        DismissToast();
+        _errorMessage = "";
+
+        _editFrame = frameNumber;
+        _editOriginalScore = frame.FrameScore;
+
+        var stored = EntryOf(frame);
+        _editLegacy = stored is null;
+        if (stored is not null) ApplyEntry(stored);
+        else
+        {
+            // No ball set on record: keep the bonus, ask for the balls again.
+            ResetEntry();
+            _breakBonus = frame.BreakBonus == 1;
+        }
+    }
+
+    private void CancelEdit()
+    {
+        _editFrame = null;
+        _editLegacy = false;
+        if (_stashedEntry is not null) ApplyEntry(_stashedEntry); else ResetEntry();
+        _stashedEntry = null;
+    }
+
+    private async Task HandleSaveEdit()
+    {
+        if (_game is null || _committing || _editFrame is not { } frameNumber || _playerId is null) return;
+        var entry = Entry;
+        if (entry.Problem is not null) return;
+
+        _errorMessage = "";
+        _committing = true;
+
+        try
+        {
+            var result = await GameService.EditFrameAsync(GameId, frameNumber, entry, _playerId.Value);
+            if (!result.Success)
+            {
+                _errorMessage = result.ErrorMessage ?? "Could not save the change.";
+                return;
+            }
+
+            _game = result.Value!;
+            CancelEdit();
+            ShowToast(new Toast($"Frame {frameNumber} changed to {entry.Points}", frameNumber));
+
+            if (_game.IsCompleted)
+                await LoadStatsAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Could not save the change. Please try again.";
+            Logger.LogWarning(ex, "Failed to edit frame {FrameNumber} of game {GameId}.", frameNumber, GameId);
+        }
+        finally
+        {
+            _committing = false;
+        }
+    }
+
+    // ── Abandon ──────────────────────────────────────────────────────────────
+
+    private async Task HandleAbandon()
+    {
+        if (_game is null || _playerId is null || _committing) return;
+
+        _committing = true;
+        try
+        {
+            var result = await GameService.AbandonGameAsync(GameId, _playerId.Value);
+            if (!result.Success)
+            {
+                _errorMessage = result.ErrorMessage ?? "Could not delete the game.";
+                _confirmAbandon = false;
+                return;
+            }
+            await ClearSavedAsync(StorageKey);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Could not delete the game. Please try again.";
+            Logger.LogWarning(ex, "Failed to abandon game {GameId}.", GameId);
+            return;
+        }
+        finally
+        {
+            _committing = false;
+        }
+
+        Navigation.NavigateTo("/play");
+    }
+
+    // ── Entry plumbing ───────────────────────────────────────────────────────
+
+    /// <summary>The entry a finished frame was recorded with, or null when it
+    /// predates stored ball sets.</summary>
+    private static FrameEntry? EntryOf(Frame frame) =>
+        frame.BallsPocketed is null
+            ? null
+            : new FrameEntry(frame.BreakBonus == 1, frame.BallsPocketed.ToArray(), frame.BreakScratch);
+
+    private void ApplyEntry(FrameEntry entry)
+    {
+        _breakBonus = entry.BreakBonus;
+        _breakScratch = entry.BreakScratch;
+        _balls = new HashSet<int>(entry.BallsPocketed);
+    }
+
+    private void ResetEntry()
     {
         _breakBonus = false;
-        _ballsPocketed = new();
-        _pickerOpen = false;
+        _breakScratch = false;
+        _balls = new();
+    }
+
+    // "b|s|1,4,9" — break bonus, break scratch, balls.
+    private static string Serialize(FrameEntry e) =>
+        $"{(e.BreakBonus ? 1 : 0)}|{(e.BreakScratch ? 1 : 0)}|{string.Join(',', e.BallsPocketed.Order())}";
+
+    private static bool TryParseEntry(string? value, out FrameEntry entry)
+    {
+        entry = FrameEntry.Empty;
+        var parts = value?.Split('|');
+        if (parts is not { Length: 3 }) return false;
+
+        var balls = new List<int>();
+        foreach (var token in parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!int.TryParse(token, out var b) || b is < 1 or > 9 || balls.Contains(b)) return false;
+            balls.Add(b);
+        }
+
+        entry = new FrameEntry(parts[0] == "1", balls, parts[1] == "1");
+        return true;
+    }
+
+    private async Task PersistEntryAsync()
+    {
+        // Only the live frame is mirrored; an edit of a finished frame is
+        // short-lived and already has a server copy to fall back to.
+        if (_game is null || _editFrame is not null || _game.IsCompleted) return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("nnPlay.save", StorageKey, Serialize(Entry));
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            Logger.LogDebug(ex, "Could not mirror the entry for game {GameId}.", GameId);
+        }
+    }
+
+    private async Task ClearSavedAsync(string key)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("nnPlay.clear", key);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            Logger.LogDebug(ex, "Could not clear the saved entry for game {GameId}.", GameId);
+        }
+    }
+
+    // ── Toast ────────────────────────────────────────────────────────────────
+
+    private void ShowToast(Toast toast)
+    {
+        DismissToast();
+        _toast = toast;
+        var cts = _toastCts = new CancellationTokenSource();
+
+        _ = Task.Delay(TimeSpan.FromSeconds(8), cts.Token).ContinueWith(async t =>
+        {
+            if (t.IsCanceled) return;
+            await InvokeAsync(() =>
+            {
+                if (ReferenceEquals(_toast, toast)) _toast = null;
+                StateHasChanged();
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private void DismissToast()
+    {
+        _toastCts?.Cancel();
+        _toastCts?.Dispose();
+        _toastCts = null;
+        _toast = null;
+    }
+
+    public void Dispose()
+    {
+        _toastCts?.Cancel();
+        _toastCts?.Dispose();
     }
 
     private static string TableSizeLabel(TableSize size) => size switch
@@ -416,6 +757,6 @@
         TableSize.EightFoot => "8 ft",
         TableSize.NineFoot  => "9 ft",
         TableSize.TenFoot   => "10 ft",
-        _                   => size.ToString()
+        _                   => "table"
     };
 }

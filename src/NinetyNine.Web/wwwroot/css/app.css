@@ -366,6 +366,12 @@ select:disabled {
   --bs-btn-font-weight: 500;
   --bs-btn-border-radius: var(--nn-radius-md);
 
+  /* Bootstrap's stylesheet is not loaded, so nothing consumed the --bs-btn-*
+     variables above: buttons had no padding and inherited a 13px UA font. */
+  padding: var(--bs-btn-padding-y) var(--bs-btn-padding-x);
+  font-size: 1rem;
+  font-weight: var(--bs-btn-font-weight);
+  border-radius: var(--bs-btn-border-radius);
   min-height: var(--nn-touch-target);
   display: inline-flex;
   align-items: center;
@@ -399,6 +405,32 @@ select:disabled {
   --bs-btn-padding-x: 0.75rem;
   min-height: 2rem;
   font-size: 0.875rem;
+}
+
+/* Screen-reader-only text. Used across the app; Bootstrap normally supplies it. */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* The scoring screen owns the whole content pane: no shell padding, no page
+   scroll, no footer. See Components/Pages/Games/Play.razor.css. */
+/* !important: the shell's own rules are scoped (same specificity, later in
+   the cascade) and would otherwise win. */
+.nn-layout__content:has(.nn-play) {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.nn-layout__main:has(.nn-play) .nn-layout__footer {
+  display: none;
 }
 
 .btn-lg {

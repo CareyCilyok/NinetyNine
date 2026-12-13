@@ -217,6 +217,56 @@ public class Game
     /// Validates the overall game state and all frames for consistency.
     /// </summary>
     /// <returns><c>true</c> if the game is valid; otherwise <c>false</c>.</returns>
+    /// <summary>
+    /// Records the active frame from what the player entered at the table,
+    /// keeping the ball set and the break-scratch flag alongside the points.
+    /// </summary>
+    /// <exception cref="ArgumentException">The entry is not recordable (see <see cref="FrameEntry.Problem"/>).</exception>
+    public void CompleteCurrentFrame(FrameEntry entry, string? notes = null)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (entry.Problem is { } problem)
+            throw new ArgumentException(problem, nameof(entry));
+
+        var frame = Frames.FirstOrDefault(f => f.IsActive)
+            ?? throw new InvalidOperationException("No active frame found.");
+
+        frame.BallsPocketed = entry.BallsPocketed.Order().ToList();
+        frame.BreakScratch = entry.BreakScratch;
+        CompleteCurrentFrame(entry.BreakBonusPoints, entry.BallCount, notes);
+    }
+
+    /// <summary>
+    /// Rewrites one already-completed frame and recomputes every running total
+    /// from it onward. Works on an in-progress or a completed game; the game's
+    /// state, current frame and completion time are left alone.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The frame has not been completed yet.</exception>
+    /// <exception cref="ArgumentException">The entry is not recordable.</exception>
+    public void EditCompletedFrame(int frameNumber, FrameEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (entry.Problem is { } problem)
+            throw new ArgumentException(problem, nameof(entry));
+
+        var frame = Frames.FirstOrDefault(f => f.FrameNumber == frameNumber)
+            ?? throw new ArgumentException($"Frame {frameNumber} not found.", nameof(frameNumber));
+        if (!frame.IsCompleted)
+            throw new InvalidOperationException($"Frame {frameNumber} has not been completed.");
+
+        frame.BreakBonus = entry.BreakBonusPoints;
+        frame.BallCount = entry.BallCount;
+        frame.BallsPocketed = entry.BallsPocketed.Order().ToList();
+        frame.BreakScratch = entry.BreakScratch;
+
+        int running = 0;
+        foreach (var f in Frames.Where(f => f.IsCompleted).OrderBy(f => f.FrameNumber))
+        {
+            running += f.FrameScore;
+            f.RunningTotal = running;
+        }
+    }
+
     public bool ValidateGame()
     {
         if (Frames.Count != 9)

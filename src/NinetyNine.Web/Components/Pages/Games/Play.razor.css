@@ -1,297 +1,504 @@
 /* =====================================================================
-   Games/Play.razor.css — scoped styles for the Live Scoring page.
-   Uses only var(--nn-*) tokens. No hardcoded colors.
+   Games/Play.razor.css — the scoring screen.
+
+   Phone (default): one column that exactly fills the content pane, so
+   nothing scrolls and Finish is always at the bottom:
+
+       top bar | score strip | status line | rack (takes the slack) | commit bar
+
+   Laptop (>= 1024px): the rack and commit bar become a fixed 25rem panel
+   on the right; the left column carries the strip and the side notes.
+
+   The app shell's padding, scrolling and footer are switched off for this
+   page in wwwroot/css/app.css (:has(.nn-play)).
    ===================================================================== */
 
-/* ── Page layout ─────────────────────────────────────────────────────── */
-.nn-play-page {
-    display: flex;
-    flex-direction: column;
-    padding: var(--nn-space-4) var(--nn-space-4) var(--nn-space-6);
-    min-height: calc(100vh - var(--nn-navbar-height));
-    max-width: 72rem;
-    margin-inline: auto;
-}
-
-/* ── Loading state ───────────────────────────────────────────────────── */
-.nn-play-page__loading {
-    padding: var(--nn-space-8);
+.nn-play-state {
+    padding: var(--nn-space-8) var(--nn-space-4);
+    text-align: center;
     color: var(--nn-text-secondary);
-    text-align: center;
 }
 
-/* ── Not found state ─────────────────────────────────────────────────── */
-.nn-play-page__not-found {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: var(--nn-space-10);
-    gap: var(--nn-space-4);
-}
-
-.nn-play-page__not-found-title {
+.nn-play-state__title {
+    font-size: var(--nn-text-xl);
     color: var(--nn-text-primary);
-    font-size: 1.5rem;
+}
+
+.nn-play {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "top"
+        "strip"
+        "notice"
+        "entry"
+        "commit";
+    gap: var(--nn-space-2);
+    height: 100%;
+    max-width: 34rem;
+    margin-inline: auto;
+    padding: var(--nn-space-2) var(--nn-space-3) 0;
+
+    /* The rack fills its grid row; cells are as tall as the row allows. */
+    --nn-rack-height: 100%;
+    --nn-rack-aspect: auto;
+    --nn-rack-row: minmax(2.75rem, 1fr);
+}
+
+/* ── Top bar ───────────────────────────────────────────────────────── */
+
+.nn-play__top {
+    grid-area: top;
+    display: flex;
+    align-items: center;
+    gap: var(--nn-space-3);
+    min-height: 3.25rem;
+    /* Room for the fixed hamburger at the top-left of the phone layout. */
+    padding-left: 3.25rem;
+}
+
+.nn-play__where { flex: 1 1 auto; min-width: 0; }
+
+.nn-play__frame {
+    margin: 0;
+    font-family: var(--nn-font-display);
+    font-size: var(--nn-text-xl);
+    font-weight: 700;
+    line-height: var(--nn-leading-tight);
+    color: var(--nn-text-primary);
+}
+
+/* Blazor's FocusOnNavigate focuses the h1; it is not an interactive target. */
+.nn-play__frame:focus { outline: none; }
+
+.nn-play__of {
+    font-size: var(--nn-text-base);
+    font-weight: 600;
+    color: var(--nn-text-secondary);
+}
+
+.nn-play__meta {
+    margin: 0;
+    font-size: var(--nn-text-xs);
+    color: var(--nn-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.nn-play__efren {
+    display: inline-block;
+    margin-right: var(--nn-space-1);
+    padding: 0 var(--nn-space-2);
+    border: 1px solid var(--nn-accent-gold);
+    border-radius: var(--nn-radius-full);
+    color: var(--nn-accent-gold);
     font-weight: 700;
 }
 
-.nn-play-page__not-found-body {
-    color: var(--nn-text-secondary);
-    max-width: 28rem;
-}
-
-/* ── Header strip ────────────────────────────────────────────────────── */
-.nn-play-page__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--nn-space-3);
-    padding: var(--nn-space-3) var(--nn-space-4);
-    background: var(--nn-bg-secondary);
-    border: 1px solid var(--nn-border-default);
-    border-radius: var(--nn-radius-lg);
-    box-shadow: var(--nn-shadow-sm);
-    margin-bottom: var(--nn-space-4);
-}
-
-.nn-play-page__meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--nn-space-2);
-    font-size: 0.9rem;
-    color: var(--nn-text-secondary);
-}
-
-.nn-play-page__venue {
-    font-weight: 600;
-    color: var(--nn-text-primary);
-}
-
-.nn-play-page__sep {
-    color: var(--nn-text-tertiary);
-}
-
-.nn-play-page__table-size {
-    color: var(--nn-text-secondary);
-}
-
-.nn-play-page__when {
-    color: var(--nn-text-tertiary);
-    font-size: 0.85rem;
-}
-
-.nn-play-page__state-badge--inprogress {
-    background-color: var(--nn-accent-gold-muted);
-    color: var(--nn-accent-gold);
-    border: 1px solid var(--nn-accent-gold-muted);
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: var(--nn-space-1) var(--nn-space-3);
-    border-radius: var(--nn-radius-full);
-}
-
-/* ── Error message ───────────────────────────────────────────────────── */
-.nn-play-page__error {
-    margin-bottom: var(--nn-space-4);
-}
-
-/* ── Main score card area ────────────────────────────────────────────── */
-.nn-play-page__main {
-    flex: 1;
-    margin-bottom: var(--nn-space-4);
-}
-
-/* ── Footer strip ────────────────────────────────────────────────────── */
-.nn-play-page__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--nn-space-3);
-    padding: var(--nn-space-3) var(--nn-space-4);
-    background: var(--nn-bg-secondary);
-    border: 1px solid var(--nn-border-default);
-    border-radius: var(--nn-radius-lg);
-    box-shadow: var(--nn-shadow-sm);
-    margin-top: auto;
-}
-
-.nn-play-page__footer-info {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--nn-space-2);
-    font-size: 0.9rem;
-    color: var(--nn-text-secondary);
-}
-
-.nn-play-page__frame-indicator {
-    color: var(--nn-text-secondary);
-}
-
-.nn-play-page__frame-indicator strong {
-    color: var(--nn-text-primary);
-}
-
-.nn-play-page__footer-sep {
-    color: var(--nn-text-tertiary);
-}
-
-.nn-play-page__score-so-far {
-    color: var(--nn-text-secondary);
-}
-
-.nn-play-page__score-value {
-    color: var(--nn-accent-teal);
+.nn-play__total {
+    flex: 0 0 auto;
+    margin: 0;
     font-family: var(--nn-font-mono);
-    font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
 }
 
-.nn-play-page__exit-link {
-    color: var(--nn-text-tertiary);
-    font-size: 0.875rem;
-    text-decoration: none;
-    transition: color var(--nn-transition-fast);
+.nn-play__total-value {
+    font-size: var(--nn-text-3xl);
+    font-weight: 700;
+    color: var(--nn-accent-gold);
 }
 
-.nn-play-page__exit-link:hover {
+.nn-play__total-max {
+    font-size: var(--nn-text-sm);
     color: var(--nn-text-secondary);
 }
 
-.nn-play-page__exit-link:focus-visible {
-    outline: 2px solid var(--nn-accent-teal);
-    outline-offset: 2px;
-    border-radius: var(--nn-radius-sm);
-}
+/* Options menu */
+.nn-play__more { position: relative; flex: 0 0 auto; }
 
-/* ── Game complete celebration state ─────────────────────────────────── */
-.nn-play-page__complete {
-    flex: 1;
+.nn-play__more > summary {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: var(--nn-space-8) var(--nn-space-4);
+    width: var(--nn-touch-target);
+    height: var(--nn-touch-target);
+    border: 1.5px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    color: var(--nn-text-primary);
+    font-size: var(--nn-text-xl);
+    line-height: 1;
+    list-style: none;
+    cursor: pointer;
 }
 
-.nn-play-page__complete-inner {
-    background: var(--nn-bg-secondary);
+.nn-play__more > summary::-webkit-details-marker { display: none; }
+
+.nn-play__more > summary:focus-visible {
+    outline: 2px solid var(--nn-accent-teal);
+    outline-offset: 2px;
+}
+
+.nn-play__menu {
+    position: absolute;
+    top: calc(100% + var(--nn-space-1));
+    right: 0;
+    z-index: var(--nn-z-dropdown);
+    display: flex;
+    flex-direction: column;
+    min-width: 13rem;
+    padding: var(--nn-space-1);
+    background-color: var(--nn-surface-raised);
+    border: 1px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    box-shadow: var(--nn-shadow-md);
+}
+
+.nn-play__menu a,
+.nn-play__menu button {
+    display: flex;
+    align-items: center;
+    min-height: var(--nn-touch-target);
+    padding: 0 var(--nn-space-3);
+    background: none;
+    border: 0;
+    border-radius: var(--nn-radius-sm);
+    color: var(--nn-text-primary);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.nn-play__menu a:hover,
+.nn-play__menu button:hover { background-color: var(--nn-surface-overlay); }
+
+.nn-play__menu .nn-play__menu-danger { color: var(--nn-danger); font-weight: 700; }
+
+/* ── Strip and status line ─────────────────────────────────────────── */
+
+.nn-play__strip { grid-area: strip; }
+
+.nn-play__notice {
+    grid-area: notice;
+    /* Reserved height: the rack must not jump when a message appears. */
+    min-height: 2rem;
+    display: flex;
+    align-items: center;
+}
+
+.nn-play__msg {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nn-space-3);
+    width: 100%;
+    margin: 0;
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-play__msg--error { color: var(--nn-danger); font-weight: 600; }
+.nn-play__msg--edit  { color: var(--nn-accent-gold); font-weight: 700; }
+.nn-play__msg--saved { color: var(--nn-text-primary); }
+
+.nn-play__msg-action {
+    min-height: 2rem;
+    padding: 0 var(--nn-space-3);
+    background: none;
+    border: 1.5px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    color: var(--nn-accent-teal-hover);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* ── Rack ──────────────────────────────────────────────────────────── */
+
+.nn-play__entry {
+    grid-area: entry;
+    min-height: 0;
+}
+
+/* ── Commit bar ────────────────────────────────────────────────────── */
+
+.nn-play__commit {
+    grid-area: commit;
+    display: flex;
+    gap: var(--nn-space-2);
+    padding: var(--nn-space-2) 0 calc(var(--nn-space-2) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--nn-border-default);
+}
+
+.nn-play__finish {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 var(--nn-space-3);
+    min-height: 3.75rem;
+    padding: var(--nn-space-2) var(--nn-space-3);
+    border-radius: var(--nn-radius-md);
+    font-size: var(--nn-text-lg);
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+}
+
+.nn-play__finish:disabled {
+    background-color: var(--nn-bg-tertiary);
+    border-color: var(--nn-border-strong);
+    color: var(--nn-text-secondary);
+    opacity: 1;
+}
+
+.nn-play__delta {
+    font-family: var(--nn-font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.nn-play__secondary {
+    flex: 0 0 auto;
+    min-width: 5.5rem;
+    min-height: 3.75rem;
+    padding: 0 var(--nn-space-3);
+    background: none;
+    border: 1.5px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    color: var(--nn-text-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.nn-play__secondary:disabled { color: var(--nn-text-tertiary); cursor: default; }
+
+.nn-play__finish:focus-visible,
+.nn-play__secondary:focus-visible,
+.nn-play__msg-action:focus-visible {
+    outline: 3px solid var(--nn-text-primary);
+    outline-offset: 2px;
+}
+
+/* ── Game complete ─────────────────────────────────────────────────── */
+
+.nn-play--done {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+        "top"
+        "strip"
+        "notice"
+        "summary";
+}
+
+.nn-play__summary {
+    grid-area: summary;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--nn-space-3);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--nn-space-3) 0 var(--nn-space-5);
+}
+
+.nn-play__final { margin: 0; font-family: var(--nn-font-mono); line-height: 1; }
+
+.nn-play__final-value {
+    font-size: 4.5rem;
+    font-weight: 700;
+    color: var(--nn-accent-gold);
+}
+
+.nn-play__final-value--perfect { color: var(--nn-accent-teal-hover); }
+
+.nn-play__final-max { font-size: var(--nn-text-xl); color: var(--nn-text-secondary); }
+
+.nn-play__perfect {
+    margin: 0;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--nn-accent-teal-hover);
+}
+
+.nn-play__facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--nn-space-2);
+    width: 100%;
+    margin: 0;
+}
+
+.nn-play__facts > div {
+    padding: var(--nn-space-3);
+    background-color: var(--nn-bg-secondary);
     border: 1px solid var(--nn-border-default);
-    border-radius: var(--nn-radius-lg);
-    padding: var(--nn-space-8) var(--nn-space-6);
-    text-align: center;
-    box-shadow: var(--nn-shadow-lg);
-    max-width: 28rem;
+    border-radius: var(--nn-radius-md);
+}
+
+.nn-play__facts dt {
+    font-size: var(--nn-text-xs);
+    color: var(--nn-text-secondary);
+}
+
+.nn-play__facts dd {
+    margin: 0;
+    font-family: var(--nn-font-mono);
+    font-size: var(--nn-text-xl);
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-play__facts dd.nn-play__up   { color: var(--nn-success); }
+.nn-play__facts dd.nn-play__down { color: var(--nn-danger); }
+
+.nn-play__summary-actions {
+    display: flex;
+    gap: var(--nn-space-2);
     width: 100%;
 }
 
-.nn-play-page__complete-icon {
-    font-size: 3rem;
-    margin-bottom: var(--nn-space-4);
-    line-height: 1;
-}
-
-.nn-play-page__complete-title {
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: var(--nn-text-primary);
-    margin-bottom: var(--nn-space-3);
-}
-
-.nn-play-page__complete-score {
-    font-size: 1.25rem;
-    color: var(--nn-text-secondary);
-    margin-bottom: var(--nn-space-2);
-}
-
-.nn-play-page__complete-score strong {
-    color: var(--nn-accent-teal);
-    font-family: var(--nn-font-mono);
-    font-size: 2rem;
-}
-
-.nn-play-page__perfect-score {
-    color: var(--nn-accent-gold) !important;
-    text-shadow: var(--nn-shadow-glow-gold);
-}
-
-.nn-play-page__complete-max {
-    color: var(--nn-text-tertiary);
-    font-size: 1rem;
-}
-
-.nn-play-page__perfect-label {
-    color: var(--nn-accent-gold);
-    font-weight: 700;
-    font-size: 1.1rem;
-    margin-bottom: var(--nn-space-4);
-}
-
-.nn-play-page__complete-actions {
+.nn-play__summary-actions .btn {
+    flex: 1 1 0;
     display: flex;
-    flex-direction: column;
-    gap: var(--nn-space-3);
-    margin-top: var(--nn-space-5);
+    align-items: center;
+    justify-content: center;
+    min-height: 3.5rem;
 }
 
-.nn-play-page__complete-actions .btn:focus-visible {
-    outline: 2px solid var(--nn-accent-teal);
-    outline-offset: 2px;
+/* ── Side notes: laptop only ───────────────────────────────────────── */
+
+.nn-play__side { display: none; }
+
+.nn-play__keys {
+    margin: var(--nn-space-4) 0 0;
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+    line-height: 2;
 }
 
-/* ── Responsive ──────────────────────────────────────────────────────── */
-@media (max-width: 768px) {
-    .nn-play-page {
-        padding: var(--nn-space-3) var(--nn-space-3) var(--nn-space-4);
+.nn-play__keys kbd {
+    padding: 0.1rem 0.4rem;
+    background-color: var(--nn-bg-tertiary);
+    border: 1px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-sm);
+    color: var(--nn-text-primary);
+    font-family: var(--nn-font-mono);
+    font-size: var(--nn-text-xs);
+}
+
+/* A phone in landscape: no room for five stacked rows, so the rack moves
+   to the right half and the bar, strip and Finish stay on the left. */
+@media (max-height: 30rem) {
+    .nn-play {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "top    entry"
+            "strip  entry"
+            "notice entry"
+            "commit entry";
+        column-gap: var(--nn-space-3);
+        max-width: none;
+        padding-bottom: var(--nn-space-2);
+        --nn-strip-height: 3rem;
     }
 
-    .nn-play-page__header {
-        flex-direction: column;
-        align-items: flex-start;
-        padding: var(--nn-space-3);
+    .nn-play--done {
+        grid-template-areas:
+            "top    summary"
+            "strip  summary"
+            "notice summary"
+            ".      summary";
     }
 
-    .nn-play-page__footer {
-        flex-direction: column;
-        align-items: flex-start;
-        padding: var(--nn-space-3);
+    .nn-play__commit { border-top: 0; padding: 0; }
+    .nn-play__finish, .nn-play__secondary { min-height: 3rem; }
+}
+
+@media (min-width: 768px) {
+    .nn-play__top { padding-left: 0; }
+    .nn-play { padding-top: var(--nn-space-4); }
+}
+
+/* ── Laptop ────────────────────────────────────────────────────────── */
+
+@media (min-width: 1024px) and (min-height: 30.01rem) {
+    .nn-play,
+    .nn-play--done {
+        grid-template-columns: minmax(0, 1fr) 25rem;
+        grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+        grid-template-areas:
+            "top    entry"
+            "strip  entry"
+            "notice entry"
+            "side   entry"
+            "side   commit"
+            "side   .";
+        /* Fixed, comfortable rows: on a tall window the balls must not stretch. */
+        --nn-rack-height: auto;
+        --nn-rack-row: clamp(5rem, 14vh, 7.5rem);
+        column-gap: var(--nn-space-6);
+        max-width: 72rem;
+        padding: var(--nn-space-5) var(--nn-space-5) var(--nn-space-4);
+
+        --nn-strip-height: 5.5rem;
+        --nn-strip-score-size: var(--nn-text-xl);
     }
 
-    /* Inline "·" separators only work while their neighbours share a line.
-       On a phone these rows wrap, and the dot was left dangling at the end
-       of a line ("7 ft ·", "Current frame: 1 / 9 ·"). Break the lines
-       deliberately and drop the dots that would sit at a break. */
-    .nn-play-page__footer-info {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--nn-space-1);
+    .nn-play--done {
+        grid-template-areas:
+            "top    summary"
+            "strip  summary"
+            "notice summary"
+            "side   summary"
+            "side   summary"
+            "side   .";
     }
 
-    .nn-play-page__footer-sep,
-    .nn-play-page__sep:has(+ .nn-play-page__when) {
-        display: none;
+    .nn-play__frame { font-size: var(--nn-text-2xl); }
+    .nn-play__total-value { font-size: var(--nn-text-4xl); }
+
+    .nn-play__side {
+        grid-area: side;
+        display: block;
+        min-height: 0;
+        overflow-y: auto;
     }
 
-    .nn-play-page__when {
-        flex-basis: 100%;
+    .nn-play__side .nn-play__facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .nn-play__entry {
+        padding: var(--nn-space-4) var(--nn-space-4) 0;
+        background-color: var(--nn-bg-secondary);
+        border: 1px solid var(--nn-border-default);
+        border-bottom: 0;
+        border-radius: var(--nn-radius-lg) var(--nn-radius-lg) 0 0;
     }
 
-    .nn-play-page__complete-inner {
-        padding: var(--nn-space-5) var(--nn-space-4);
+    .nn-play__commit {
+        padding: var(--nn-space-3) var(--nn-space-4) var(--nn-space-4);
+        background-color: var(--nn-bg-secondary);
+        border: 1px solid var(--nn-border-default);
+        border-top: 1px solid var(--nn-border-default);
+        border-radius: 0 0 var(--nn-radius-lg) var(--nn-radius-lg);
+        margin-top: calc(-1 * var(--nn-space-2));
     }
 
-    .nn-play-page__complete-actions {
-        flex-direction: column;
+    .nn-play__summary {
+        padding: var(--nn-space-5);
+        background-color: var(--nn-bg-secondary);
+        border: 1px solid var(--nn-border-default);
+        border-radius: var(--nn-radius-lg);
     }
 }
 
-/* ── Reduced motion ──────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-    .nn-play-page__exit-link {
-        transition: none;
-    }
+    .nn-play * { transition: none !important; }
 }

@@ -1,0 +1,57 @@
+namespace NinetyNine.Model;
+
+/// <summary>
+/// What a player enters for one frame at the table: which balls went in,
+/// whether a ball dropped on the break, and whether the break was a scratch.
+/// The scoring screen builds one of these and the model derives the points,
+/// so the "9 counts double" rule lives in exactly one place.
+/// </summary>
+/// <param name="BreakBonus">A ball was legally pocketed on the break (worth 1).</param>
+/// <param name="BallsPocketed">Ball numbers (1–9) pocketed in the frame.</param>
+/// <param name="BreakScratch">
+/// The break was a scratch. In a standard game that forfeits the break bonus
+/// and nothing else; in an Efren game the frame is over at zero.
+/// </param>
+public sealed record FrameEntry(
+    bool BreakBonus,
+    IReadOnlyCollection<int> BallsPocketed,
+    bool BreakScratch = false)
+{
+    /// <summary>An empty frame: nothing pocketed, no bonus.</summary>
+    public static FrameEntry Empty { get; } = new(false, []);
+
+    /// <summary>
+    /// Points for a set of pocketed balls: 1 each, except the 9-ball, which
+    /// scores 2. All nine is 10, the per-frame <see cref="Frame.BallCount"/> ceiling.
+    /// </summary>
+    public static int BallPoints(IEnumerable<int>? balls) =>
+        balls?.Distinct().Sum(b => b == 9 ? 2 : 1) ?? 0;
+
+    /// <summary>Ball-derived points for this entry (0–10).</summary>
+    public int BallCount => BallPoints(BallsPocketed);
+
+    /// <summary>Break bonus as the model stores it (0 or 1).</summary>
+    public int BreakBonusPoints => BreakBonus ? 1 : 0;
+
+    /// <summary>Total the frame will score (0–11).</summary>
+    public int Points => BreakBonusPoints + BallCount;
+
+    /// <summary>
+    /// Why this entry cannot be recorded, or <c>null</c> when it can.
+    /// </summary>
+    public string? Problem
+    {
+        get
+        {
+            if (BallsPocketed.Any(b => b is < 1 or > 9))
+                return "Ball numbers must be 1 through 9.";
+            if (BallsPocketed.Distinct().Count() != BallsPocketed.Count)
+                return "A ball can only be pocketed once.";
+            if (BreakBonus && BreakScratch)
+                return "A scratch on the break forfeits the break bonus.";
+            if (BreakBonus && BallsPocketed.Count == 0)
+                return "The break bonus needs at least one ball pocketed.";
+            return null;
+        }
+    }
+}

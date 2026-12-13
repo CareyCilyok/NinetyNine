@@ -92,7 +92,8 @@
 
         @if (showRack)
         {
-            <FrameRack BreakBonus="ActiveBreakBonus"
+            <FrameRack RunIsBreakAndRun="true"
+                       BreakBonus="ActiveBreakBonus"
                        BallsPocketed="ActiveBallsPocketed"
                        Disabled="Busy"
                        OnBreakToggle="OnBreakToggle"

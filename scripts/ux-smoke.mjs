@@ -193,79 +193,135 @@ async function main() {
   }, 25000);
   check("Blazor circuit is connected", circuit);
 
-  const readPending = () => cdp.eval(`
-    (document.querySelector('.nn-turn-callout__finish')?.textContent || '')
-      .replace(/\\s+/g, ' ').trim()`);
+  const text = (sel) => cdp.eval(
+    `(document.querySelector(${JSON.stringify(sel)})?.textContent || '').replace(/\\s+/g, ' ').trim()`);
+  const readPending = () => text('.nn-play__finish');
+  const readFrame = () => text('.nn-play__frame');
+  const click = (expr) => cdp.eval(`(${expr}).click()`);
+  const until = async (re, read = readPending) => {
+    await cdp.waitFor(async () => re.test(await read()), 12000);
+    return read();
+  };
+  const ball = (n) => `document.querySelector('.nn-rack__ball[data-nn-key="${n}"]')`;
+  const pressed = (expr) => cdp.eval(`(${expr}).getAttribute('aria-pressed')`);
+
+  // The whole screen must fit: on a phone the commit button is the thing
+  // that used to be off-screen.
+  const fits = () => cdp.eval(`
+    (() => {
+      const r = document.querySelector('.nn-play__finish').getBoundingClientRect();
+      const b9 = ${ball(9)}.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight && b9.bottom <= r.top && b9.height >= 44;
+    })()`);
+  check("phone: rack and Finish fit the viewport without scrolling", await fits());
 
   const before = await readPending();
   check("Finish button starts at 'no score'", /no score/i.test(before), before);
 
   // ── Click ball 3 ─────────────────────────────────────────────────────────
-  await cdp.eval(`document.querySelectorAll('.nn-rack__ball')[2].click()`);
-  const after3 = await cdp.waitFor(
-    async () => /\+1/.test(await readPending()), 12000) ? await readPending() : await readPending();
+  await click(ball(3));
+  const after3 = await until(/\+1/);
   check("tapping ball 3 scores +1", /\+1/.test(after3), after3);
-
-  const pressed3 = await cdp.eval(
-    `document.querySelectorAll('.nn-rack__ball')[2].getAttribute('aria-pressed')`);
-  check("ball 3 reports aria-pressed=true", pressed3 === "true", `got ${pressed3}`);
+  check("ball 3 reports aria-pressed=true", (await pressed(ball(3))) === "true");
 
   // ── Click the 9 — must score 2, not 1 ────────────────────────────────────
-  await cdp.eval(`document.querySelectorAll('.nn-rack__ball')[8].click()`);
-  const after9 = await cdp.waitFor(
-    async () => /\+3/.test(await readPending()), 12000) ? await readPending() : await readPending();
+  await click(ball(9));
+  const after9 = await until(/\+3/);
   check("the 9-ball scores 2, not 1 (total now +3)", /\+3/.test(after9), after9);
 
   // ── Break bonus ──────────────────────────────────────────────────────────
-  await cdp.eval(`document.querySelector('.nn-rack__break').click()`);
-  const afterBreak = await cdp.waitFor(
-    async () => /\+4/.test(await readPending()), 12000) ? await readPending() : await readPending();
+  await click(`document.querySelector('.nn-rack__break')`);
+  const afterBreak = await until(/\+4/);
   check("break bonus adds 1 (total now +4)", /\+4/.test(afterBreak), afterBreak);
 
+  // ── Scratch on the break: forfeits the bonus, keeps the balls, and does
+  //    NOT end the frame (standard game). ─────────────────────────────────
+  const frameBefore = await readFrame();
+  await click(`document.querySelector('.nn-rack__scratch')`);
+  const afterScratch = await until(/\+3/);
+  check("scratch on the break forfeits the bonus and keeps the balls (+3)",
+        /\+3/.test(afterScratch), afterScratch);
+  check("scratch on the break does not end the frame",
+        (await readFrame()) === frameBefore, await readFrame());
+  await click(`document.querySelector('.nn-rack__scratch')`);
+  await sleep(400);
+
+  // ── Keyboard: "5" toggles ball 5 ─────────────────────────────────────────
+  await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }))`);
+  const afterKey = await until(/\+4/);
+  check("keyboard: pressing 5 pockets ball 5 (+4)", /\+4/.test(afterKey), afterKey);
+
+  // ── A half-entered frame survives a reload (a locked phone) ──────────────
+  await cdp.goto(`${BASE}/games/${gid}/play`);
+  await cdp.waitFor(() => cdp.eval(`document.querySelectorAll('.nn-rack__ball').length === 9`), 20000);
+  const restored = await until(/\+4/);
+  check("a half-entered frame is restored after a reload", /\+4/.test(restored), restored);
+
   // ── Clear ────────────────────────────────────────────────────────────────
-  await cdp.eval(`document.querySelectorAll('.nn-rack__action')[0].click()`);
-  const afterClear = await cdp.waitFor(
-    async () => /no score/i.test(await readPending()), 12000) ? await readPending() : await readPending();
-  check("Clear resets the buffer to no score", /no score/i.test(afterClear), afterClear);
+  await click(`document.querySelector('.nn-rack__action[data-nn-key="c"]')`);
+  const afterClear = await until(/no score/i);
+  check("Clear resets the entry to no score", /no score/i.test(afterClear), afterClear);
 
   // ── Commit a frame and confirm the game advanced ─────────────────────────
-  const frameBefore = await cdp.eval(
-    `(document.querySelector('.nn-turn-callout__headline')?.textContent || '').trim()`);
-  await cdp.eval(`document.querySelectorAll('.nn-rack__ball')[0].click()`);
-  await sleep(400);
-  await cdp.eval(`document.querySelector('.nn-turn-callout__finish').click()`);
+  await click(ball(1));
+  await until(/\+1/);
+  await click(ball(2));
+  await until(/\+2/);
+  await click(`document.querySelector('.nn-play__finish')`);
 
   const advanced = await cdp.waitFor(async () => {
-    const now = await cdp.eval(
-      `(document.querySelector('.nn-turn-callout__headline')?.textContent || '').trim()`);
+    const now = await readFrame();
     return now && now !== frameBefore;
   }, 15000);
-  const frameAfter = await cdp.eval(
-    `(document.querySelector('.nn-turn-callout__headline')?.textContent || '').trim()`);
-  check("Finish commits and advances the frame", advanced,
-        `${frameBefore} -> ${frameAfter}`);
+  const frameAfter = await readFrame();
+  check("Finish commits and advances the frame", advanced, `${frameBefore} -> ${frameAfter}`);
 
-  // ── Undo ─────────────────────────────────────────────────────────────────
-  const undoLabel = await cdp.eval(`
-    ([...document.querySelectorAll('.nn-turn-callout__scratch')]
-      .map(b => b.textContent.replace(/\\s+/g,' ').trim())
-      .find(t => /^Undo/.test(t)) || '')`);
-  check("Undo control is present", /^Undo frame \d+$/.test(undoLabel), undoLabel);
+  const saved = await text('.nn-play__msg--saved');
+  check("a 'saved' message confirms the commit", /saved: \+2/.test(saved), saved);
 
-  if (/^Undo frame \d+$/.test(undoLabel)) {
-    await cdp.eval(`
-      [...document.querySelectorAll('.nn-turn-callout__scratch')]
-        .find(b => /^Undo/.test(b.textContent.trim())).click()`);
-    const rewound = await cdp.waitFor(async () => {
-      const now = await cdp.eval(
-        `(document.querySelector('.nn-turn-callout__headline')?.textContent || '').trim()`);
-      return now === frameBefore;
-    }, 15000);
-    const nowLabel = await cdp.eval(
-      `(document.querySelector('.nn-turn-callout__headline')?.textContent || '').trim()`);
+  // ── Edit the frame just finished, from the score strip ───────────────────
+  await click(`[...document.querySelectorAll('.nn-strip__cell--done')].pop()`);
+  const editing = await until(/^Save frame \d+ · 2$/);
+  check("tapping a finished frame opens it for editing with its balls",
+        /^Save frame \d+ · 2$/.test(editing) && (await pressed(ball(2))) === "true", editing);
+  await click(ball(3));
+  await until(/· 3$/);
+  await click(`document.querySelector('.nn-play__finish')`);
+  const changed = await until(/changed to 3/, () => text('.nn-play__msg--saved'));
+  check("saving the edit rewrites the frame", /changed to 3/.test(changed), changed);
+
+  // ── Undo: reopens the previous frame with what was entered ───────────────
+  const undoLabel = await text('.nn-play__secondary');
+  check("Undo control is present", /^Undo \d+$/.test(undoLabel), undoLabel);
+
+  if (/^Undo \d+$/.test(undoLabel)) {
+    await click(`document.querySelector('.nn-play__secondary')`);
+    const rewound = await cdp.waitFor(async () => (await readFrame()) === frameBefore, 15000);
     check("Undo rewinds to the previous frame", rewound,
-          `${frameAfter} -> ${nowLabel} (wanted ${frameBefore})`);
+          `${frameAfter} -> ${await readFrame()} (wanted ${frameBefore})`);
+    const reopened = await until(/\+3/);
+    check("Undo brings back the balls that were entered (+3)", /\+3/.test(reopened), reopened);
+
+    // Leave the game as it was found.
+    await click(`document.querySelector('.nn-rack__action[data-nn-key="c"]')`);
+    await until(/no score/i);
   }
+
+  // ── Laptop: the same page at 1280x900 ────────────────────────────────────
+  await cdp.send("Emulation.setDeviceMetricsOverride",
+    { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await sleep(600);
+  const laptop = await cdp.eval(`
+    (() => {
+      const hit = (el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!top && (top === el || el.contains(top));
+      };
+      const balls = [...document.querySelectorAll('.nn-rack__ball')];
+      return balls.length === 9 && balls.every(hit) && hit(document.querySelector('.nn-play__finish'));
+    })()`);
+  check("laptop: all nine balls and Finish are on screen and clickable", laptop);
 
   ws.close();
 }

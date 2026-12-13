@@ -1,0 +1,76 @@
+@*
+    ScoreStrip — the nine frames of one game on a single always-visible row.
+
+    Replaces the "score card below the fold" on the scoring screen: the
+    running total and every finished frame stay on screen while a frame is
+    being entered. Each finished frame is a button, so correcting an earlier
+    frame is one tap on the frame itself.
+
+    Parameters
+        Game            : the game being displayed
+        PendingPoints   : points the in-progress entry would add to the active frame
+        EditingFrame    : frame number being edited, or null
+        Disabled        : true while the parent is persisting
+        OnFrameSelected : a finished frame was tapped (argument: frame number)
+*@
+
+<ol class="nn-strip" aria-label="Frames">
+    @foreach (var frame in Game.Frames.OrderBy(f => f.FrameNumber))
+    {
+        var n = frame.FrameNumber;
+        var isActive = !Game.IsCompleted && n == Game.CurrentFrameNumber;
+        var isEditing = EditingFrame == n;
+
+        <li class="nn-strip__item">
+            @if (frame.IsCompleted)
+            {
+                <button type="button"
+                        class="@CellClass(done: true, isActive: false, isEditing)"
+                        disabled="@Disabled"
+                        aria-pressed="@(isEditing ? "true" : "false")"
+                        aria-label="@($"Frame {n}: scored {frame.FrameScore}, running total {frame.RunningTotal}. Edit this frame.")"
+                        @onclick="() => OnFrameSelected.InvokeAsync(n)">
+                    <span class="nn-strip__num" aria-hidden="true">@n</span>
+                    <span class="nn-strip__score" aria-hidden="true">@frame.FrameScore</span>
+                    <span class="nn-strip__total" aria-hidden="true">@frame.RunningTotal</span>
+                </button>
+            }
+            else if (isActive)
+            {
+                <div class="@CellClass(done: false, isActive: true, isEditing: false)"
+                     aria-current="step"
+                     aria-label="@($"Frame {n}, in progress: {PendingPoints} so far, running total {Game.RunningTotal + PendingPoints}")">
+                    <span class="nn-strip__num" aria-hidden="true">@n</span>
+                    <span class="nn-strip__score" aria-hidden="true">+@PendingPoints</span>
+                    <span class="nn-strip__total" aria-hidden="true">@(Game.RunningTotal + PendingPoints)</span>
+                </div>
+            }
+            else
+            {
+                <div class="@CellClass(done: false, isActive: false, isEditing: false)"
+                     aria-label="@($"Frame {n}, not played yet")">
+                    <span class="nn-strip__num" aria-hidden="true">@n</span>
+                    <span class="nn-strip__score" aria-hidden="true">&ndash;</span>
+                    <span class="nn-strip__total" aria-hidden="true">&nbsp;</span>
+                </div>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public Game Game { get; set; } = default!;
+    [Parameter] public int PendingPoints { get; set; }
+    [Parameter] public int? EditingFrame { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<int> OnFrameSelected { get; set; }
+
+    private static string CellClass(bool done, bool isActive, bool isEditing)
+    {
+        var c = "nn-strip__cell";
+        if (done) c += " nn-strip__cell--done";
+        if (isActive) c += " nn-strip__cell--active";
+        if (isEditing) c += " nn-strip__cell--editing";
+        return c;
+    }
+}

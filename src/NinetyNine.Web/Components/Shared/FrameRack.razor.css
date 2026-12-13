@@ -13,8 +13,58 @@
 .nn-rack {
     display: flex;
     flex-direction: column;
-    gap: var(--nn-space-3);
+    gap: var(--nn-space-2);
     width: 100%;
+    /* A host can give the rack a fixed height (the scoring page does); the
+       ball grid then takes whatever is left and the cells stop being square. */
+    min-height: 0;
+    height: var(--nn-rack-height, auto);
+}
+
+.nn-rack__break-row {
+    display: flex;
+    gap: var(--nn-space-2);
+    flex: 0 0 auto;
+}
+
+.nn-rack__scratch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 5.5rem;
+    min-height: 3.5rem;
+    padding: 0 var(--nn-space-3);
+    background-color: var(--nn-bg-tertiary);
+    border: 1.5px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    color: var(--nn-text-secondary);
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.nn-rack__scratch-label { font-size: var(--nn-text-base); }
+
+.nn-rack__scratch-effect {
+    font-size: var(--nn-text-2xs);
+    font-weight: 500;
+    color: var(--nn-text-secondary);
+}
+
+.nn-rack__scratch--on {
+    background-color: var(--nn-danger-bg);
+    border-color: var(--nn-danger);
+    color: var(--nn-text-primary);
+}
+
+.nn-rack__scratch:disabled { opacity: 0.5; cursor: default; }
+
+.nn-rack__scratch:focus-visible {
+    outline: 2px solid var(--nn-accent-teal);
+    outline-offset: 2px;
 }
 
 /* --- Break bar ---------------------------------------------------- */
@@ -23,11 +73,12 @@
     display: flex;
     align-items: center;
     gap: var(--nn-space-3);
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     min-height: 3.5rem;          /* 56px — well past the 44px floor */
     padding: var(--nn-space-3) var(--nn-space-4);
     background-color: var(--nn-bg-tertiary);
-    border: 1.5px solid var(--nn-border-subtle);
+    border: 1.5px solid var(--nn-border-strong);
     border-radius: var(--nn-radius-md);
     color: var(--nn-text-secondary);
     font: inherit;
@@ -81,7 +132,7 @@
     font-family: var(--nn-font-mono);
     font-variant-numeric: tabular-nums;
     font-size: var(--nn-text-sm);
-    color: var(--nn-text-tertiary);
+    color: var(--nn-text-secondary);
 }
 
 .nn-rack__break--on .nn-rack__break-worth {
@@ -93,7 +144,10 @@
 .nn-rack__balls {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: var(--nn-rack-row, auto);
     gap: var(--nn-space-2);
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 .nn-rack__ball {
@@ -101,16 +155,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    /* Square cells. aspect-ratio keeps the tap target proportional to the
-       viewport instead of pinning it to a pixel value that would be wrong
-       on a small phone and wasteful on a large one. Roughly 110px on a
-       390px-wide device. */
-    aspect-ratio: 1;
+    /* Square by default (about 110px on a 390px phone). A host that fixes
+       the rack's height sets --nn-rack-aspect: auto so three rows always fit. */
+    aspect-ratio: var(--nn-rack-aspect, 1);
+    /* The ball is sized from the cell in both directions (see below). */
+    container-type: size;
     min-height: var(--nn-touch-target);
     min-width: var(--nn-touch-target);
     padding: var(--nn-space-2);
     background-color: var(--nn-bg-tertiary);
-    border: 2px solid var(--nn-border-subtle);
+    border: 2px solid var(--nn-border-strong);
     border-radius: var(--nn-radius-lg);
     cursor: pointer;
     transition: background-color var(--nn-transition-fast),
@@ -135,8 +189,17 @@
 /* The ball SVG scales with its cell rather than sitting at a fixed 64px,
    so the rack stays legible on a small phone and generous on a large one. */
 .nn-rack__ball ::deep .nn-pool-ball {
-    width: 78%;
-    height: auto;
+    width: min(78cqw, 78cqh);
+    height: min(78cqw, 78cqh);
+}
+
+/* Press feedback that does not wait for the server round trip. */
+.nn-rack__ball:active:not(:disabled),
+.nn-rack__break:active:not(:disabled),
+.nn-rack__scratch:active:not(:disabled),
+.nn-rack__action:active:not(:disabled) {
+    transform: scale(0.97);
+    border-color: var(--nn-accent-teal);
 }
 
 .nn-rack__check {
@@ -174,6 +237,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--nn-space-2);
+    flex: 0 0 auto;
 }
 
 .nn-rack__action {
@@ -181,11 +245,11 @@
     min-width: var(--nn-touch-target);
     padding: 0 var(--nn-space-3);
     background-color: transparent;
-    border: 1.5px solid var(--nn-border-subtle);
+    border: 1.5px solid var(--nn-border-strong);
     border-radius: var(--nn-radius-md);
     color: var(--nn-text-secondary);
     font: inherit;
-    font-size: var(--nn-text-sm);
+    font-size: var(--nn-text-base);
     font-weight: 600;
     cursor: pointer;
     transition: border-color var(--nn-transition-fast),
@@ -198,7 +262,8 @@
 }
 
 .nn-rack__action:disabled {
-    opacity: 0.45;
+    color: var(--nn-text-tertiary);
+    border-color: var(--nn-border-default);
     cursor: default;
 }
 
@@ -213,4 +278,16 @@
     .nn-rack__action {
         transition: none;
     }
+}
+
+/* Narrow phones: keep the break bar on one line. */
+@media (max-width: 23.5rem) {
+    .nn-rack__break {
+        gap: var(--nn-space-2);
+        padding: var(--nn-space-2) var(--nn-space-3);
+        font-size: var(--nn-text-sm);
+    }
+
+    .nn-rack__scratch { min-width: 4.5rem; padding: 0 var(--nn-space-2); }
+    .nn-rack__scratch-label { font-size: var(--nn-text-sm); }
 }

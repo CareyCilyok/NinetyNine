@@ -34,6 +34,21 @@ public class Frame
     public DateTime? CompletedAt { get; set; }
     public string? Notes { get; set; }
 
+    /// <summary>
+    /// Ball numbers (1–9) pocketed in this frame, ascending. <c>null</c> on
+    /// frames recorded before ball sets were stored, and on frames scored as a
+    /// bare count: "not recorded", which is different from an empty list
+    /// ("recorded, and nothing went in"). When present its points always equal
+    /// <see cref="BallCount"/>.
+    /// </summary>
+    public List<int>? BallsPocketed { get; set; }
+
+    /// <summary>
+    /// The break was a scratch. Only meaningful on frames recorded with a ball
+    /// set; legacy frames are <c>false</c>, which there means "not recorded".
+    /// </summary>
+    public bool BreakScratch { get; set; }
+
     // ── Computed properties (BsonIgnored in BSON class map) ──────────────────
 
     /// <summary>BreakBonus + BallCount. Maximum 11.</summary>
@@ -60,6 +75,14 @@ public class Frame
         if (FrameScore > 11)
             return false;
         if (FrameNumber < 1 || FrameNumber > 9)
+            return false;
+        if (BallsPocketed is not null)
+        {
+            if (BallsPocketed.Any(b => b is < 1 or > 9)) return false;
+            if (BallsPocketed.Distinct().Count() != BallsPocketed.Count) return false;
+            if (FrameEntry.BallPoints(BallsPocketed) != BallCount) return false;
+        }
+        if (BreakScratch && BreakBonus != 0)
             return false;
         return true;
     }
@@ -93,5 +116,7 @@ public class Frame
         IsActive = false;
         CompletedAt = null;
         Notes = null;
+        BallsPocketed = null;
+        BreakScratch = false;
     }
 }

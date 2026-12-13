@@ -134,6 +134,94 @@ public sealed class GameService(IGameRepository gameRepository, ILogger<GameServ
     public Task<Game?> GetGameAsync(Guid gameId, CancellationToken ct = default)
         => gameRepository.GetByIdAsync(gameId, ct);
 
+    public async Task<Game> RecordFrameAsync(
+        Guid gameId, int frameNumber, FrameEntry entry, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var game = await GetRequiredGameAsync(gameId, ct);
+
+        if (!game.IsInProgress)
+            throw new InvalidOperationException(
+                $"Game {gameId} is not in progress (state: {game.GameState}).");
+
+        var frame = game.Frames.FirstOrDefault(f => f.FrameNumber == frameNumber)
+            ?? throw new ArgumentException($"Frame {frameNumber} not found in game {gameId}.", nameof(frameNumber));
+
+        if (!frame.IsActive)
+            throw new InvalidOperationException(
+                $"Frame {frameNumber} is not the active frame (current: {game.CurrentFrameNumber}).");
+
+        game.CompleteCurrentFrame(entry);
+
+        if (game.IsCompleted)
+        {
+            logger.LogInformation(
+                "Game {GameId} auto-completed after all 9 frames with total score {TotalScore}",
+                gameId, game.TotalScore);
+        }
+
+        await gameRepository.UpdateAsync(game, ct);
+        return game;
+    }
+
+    public async Task<ServiceResult<Game>> EditFrameAsync(
+        Guid gameId, int frameNumber, FrameEntry entry, Guid byPlayerId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        var game = await gameRepository.GetByIdAsync(gameId, ct);
+        if (game is null)
+            return ServiceResult<Game>.Fail("GameNotFound", "Game not found.");
+        if (game.PlayerId != byPlayerId)
+            return ServiceResult<Game>.Fail("NotAuthorized", "You can only edit your own games.");
+        if (entry.Problem is { } problem)
+            return ServiceResult<Game>.Fail("InvalidEntry", problem);
+
+        var frame = game.Frames.FirstOrDefault(f => f.FrameNumber == frameNumber);
+        if (frame is null || !frame.IsCompleted)
+            return ServiceResult<Game>.Fail("FrameNotCompleted", "Only a finished frame can be edited.");
+
+        game.EditCompletedFrame(frameNumber, entry);
+        await gameRepository.UpdateAsync(game, ct);
+
+        logger.LogInformation(
+            "Player {PlayerId} edited frame {FrameNumber} of game {GameId}; total is now {TotalScore}",
+            byPlayerId, frameNumber, gameId, game.TotalScore);
+        return ServiceResult<Game>.Ok(game);
+    }
+
+    public async Task<ServiceResult> AbandonGameAsync(Guid gameId, Guid byPlayerId, CancellationToken ct = default)
+    {
+        var game = await gameRepository.GetByIdAsync(gameId, ct);
+        if (game is null)
+            return ServiceResult.Fail("GameNotFound", "Game not found.");
+        if (game.PlayerId != byPlayerId)
+            return ServiceResult.Fail("NotAuthorized", "You can only abandon your own games.");
+        if (game.IsCompleted)
+            return ServiceResult.Fail("GameCompleted", "A finished game can't be abandoned.");
+
+        await gameRepository.DeleteAsync(gameId, ct);
+        logger.LogInformation("Player {PlayerId} abandoned game {GameId}", byPlayerId, gameId);
+        return ServiceResult.Ok();
+    }
+
+    public async Task<IReadOnlyList<Game>> GetInProgressGamesAsync(Guid playerId, CancellationToken ct = default)
+    {
+        // Recent-first page; an unfinished game older than the last 50 games
+        // is not worth surfacing as "resume".
+        var recent = await gameRepository.GetByPlayerAsync(playerId, 0, 50, ct);
+        return recent
+            .Where(g => g.IsInProgress)
+            .OrderByDescending(g => g.WhenPlayed)
+            .ToList();
+    }
+
+    public async Task<Game?> GetMostRecentGameAsync(Guid playerId, CancellationToken ct = default)
+    {
+        var recent = await gameRepository.GetByPlayerAsync(playerId, 0, 5, ct);
+        return recent.OrderByDescending(g => g.WhenPlayed).FirstOrDefault();
+    }
+
     private async Task<Game> GetRequiredGameAsync(Guid gameId, CancellationToken ct)
     {
         var game = await gameRepository.GetByIdAsync(gameId, ct);
