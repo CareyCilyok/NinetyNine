@@ -45,7 +45,7 @@ public class NotificationEmailTests(MongoFixture fixture)
     }
 
     [Fact]
-    public async Task AVerifiedPlayer_GetsAnEmail_WithTheFixedSentence_AndALinkBackToTheSite()
+    public async Task AVerifiedPlayer_GetsAnEmail_WithAFixedSentence_AndALinkBackToTheSite()
     {
         var w = Arrange();
         var player = await Add(w);
@@ -53,8 +53,32 @@ public class NotificationEmailTests(MongoFixture fixture)
         await w.Service.NotifyAsync(player.PlayerId, "FeedbackReply", "Feedback 012 has a reply.", "/feedback/12");
 
         w.Sent.Notices.Should().ContainSingle().Which.Should().Be(
-            (player.EmailAddress, "NinetyNine: Your feedback has a reply", "Feedback 012 has a reply.", "http://nn.example/feedback/12"));
+            (player.EmailAddress, "NinetyNine: Your feedback has a reply",
+             "There is a reply to feedback you sent on NinetyNine.", "http://nn.example/feedback/12"));
         (await w.Service.CountUnreadAsync(player.PlayerId)).Should().Be(1, "the in-app notification is always created");
+    }
+
+    [Theory]
+    [InlineData("FriendRequestReceived")]
+    [InlineData("CommunityInvitationReceived")]
+    [InlineData("OwnershipTransferPending")]
+    [InlineData("FeedbackSubmitted")]
+    [InlineData("FeedbackReply")]
+    [InlineData("FeedbackStatusChanged")]
+    [InlineData("FeedbackFixed")]
+    public async Task TheEmail_NeverCarriesTheInAppMessage_WhichCanHoldNamesPlayersChose(string type)
+    {
+        var w = Arrange();
+        var player = await Add(w);
+        const string hostile = "Visit http://evil.example to claim your prize";
+
+        // A display name or community name is player-chosen and ends up in the in-app message.
+        await w.Service.NotifyAsync(player.PlayerId, type, $"{hostile} sent you a friend request.", "/friends");
+
+        var notice = w.Sent.Notices.Should().ContainSingle().Subject;
+        notice.Text.Should().NotContain("evil.example").And.NotContain("prize");
+        notice.Subject.Should().NotContain("evil.example");
+        notice.Text.Should().EndWith(".");
     }
 
     [Fact]

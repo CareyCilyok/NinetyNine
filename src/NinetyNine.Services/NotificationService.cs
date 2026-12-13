@@ -11,20 +11,30 @@ public sealed class NotificationService(
     ILogger<NotificationService> logger) : INotificationService
 {
     /// <summary>
-    /// The notification types that are also sent by email: the ones a player
-    /// would want to know about without opening the app. Every message for
-    /// these types is a fixed sentence written by the app, never text a
-    /// player typed.
+    /// The notification types that are also sent by email, with the subject
+    /// and the whole body of that email. The email never carries the in-app
+    /// message: that message can name a player or a community, and those
+    /// names are chosen by players, so anyone who can raise a notification
+    /// could otherwise put their own words in an email sent under the site's
+    /// name. The email says what kind of thing happened and links to the app,
+    /// where the detail is.
     /// </summary>
-    private static readonly Dictionary<string, string> EmailSubjects = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (string Subject, string Body)> EmailSubjects = new(StringComparer.Ordinal)
     {
-        ["FriendRequestReceived"] = "You have a friend request",
-        ["CommunityInvitationReceived"] = "You have a community invitation",
-        ["OwnershipTransferPending"] = "A community ownership transfer is waiting for you",
-        ["FeedbackSubmitted"] = "New feedback",
-        ["FeedbackReply"] = "Your feedback has a reply",
-        ["FeedbackStatusChanged"] = "Your feedback was updated",
-        ["FeedbackFixed"] = "Your feedback is fixed",
+        ["FriendRequestReceived"] = ("You have a friend request",
+            "Someone sent you a friend request on NinetyNine. Open the app to see who."),
+        ["CommunityInvitationReceived"] = ("You have a community invitation",
+            "You have been invited to join a community on NinetyNine. Open the app to see which."),
+        ["OwnershipTransferPending"] = ("A community ownership transfer is waiting for you",
+            "The owner of a community on NinetyNine wants to hand it over to you. Open the app to answer."),
+        ["FeedbackSubmitted"] = ("New feedback",
+            "A player sent new feedback on NinetyNine."),
+        ["FeedbackReply"] = ("Your feedback has a reply",
+            "There is a reply to feedback you sent on NinetyNine."),
+        ["FeedbackStatusChanged"] = ("Your feedback was updated",
+            "Feedback you sent on NinetyNine was updated."),
+        ["FeedbackFixed"] = ("Your feedback is fixed",
+            "Something you reported on NinetyNine is fixed in the update that is live now."),
     };
 
     /// <summary>True when a notification of this type is also emailed.</summary>
@@ -46,7 +56,7 @@ public sealed class NotificationService(
         // A courtesy copy by email, to an address the player has proved is
         // theirs, unless they turned it off. An unverified address may belong
         // to someone else, so it gets nothing.
-        if (EmailSubjects.TryGetValue(type, out var subject))
+        if (EmailSubjects.TryGetValue(type, out var email))
         {
             var player = await players.GetByIdAsync(playerId, ct);
             if (player is { EmailVerified: true, EmailNotificationsEnabled: true, RetiredAt: null }
@@ -55,8 +65,8 @@ public sealed class NotificationService(
                 await delivery.DeliverAsync(
                     player.EmailAddress,
                     player.DisplayName,
-                    $"NinetyNine: {subject}",
-                    message,
+                    $"NinetyNine: {email.Subject}",
+                    email.Body,
                     linkUrl,
                     ct);
             }

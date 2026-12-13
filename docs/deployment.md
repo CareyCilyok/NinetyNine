@@ -501,8 +501,8 @@ so on the pages that would promise an email, and keeps everything in the app.
 | Your password was changed | a verified address | after any password change or reset |
 | A copy of a notification | a verified address, unless the player turned it off under Menu, Email | friend requests, community invitations, ownership transfers, feedback replies, updates and fixes, and new feedback for a triager |
 
-Notification emails are the same fixed sentence as the in-app notification plus a link; they
-never contain what a player typed. Email other than the verification link goes only to a
+A notification email says what kind of thing happened, in a fixed sentence, and links to the
+app. It never repeats the in-app message, which can contain player-chosen names. Email other than the verification link goes only to a
 **verified** address. A player verifies from Menu, Email.
 
 **To turn it on**

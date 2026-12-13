@@ -575,7 +575,7 @@ changed" notice and email copies of notifications all go through `Services.Auth.
 (`SendNoticeAsync` is the generic one; `EmailNotificationDeliveryService` uses it). Email other
 than the verification link goes only to a verified address, and a player can turn notification
 copies off (`Player.EmailNotificationsEnabled`, Menu → Email). `NotificationService.EmailSubjects`
-lists the emailed types; their messages must stay fixed sentences, never player text. Recipient
+holds the emailed types with the email's whole subject and body: the email never carries the in-app message, which can contain names players chose. Recipient
 addresses are never logged. Turning it on is configuration only: see "Email" in
 `docs/deployment.md`.
 
