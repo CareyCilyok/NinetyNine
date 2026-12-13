@@ -13,6 +13,30 @@ on a phone or a laptop. Everything else follows.
 Diagrams: [journey map](journey-solo-practice.svg), [navigation, current vs proposed](ia-current-vs-proposed.svg),
 wireframes under [wireframes/](wireframes/) (`A-*` is the recommended design, `B-*` the alternative).
 
+## Status (2026-12-12)
+
+Implemented and deployed the same day, in this order:
+
+| Commit | Phases | What |
+| --- | --- | --- |
+| `1767c6c` | 0 | Venue authorisation, laptop picker, ball colours, scratch-break rules (DEF-022…025) |
+| `de1fa65` | 1, 2, 3, 5, part of 6 | The scoring screen rebuilt as layout A; edit any frame; restore after a lock; ball sets stored |
+| `447eea7` | 4 | Resume list, one-tap practice, "play with others" behind a fold |
+| `d5f38dc` | 6 | Progress section on My Stats |
+| `a434fd9` | 7 | Page titles, phone tab bar and Menu page, sidebar and reconnect-dialog accessibility |
+
+Defaults taken for the open questions below, all reversible: (1) any finished frame of
+your own game can be edited at any time, including after the game is complete; (2) an
+abandoned game is deleted, so it never reaches statistics; (3) the screen says "Frame";
+(4) the ball set and break scratch are stored per frame, but not an end reason or the
+balls made on the break; (5) "missed on N" entry was not built.
+
+Not done: the second review pass over Friends, Communities, Settings, sign-in, Notifications,
+Browse players, profile edit, the leaderboard and match play; migrating
+`Matches/ConcurrentMatchPlay` to the new rack layout; a high-contrast "table mode"; and
+the remaining accessibility items in [04](04-accessibility-audit.md) outside the scoring
+flow. The screen wake lock is coded but only takes effect over HTTPS (TD-2).
+
 ## Decisions the owner made during the review (2026-12-12)
 
 1. **The app keeps its own scoring rules**: break bonus 1, 9-ball worth 2, max 11 per frame, 99 per

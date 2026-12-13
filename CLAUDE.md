@@ -88,10 +88,12 @@ dotnet run --project src/NinetyNine.Web    # terminal 1
 node scripts/ux-smoke.mjs                  # drives a real browser, asserts behaviour
 ```
 
-`ux-smoke.mjs` signs in, clicks balls on the scoring rack, and asserts the score
-moves, that the 9-ball scores 2, that Finish commits and Undo rewinds. It needs
-only Node (global `WebSocket`) and chromium. **Run it after any change to a
-`.razor` or `.razor.css` file** — a screenshot proves layout, this proves the
+`ux-smoke.mjs` signs in and drives the scoring screen: ball taps and the 9 scoring 2,
+the break bonus, scratch-on-the-break (bonus forfeited, frame stays open), a keyboard
+key, restore after a reload, Finish, editing a finished frame from the score strip,
+Undo, and that the rack and Finish fit a phone viewport and are clickable at 1280 wide
+(23 checks). It needs only Node (global `WebSocket`) and chromium. **Run it after any
+change to a `.razor` or `.razor.css` file** — a screenshot proves layout, this proves the
 thing works.
 
 ### Historical note
@@ -300,8 +302,8 @@ renumber.**
 
 - `Components/Pages/` — routable pages, grouped by feature folder (`Games`, `Matches`,
   `Communities`, `Players`, `Stats`, `Venues`, `Friends`, `Settings`).
-- `Components/Shared/` — reusable components (`ScoreCardGrid`, `FrameCell`, `BallPicker`,
-  `PoolBall`, `TurnCalloutCard`, `PollCard`, `AudiencePicker`, `AvatarImage`, …).
+- `Components/Shared/` — reusable components (`ScoreStrip`, `FrameRack`, `ScoreCardGrid`, `FrameCell`,
+  `BallPicker`, `PoolBall`, `TurnCalloutCard`, `PollCard`, `AudiencePicker`, `AvatarImage`, …).
 - `Components/Layout/` — `MainLayout` and `Sidebar`.
 - `Auth/` — `AuthEndpoints` (minimal-API login/register/logout) and `MockAuthEndpoints`
   (Development only).
@@ -341,6 +343,37 @@ scores 2** — so `Frame.BallCount` (which stores ball-derived *points*, not a l
 maxes at 10, `Frame.FrameScore` at 11 with the break bonus, and `Game.TotalScore` at 99.
 The "Efren variant" (`Game.IsEfrenVariant`) removes ball-in-hand after the break and is scoped
 per-game. Consult the `poolplayer` agent for pool terminology and rules questions.
+
+**These are the owner's rules, not the P&B rules in `docs/Play99_Rules_and_Scoresheets.pdf`**
+(break bonus 2, every ball 1, a 9 on a legal break worth the full rack). Shown the
+differences on 2026-12-12 the owner chose to keep the app's rules. Do not cite the PDF as
+the scoring authority.
+
+**Scratch on the break** (owner, 2026-12-12): in a standard game it forfeits the break
+bonus only — balls pocketed are kept and the inning continues, so it is a toggle, never a
+commit. In an Efren game the frame is over at 0/0/0.
+
+**`FrameEntry`** (`NinetyNine.Model`) is what the scoring screen builds: break bonus, the
+set of balls pocketed, break scratch. It derives the points, so the 9-counts-double rule
+lives in one place. Frames recorded through it store `Frame.BallsPocketed` (nullable —
+`null` means "not recorded", which is every frame before 2026-12-12 and every match-play
+frame) and `Frame.BreakScratch`. `Game.EditCompletedFrame` rewrites a finished frame and
+recomputes running totals, on in-progress and completed games alike.
+
+### The scoring screen (`Games/Play`)
+
+One layout for phone and laptop (UX review, `docs/design/ux-review-2026-12/`): top bar with
+the running total, `ScoreStrip` (nine frames, always visible; a finished frame is a button
+that edits it), `FrameRack`, and a commit bar at the bottom. Nothing scrolls on a phone and
+no control moves between frames. From 1024px the rack is a fixed right-hand panel and the
+keyboard works (`wwwroot/js/play-session.js`: 1-9, B, S, A, C, Enter via `data-nn-key`).
+The half-entered frame is mirrored to `localStorage` on every tap and restored on load,
+because a locked phone drops the circuit; `reconnect-ui.js` reloads on an expired circuit.
+`Matches/ConcurrentMatchPlay` still uses the older `TurnCalloutCard` + `ScoreCardGrid`.
+
+The app shell's padding, scroll and footer are switched off for this page with
+`:has(.nn-play)` rules in `wwwroot/css/app.css` (they need `!important` to beat the
+layout's scoped CSS).
 
 ## File Naming Conventions
 
