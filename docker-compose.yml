@@ -46,6 +46,11 @@ services:
       # never produce an account that signs in (DEF-018). SET TO true ONCE
       # Email__* SMTP settings are supplied, and before the first real launch.
       Auth__RequireEmailVerification: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
+      # Who triages feedback: player ids, comma-separated. Find one with
+      #   docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-whoami <name>
+      # and set the GitHub repository variable FEEDBACK_TRIAGERS. Empty means
+      # feedback is stored but nobody is notified.
+      Feedback__Triagers: ${FEEDBACK_TRIAGERS:-}
 
     volumes:
       # Data Protection key ring (auth + antiforgery cookies). Without this the

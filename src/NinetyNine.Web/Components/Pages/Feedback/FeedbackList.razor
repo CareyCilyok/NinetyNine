@@ -1,0 +1,159 @@
+@page "/feedback"
+@attribute [Authorize]
+@using NinetyNine.Services.Feedback
+@using NinetyNine.Web.Feedback
+@inject IFeedbackService Feedback
+@inject IHttpContextAccessor HttpContextAccessor
+@inject IPlayerRepository Players
+
+@*
+    My feedback, and for a triager the whole queue. Static SSR: plain links and
+    form posts, so it works without a Blazor circuit.
+*@
+
+<PageTitle>Feedback &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-fb">
+    <h1>Feedback</h1>
+
+    @if (FeedbackEndpoints.Message(Error) is { } error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+
+    <section class="nn-fb__new" aria-labelledby="nn-fb-new-title">
+        <h2 id="nn-fb-new-title" class="nn-fb__heading">Tell us something</h2>
+        <form method="post" action="/api/feedback" class="nn-fb__form">
+            <AntiforgeryToken />
+            <input type="hidden" name="route" value="/feedback" />
+            <fieldset class="nn-fb__kinds">
+                <legend class="visually-hidden">What kind of feedback is this?</legend>
+                @foreach (var category in Enum.GetValues<FeedbackCategory>())
+                {
+                    <label class="nn-fb__kind">
+                        <input type="radio" name="category" value="@category" required />
+                        <span>@FeedbackLabels.For(category)</span>
+                    </label>
+                }
+            </fieldset>
+            <label for="nn-fb-new-body" class="nn-fb__label">What happened, or what would be better?</label>
+            <textarea id="nn-fb-new-body" name="body" rows="4" maxlength="@FeedbackItem.MaxBodyLength" class="nn-fb__text"></textarea>
+            <button type="submit" class="btn btn-primary">Send</button>
+        </form>
+    </section>
+
+    @if (_isTriager)
+    {
+        <section aria-labelledby="nn-fb-queue-title">
+            <h2 id="nn-fb-queue-title" class="nn-fb__heading">
+                Everyone&rsquo;s feedback
+                <span class="nn-fb__count">@_queue.Count</span>
+            </h2>
+            <p class="nn-fb__filter">
+                @if (All)
+                {
+                    <a href="/feedback">Hide closed</a>
+                }
+                else
+                {
+                    <a href="/feedback?all=true">Show closed too</a>
+                }
+            </p>
+            @if (_queue.Count == 0)
+            {
+                <p class="text-muted">Nothing here.</p>
+            }
+            else
+            {
+                <ul class="nn-fb__list" data-testid="feedback-queue">
+                    @foreach (var item in _queue)
+                    {
+                        <li>@Row(item, showSubmitter: true)</li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    else
+    {
+        <section aria-labelledby="nn-fb-mine-title">
+            <h2 id="nn-fb-mine-title" class="nn-fb__heading">My feedback</h2>
+            @if (_mine.Count == 0)
+            {
+                <p class="text-muted">
+                    Nothing yet. On the scoring screen, open the menu at the top right and
+                    choose <strong>Flag a problem</strong>: one tap saves it with where you are.
+                </p>
+            }
+            else
+            {
+                <ul class="nn-fb__list" data-testid="feedback-mine">
+                    @foreach (var item in _mine)
+                    {
+                        <li>@Row(item, showSubmitter: false)</li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "e")] private string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "all")] private bool All { get; set; }
+
+    private bool _isTriager;
+    private IReadOnlyList<FeedbackItem> _mine = [];
+    private IReadOnlyList<FeedbackItem> _queue = [];
+    private readonly Dictionary<Guid, string> _names = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = HttpContextAccessor.HttpContext?.User?.FindFirst(NinetyNine.Web.Auth.ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out var playerId)) return;
+
+        _isTriager = Feedback.IsTriager(playerId);
+        if (_isTriager)
+        {
+            var all = await Feedback.ListAllAsync(FeedbackActor.Player(playerId), includeClosed: All);
+            _queue = all.Value ?? [];
+            foreach (var id in _queue.Select(i => i.SubmitterId).Where(i => i != Guid.Empty).Distinct())
+            {
+                if (await Players.GetByIdAsync(id) is { } p) _names[id] = p.DisplayName;
+            }
+        }
+        else
+        {
+            _mine = await Feedback.ListMineAsync(playerId);
+        }
+    }
+
+    private RenderFragment Row(FeedbackItem item, bool showSubmitter) => @<a class="nn-fb__row" href="/feedback/@item.Number">
+        <span class="nn-fb__number">@item.Number.ToString("000")</span>
+        <span class="nn-fb__main">
+            <span class="nn-fb__kind-name">@FeedbackLabels.For(item.Category)</span>
+            <span class="nn-fb__excerpt">@Excerpt(item)</span>
+            @if (showSubmitter)
+            {
+                <span class="nn-fb__who">
+                    @(_names.GetValueOrDefault(item.SubmitterId, "(account removed)"))
+                    @if (item.Quarantined)
+                    {
+                        <span class="nn-fb__flag">unknown sender</span>
+                    }
+                </span>
+            }
+        </span>
+        <span class="nn-fb__status nn-fb__status--@item.Status.ToString().ToLowerInvariant()">@StatusText(item)</span>
+    </a>;
+
+    private static string Excerpt(FeedbackItem item) =>
+        string.IsNullOrWhiteSpace(item.Body)
+            ? "No words yet"
+            : item.Body.Length <= 90 ? item.Body : item.Body[..90] + "\u2026";
+
+    private static string StatusText(FeedbackItem item) =>
+        item.NeedsWords && item.Status == FeedbackStatus.New ? "Needs your words"
+        : item.Resolution is { } r && !item.IsOpen ? char.ToUpperInvariant(FeedbackLabels.For(r)[0]) + FeedbackLabels.For(r)[1..]
+        : FeedbackLabels.For(item.Status);
+}

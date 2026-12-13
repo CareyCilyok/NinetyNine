@@ -60,6 +60,9 @@ public sealed class PrunePlan
     public long VotesToRemove { get; set; }
     public int AvatarsToRemove { get; set; }
 
+    /// <summary>Feedback items submitted by removed accounts; their notes go with them.</summary>
+    public long FeedbackToRemove { get; set; }
+
     /// <summary>Accounts left afterwards, for the "what remains" section.</summary>
     public List<(string Name, AccountKind Kind, int GamesKept)> Remaining { get; } = [];
 
@@ -249,6 +252,11 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
 
         plan.AvatarsToRemove = plan.PlayersToRemove.Count(p => p.Avatar is not null);
 
+        // Feedback from removed accounts goes with them. Feedback from players
+        // who stay is never touched.
+        plan.FeedbackToRemove = await db.FeedbackItems.CountDocumentsAsync(
+            f => ids.Contains(f.SubmitterId), cancellationToken: ct);
+
         // ── What is left ────────────────────────────────────────────────────
         foreach (var p in players.Where(p => !removed.Contains(p.PlayerId))
                      .OrderBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase))
@@ -339,6 +347,11 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
         await db.Votes.DeleteManyAsync(v => ids.Contains(v.PlayerId) || pollIds.Contains(v.PollId), ct);
         await db.Polls.DeleteManyAsync(p => pollIds.Contains(p.PollId), ct);
         await db.Notifications.DeleteManyAsync(n => ids.Contains(n.PlayerId), ct);
+
+        var feedbackIds = await db.FeedbackItems.Find(f => ids.Contains(f.SubmitterId))
+            .Project(f => f.FeedbackId).ToListAsync(ct);
+        await db.FeedbackNotes.DeleteManyAsync(n => feedbackIds.Contains(n.FeedbackId), ct);
+        await db.FeedbackItems.DeleteManyAsync(f => feedbackIds.Contains(f.FeedbackId), ct);
         await db.PlayerBlocks.DeleteManyAsync(
             b => ids.Contains(b.BlockerPlayerId) || ids.Contains(b.BlockedPlayerId), ct);
         await db.Communities.DeleteManyAsync(c => communityIds.Contains(c.CommunityId), ct);
@@ -408,6 +421,7 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
         sb.AppendLine($"  friendships {plan.FriendshipsToRemove.Count}, friend requests {plan.FriendRequestsToRemove}, memberships {plan.MembershipsToRemove.Count - plan.MembershipsToInherit.Count}");
         sb.AppendLine($"  invitations {plan.InvitationsToRemove}, join requests {plan.JoinRequestsToRemove}, ownership transfers {plan.TransfersToRemove}");
         sb.AppendLine($"  notifications {plan.NotificationsToRemove}, blocks {plan.BlocksToRemove}, polls {plan.PollsToRemove}, votes {plan.VotesToRemove}, avatars {plan.AvatarsToRemove}");
+        sb.AppendLine($"  feedback items {plan.FeedbackToRemove}");
         if (plan.VenuesToDisown.Count > 0)
             sb.AppendLine($"  venues left without an owner: {plan.VenuesToDisown.Count}");
 

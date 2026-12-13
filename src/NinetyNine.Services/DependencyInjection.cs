@@ -34,6 +34,9 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<INotificationDeliveryService, ConsoleNotificationDeliveryService>();
 
+        // Feedback mechanism. The host registers BuildStamp and binds FeedbackOptions.
+        services.AddScoped<Feedback.IFeedbackService, Feedback.FeedbackService>();
+
         // Sprint 9 S9.3
         services.AddScoped<IPollService, PollService>();
 

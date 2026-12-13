@@ -261,6 +261,42 @@ async function main() {
   const restored = await until(/\+4/);
   check("a half-entered frame is restored after a reload", /\+4/.test(restored), restored);
 
+  // ── Flag a problem: one tap, from the scoring screen, without leaving it ──
+  // The dialog is static markup driven by feedback-capture.js (no circuit).
+  await cdp.eval(`document.querySelector('.nn-play__more').open = true`);
+  await sleep(300);
+  await click(`document.querySelector('.nn-play__menu [data-nn-feedback-open]')`);
+  const dialogOpen = await cdp.waitFor(
+    () => cdp.eval(`document.getElementById('nn-feedback')?.open === true`), 5000);
+  check("feedback: 'Flag a problem' opens the dialog on the scoring screen", dialogOpen);
+
+  await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }))`);
+  await sleep(500);
+  check("feedback: number keys do not pocket balls while the dialog is open",
+        /\+4/.test(await readPending()), await readPending());
+
+  await click(`[...document.querySelectorAll('.nn-feedback__choice')].find(b => /Score is wrong/.test(b.textContent))`);
+  const savedShown = await cdp.waitFor(
+    () => cdp.eval(`document.querySelector('[data-nn-feedback-saved]')?.hidden === false`), 8000);
+  const flagName = await text('[data-nn-feedback-name]');
+  check("feedback: one tap saves the flag and shows its number", savedShown && /^Feedback \d{3,}$/.test(flagName), flagName);
+
+  const words = `smoke ${Date.now()} <b>not markup</b>`;
+  await cdp.eval(`document.getElementById('nn-feedback-body').value = ${JSON.stringify(words)}`);
+  await cdp.eval(`document.querySelector('[data-nn-feedback-words]').requestSubmit()`);
+  const dialogClosed = await cdp.waitFor(
+    () => cdp.eval(`document.getElementById('nn-feedback')?.open === false`), 8000);
+  check("feedback: adding words closes the dialog", dialogClosed);
+  check("feedback: the half-entered frame is untouched and the page did not change",
+        /\+4/.test(await readPending()) && (await cdp.eval(`location.pathname`)) === `/games/${gid}/play`,
+        await readPending());
+
+  const flagNumber = Number(flagName.replace(/\D/g, ""));
+  const flagPage = await cdp.eval(`fetch('/feedback/${flagNumber}').then(r => r.text())`);
+  check("feedback: the item records the words as text, and the game it came from",
+        flagPage.includes("smoke") && flagPage.includes("&lt;b&gt;not markup&lt;/b&gt;")
+          && flagPage.includes(`/games/${gid}`) && flagPage.includes("Score is wrong"));
+
   // ── Clear ────────────────────────────────────────────────────────────────
   await click(`document.querySelector('.nn-rack__action[data-nn-key="c"]')`);
   const afterClear = await until(/no score/i);

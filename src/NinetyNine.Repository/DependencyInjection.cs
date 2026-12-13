@@ -62,6 +62,10 @@ public static class DependencyInjection
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IPlayerBlockRepository, PlayerBlockRepository>();
 
+        // Feedback mechanism
+        services.AddScoped<IFeedbackRepository, FeedbackRepository>();
+        services.AddScoped<IFeedbackNoteRepository, FeedbackNoteRepository>();
+
         // Sprint 9 S9.1
         services.AddScoped<IPollRepository, PollRepository>();
         services.AddScoped<IVoteRepository, VoteRepository>();

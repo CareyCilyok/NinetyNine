@@ -35,6 +35,8 @@
     document.addEventListener("keydown", function (event) {
         if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
         if (!onPlayPage()) return;
+        // A modal dialog is open (Flag a problem): keys belong to it, not the rack.
+        if (document.querySelector("dialog[open]")) return;
 
         var target = event.target;
         var tag = target && target.tagName;

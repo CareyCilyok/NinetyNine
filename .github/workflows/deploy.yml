@@ -208,6 +208,8 @@ jobs:
           MONGO_CONNECTION_STRING: ${{ secrets.MONGO_CONNECTION_STRING }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          # Not a secret: the player ids that triage feedback (a repository variable).
+          FEEDBACK_TRIAGERS: ${{ vars.FEEDBACK_TRIAGERS }}
         run: |
           umask 077
           GHCR_REPO_LOWER="$(printf '%s' "$GHCR_REPO" | tr '[:upper:]' '[:lower:]')"
@@ -218,6 +220,7 @@ jobs:
             printf 'MONGO_DATABASE_NAME=%s\n'     'NinetyNine'
             printf 'GOOGLE_CLIENT_ID=%s\n'        "$GOOGLE_CLIENT_ID"
             printf 'GOOGLE_CLIENT_SECRET=%s\n'    "$GOOGLE_CLIENT_SECRET"
+            printf 'FEEDBACK_TRIAGERS=%s\n'       "$FEEDBACK_TRIAGERS"
           } > .env.deploy
           test -s .env.deploy
 

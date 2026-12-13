@@ -1,0 +1,54 @@
+@using NinetyNine.Model
+@using NinetyNine.Services.Feedback
+
+@*
+    The "Flag a problem" dialog. Rendered once, statically, in the layout, so it
+    exists on every page including the scoring screens, and it never touches a
+    Blazor circuit: wwwroot/js/feedback-capture.js opens it from any element with
+    data-nn-feedback-open and posts its forms with fetch. Without JavaScript the
+    forms still post and redirect to the item.
+
+    One tap on a choice saves the flag. Words are optional and can wait.
+*@
+
+<dialog id="nn-feedback" class="nn-feedback" aria-labelledby="nn-feedback-title">
+    <div class="nn-feedback__head">
+        <h2 id="nn-feedback-title" class="nn-feedback__title">Flag a problem</h2>
+        <button type="button" class="nn-feedback__close" data-nn-feedback-close aria-label="Close">&#x2715;</button>
+    </div>
+
+    <form method="post" action="/api/feedback" class="nn-feedback__pick" data-nn-feedback-form>
+        <AntiforgeryToken />
+        <input type="hidden" name="route" />
+        <input type="hidden" name="viewport" />
+        <input type="hidden" name="formFactor" />
+        <p class="nn-feedback__hint">One tap saves it with where you are. You can add words now or later.</p>
+        <div class="nn-feedback__choices">
+            @foreach (var category in Enum.GetValues<FeedbackCategory>())
+            {
+                <button type="submit" name="category" value="@category" class="nn-feedback__choice">
+                    @FeedbackLabels.For(category)
+                </button>
+            }
+        </div>
+    </form>
+
+    <div class="nn-feedback__saved" data-nn-feedback-saved hidden>
+        <p class="nn-feedback__saved-line" role="status">
+            Saved as <strong data-nn-feedback-name></strong>.
+        </p>
+        <form method="post" action="/api/feedback" data-nn-feedback-words>
+            <AntiforgeryToken />
+            <label for="nn-feedback-body" class="nn-feedback__label">What happened? (optional)</label>
+            <textarea id="nn-feedback-body" name="body" rows="4" maxlength="@FeedbackItem.MaxBodyLength"
+                      class="nn-feedback__text"></textarea>
+            <div class="nn-feedback__actions">
+                <button type="submit" class="btn btn-primary">Add words</button>
+                <button type="button" class="btn btn-outline-secondary" data-nn-feedback-close>Later</button>
+            </div>
+        </form>
+        <a class="nn-feedback__link" href="/feedback">My feedback</a>
+    </div>
+
+    <p class="nn-feedback__error" data-nn-feedback-error role="alert" hidden></p>
+</dialog>

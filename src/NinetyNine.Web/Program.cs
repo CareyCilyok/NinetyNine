@@ -105,6 +105,13 @@ builder.Services.AddSingleton<ServicesIEmailSender>(sp =>
     };
 });
 
+// ── Feedback mechanism ───────────────────────────────────────────────────────
+// Triage authority is a list of player ids in configuration (Feedback:TriagerPlayerIds).
+builder.Services.Configure<NinetyNine.Services.Feedback.FeedbackOptions>(builder.Configuration.GetSection("Feedback"));
+builder.Services.PostConfigure<NinetyNine.Services.Feedback.FeedbackOptions>(o => o.MergeTriagers());
+builder.Services.AddSingleton(new NinetyNine.Services.Feedback.BuildStamp(
+    NinetyNine.Web.BuildInfo.Version, NinetyNine.Web.BuildInfo.Commit));
+
 // ── Password hasher (PBKDF2 via ASP.NET Core Identity) ───────────────────────
 builder.Services.AddScoped<IPasswordHasher<Player>, PasswordHasher<Player>>();
 
@@ -135,6 +142,14 @@ builder.Services.AddRateLimiter(options =>
     options.AddFixedWindowLimiter(NinetyNine.Web.Auth.AvatarEndpoint.RateLimitPolicy, limiterOptions =>
     {
         limiterOptions.PermitLimit = 20;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueLimit = 0;
+    });
+    // Feedback posts: a coarse site-wide ceiling. The per-player limits are in
+    // FeedbackService, counted from the database.
+    options.AddFixedWindowLimiter(NinetyNine.Web.Feedback.FeedbackEndpoints.RateLimitPolicy, limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 60;
         limiterOptions.Window = TimeSpan.FromMinutes(1);
         limiterOptions.QueueLimit = 0;
     });
@@ -190,6 +205,88 @@ if (resetIndex >= 0)
 
     Console.WriteLine($"Temporary password for {who}: {issued.Value}");
     Console.WriteLine("Ask them to sign in and change it under Menu > Change password.");
+    return;
+}
+
+// ── Owner tools: feedback ───────────────────────────────────────────────────
+// Read and answer feedback from the VM. These act as the owner (a triager),
+// through the same service and the same status rules as the pages; each exits
+// without starting the server.
+//
+//   --feedback-whoami <name>            the player id to put in Feedback__TriagerPlayerIds__0
+//   --feedback-list [--all]             open items (--all includes closed)
+//   --feedback-show <no>                one item and its conversation
+//   --feedback-reply <no> <text> [--internal]
+//   --feedback-status <no> <Status> [Resolution] [--duplicate-of <no>]
+//       Status: New NeedsInfo Accepted Held Resolved Closed
+//       Resolution: Fixed Answered Duplicate WontDo CannotReproduce
+if (args.Any(a => a.StartsWith("--feedback-", StringComparison.Ordinal)))
+{
+    using var scope = app.Services.CreateScope();
+    var sp = scope.ServiceProvider;
+    var feedback = sp.GetRequiredService<NinetyNine.Services.Feedback.IFeedbackService>();
+    var playerRepo = sp.GetRequiredService<NinetyNine.Repository.Repositories.IPlayerRepository>();
+    var owner = NinetyNine.Services.Feedback.FeedbackActor.OwnerCommandLine;
+
+    string? Arg(string name, int offset = 1)
+    {
+        var i = Array.IndexOf(args, name);
+        return i >= 0 && i + offset < args.Length && !args[i + offset].StartsWith("--", StringComparison.Ordinal)
+            ? args[i + offset] : null;
+    }
+    int Fail(string message) { Console.Error.WriteLine(message); return 1; }
+
+    async Task<int> RunAsync()
+    {
+        if (args.Contains("--feedback-whoami"))
+        {
+            if (Arg("--feedback-whoami") is not { } name) return Fail("Usage: --feedback-whoami <display name>");
+            if (await playerRepo.GetByDisplayNameAsync(name) is not { } player) return Fail("No player has that display name.");
+            Console.WriteLine(player.PlayerId);
+            return 0;
+        }
+
+        if (args.Contains("--feedback-list"))
+        {
+            var all = await feedback.ListAllAsync(owner, includeClosed: args.Contains("--all"));
+            var list = all.Value ?? [];
+            var names = new Dictionary<Guid, string>();
+            foreach (var id in list.Select(i => i.SubmitterId).Where(i => i != Guid.Empty).Distinct())
+                if (await playerRepo.GetByIdAsync(id) is { } p) names[id] = p.DisplayName;
+            Console.WriteLine(NinetyNine.Services.Maintenance.FeedbackReport.List(list, names));
+            return 0;
+        }
+
+        var command = new[] { "--feedback-show", "--feedback-reply", "--feedback-status" }.FirstOrDefault(args.Contains);
+        if (command is null || !int.TryParse(Arg(command), out var number))
+            return Fail("Usage: --feedback-show <no> | --feedback-reply <no> <text> [--internal] | --feedback-status <no> <Status> [Resolution]");
+
+        if (command == "--feedback-reply")
+        {
+            if (Arg(command, 2) is not { } text) return Fail("Usage: --feedback-reply <no> <text> [--internal]");
+            var visibility = args.Contains("--internal")
+                ? FeedbackNoteVisibility.Internal : FeedbackNoteVisibility.Published;
+            var replied = await feedback.AddNoteAsync(owner, number, text, visibility);
+            if (!replied.Success) return Fail(replied.ErrorMessage ?? "Failed.");
+        }
+        else if (command == "--feedback-status")
+        {
+            if (!Enum.TryParse<FeedbackStatus>(Arg(command, 2), ignoreCase: true, out var to))
+                return Fail("Status must be one of: " + string.Join(" ", Enum.GetNames<FeedbackStatus>()));
+            FeedbackResolution? resolution =
+                Enum.TryParse<FeedbackResolution>(Arg(command, 3), ignoreCase: true, out var r) ? r : null;
+            int? duplicateOf = int.TryParse(Arg("--duplicate-of"), out var d) ? d : null;
+            var moved = await feedback.TransitionAsync(owner, number, to, resolution, duplicateOf);
+            if (!moved.Success) return Fail(moved.ErrorMessage ?? "Failed.");
+        }
+
+        var shown = await feedback.GetAsync(owner, number);
+        if (shown.Value is null) return Fail(shown.ErrorMessage ?? "Not found.");
+        Console.WriteLine(NinetyNine.Services.Maintenance.FeedbackReport.Show(shown.Value));
+        return 0;
+    }
+
+    Environment.ExitCode = await RunAsync();
     return;
 }
 
@@ -387,6 +484,43 @@ app.MapGet("/version", () => Results.Json(new
     commit = NinetyNine.Web.BuildInfo.Commit,
 })).AllowAnonymous();
 
+// ── Feedback triagers ─────────────────────────────────────────────────────────
+// Triage authority is Feedback:TriagerPlayerIds. In Development only, display
+// names (Feedback:DevTriagerDisplayNames) are also accepted and resolved here,
+// because seeded players get fresh ids in every new database. Never honored
+// outside Development: a display name can be re-registered by someone else.
+{
+    var feedbackOptions = app.Services
+        .GetRequiredService<IOptions<NinetyNine.Services.Feedback.FeedbackOptions>>().Value;
+    if (app.Environment.IsDevelopment() && feedbackOptions.DevTriagerDisplayNames.Count > 0)
+    {
+        using var scope = app.Services.CreateScope();
+        var playerRepository = scope.ServiceProvider
+            .GetRequiredService<NinetyNine.Repository.Repositories.IPlayerRepository>();
+        foreach (var name in feedbackOptions.DevTriagerDisplayNames)
+        {
+            try
+            {
+                if (await playerRepository.GetByDisplayNameAsync(name) is { } triager
+                    && !feedbackOptions.TriagerPlayerIds.Contains(triager.PlayerId))
+                {
+                    feedbackOptions.TriagerPlayerIds.Add(triager.PlayerId);
+                }
+            }
+            catch (Exception ex)
+            {
+                app.Logger.LogWarning(ex, "Could not resolve the development feedback triager {Name}", name);
+            }
+        }
+    }
+
+    if (feedbackOptions.TriagerPlayerIds.Count == 0)
+    {
+        app.Logger.LogWarning(
+            "No feedback triager is configured (Feedback:TriagerPlayerIds). Feedback can be submitted but nobody is told.");
+    }
+}
+
 // ── Auth endpoints ────────────────────────────────────────────────────────────
 AuthEndpoints.Map(app);
 // Mock auth is independent of seed mode — gating it requires both
@@ -403,6 +537,9 @@ if (mockAuthEnabled)
 
 // ── Avatar endpoint ───────────────────────────────────────────────────────────
 AvatarEndpoint.Map(app);
+
+// ── Feedback endpoints ────────────────────────────────────────────────────────
+NinetyNine.Web.Feedback.FeedbackEndpoints.MapFeedbackEndpoints(app);
 
 // ── SignalR (Sprint 8 S8.1) ───────────────────────────────────────────────────
 app.MapHub<NinetyNine.Web.Hubs.NotificationHub>("/hubs/notifications");

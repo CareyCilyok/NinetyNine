@@ -1,0 +1,258 @@
+@page "/feedback/{Number:int}"
+@attribute [Authorize]
+@using NinetyNine.Services.Feedback
+@using NinetyNine.Web.Feedback
+@inject IFeedbackService Feedback
+@inject IHttpContextAccessor HttpContextAccessor
+@inject IPlayerRepository Players
+
+@*
+    One feedback item: what was flagged, the conversation, and what the reader
+    may do next. Static SSR; every action is a plain form post to
+    Feedback/FeedbackEndpoints. All player text is rendered as text.
+*@
+
+<PageTitle>@FeedbackLabels.Name(Number) &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-fb">
+    <p class="nn-fb__back"><a href="/feedback">&larr; Feedback</a></p>
+
+    @if (FeedbackEndpoints.Message(Error) is { } error)
+    {
+        <div class="alert alert-danger" role="alert">@error</div>
+    }
+    @if (FeedbackEndpoints.Confirmation(Ok) is { } ok)
+    {
+        <div class="alert alert-success" role="status">@ok</div>
+    }
+
+    @if (_view is null)
+    {
+        <h1>Feedback</h1>
+        <p>That feedback item was not found.</p>
+    }
+    else
+    {
+        var item = _view.Item;
+
+        <header class="nn-fb__item-head">
+            <h1 class="nn-fb__item-title">
+                @FeedbackLabels.Name(item.Number)
+                <span class="nn-fb__kind-name">@FeedbackLabels.For(item.Category)</span>
+            </h1>
+            <p class="nn-fb__status nn-fb__status--@item.Status.ToString().ToLowerInvariant()" data-testid="feedback-status">
+                @FeedbackLabels.For(item.Status)@(item.Resolution is { } res ? $": {FeedbackLabels.For(res)}" : "")
+                @if (item.DuplicateOfNumber is { } dup)
+                {
+                    <text> (see @FeedbackLabels.Name(dup))</text>
+                }
+            </p>
+        </header>
+
+        <dl class="nn-fb__facts">
+            <dt>Sent</dt>
+            <dd>@item.CreatedAt.ToString("d MMM yyyy HH:mm") UTC</dd>
+            @if (_view.ReaderIsTriager)
+            {
+                <dt>From</dt>
+                <dd>
+                    @(_view.SubmitterName ?? "(account removed)")
+                    @if (item.Quarantined)
+                    {
+                        <span class="nn-fb__flag">unknown sender</span>
+                    }
+                </dd>
+            }
+            @if (item.Context.Route is { } route)
+            {
+                <dt>Page</dt>
+                <dd>
+                    @route
+                    @if (item.Context.GameId is { } gameId)
+                    {
+                        <a href="/games/@gameId">game</a>
+                    }
+                    @if (item.Context.MatchId is { } matchId)
+                    {
+                        <a href="/matches/@matchId">match</a>
+                    }
+                </dd>
+            }
+            @if (_view.ReaderIsTriager)
+            {
+                <dt>Build</dt>
+                <dd>@item.Context.AppVersion @item.Context.FormFactor @item.Context.Viewport</dd>
+            }
+        </dl>
+
+        <section class="nn-fb__thread" aria-label="Conversation">
+            <article class="nn-fb__note nn-fb__note--submitter">
+                <p class="nn-fb__note-who">@(_view.ReaderIsSubmitter ? "You" : _view.SubmitterName ?? "Player")</p>
+                @if (string.IsNullOrWhiteSpace(item.Body))
+                {
+                    <p class="nn-fb__note-body text-muted">No words yet.</p>
+                }
+                else
+                {
+                    <p class="nn-fb__note-body">@item.Body</p>
+                }
+            </article>
+
+            @foreach (var note in _view.Notes)
+            {
+                <article class="nn-fb__note nn-fb__note--@note.AuthorKind.ToString().ToLowerInvariant() @(note.Visibility == FeedbackNoteVisibility.Internal ? "nn-fb__note--internal" : "")">
+                    <p class="nn-fb__note-who">
+                        @Who(note)
+                        <span class="nn-fb__note-when">@note.CreatedAt.ToString("d MMM HH:mm")</span>
+                        @if (note.Visibility == FeedbackNoteVisibility.Internal)
+                        {
+                            <span class="nn-fb__flag">internal, the player cannot see this</span>
+                        }
+                    </p>
+                    <p class="nn-fb__note-body">@note.Body</p>
+                </article>
+            }
+        </section>
+
+        @if (item.Status != FeedbackStatus.Closed)
+        {
+            <form method="post" action="/api/feedback/@item.Number/note" class="nn-fb__form">
+                <AntiforgeryToken />
+                <label for="nn-fb-reply" class="nn-fb__label">
+                    @(_view.ReaderIsSubmitter && string.IsNullOrWhiteSpace(item.Body) ? "What happened?" : "Add to this")
+                </label>
+                <textarea id="nn-fb-reply" name="body" rows="4" required maxlength="@FeedbackNote.MaxBodyLength" class="nn-fb__text"></textarea>
+                @if (_view.ReaderIsTriager)
+                {
+                    <label class="nn-fb__check">
+                        <input type="checkbox" name="internal" value="true" />
+                        Internal note (the player does not see it)
+                    </label>
+                }
+                <button type="submit" class="btn btn-primary">@(_view.ReaderIsTriager ? "Post" : "Send")</button>
+            </form>
+        }
+
+        @* ── The submitter's own actions ─────────────────────────────── *@
+        @if (_view.ReaderIsSubmitter && !_view.ReaderIsTriager)
+        {
+            @if (item.Status is FeedbackStatus.New or FeedbackStatus.NeedsInfo)
+            {
+                <form method="post" action="/api/feedback/@item.Number/status" class="nn-fb__inline">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="to" value="Closed" />
+                    <input type="hidden" name="resolution" value="Withdrawn" />
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Withdraw this</button>
+                </form>
+            }
+            else if (item.Status == FeedbackStatus.Resolved)
+            {
+                <form method="post" action="/api/feedback/@item.Number/status" class="nn-fb__inline">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="to" value="New" />
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">This isn&rsquo;t sorted: reopen</button>
+                </form>
+            }
+        }
+
+        @* ── Triage ──────────────────────────────────────────────────── *@
+        @if (_view.ReaderIsTriager && item.Status != FeedbackStatus.Closed)
+        {
+            <section class="nn-fb__triage" aria-labelledby="nn-fb-triage-title">
+                <h2 id="nn-fb-triage-title" class="nn-fb__heading">Decide</h2>
+
+                @if (item.Quarantined)
+                {
+                    <form method="post" action="/api/feedback/@item.Number/release" class="nn-fb__inline">
+                        <AntiforgeryToken />
+                        <p>This came from someone you are not friends with. It cannot be accepted until you release it.</p>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">I know this sender: release</button>
+                    </form>
+                }
+
+                <div class="nn-fb__decisions">
+                    @foreach (var (to, label) in Moves(item))
+                    {
+                        <form method="post" action="/api/feedback/@item.Number/status" class="nn-fb__inline">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="to" value="@to" />
+                            <input type="hidden" name="rowVersion" value="@item.RowVersion" />
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">@label</button>
+                        </form>
+                    }
+                </div>
+
+                @if (item.Status != FeedbackStatus.Resolved)
+                {
+                    <form method="post" action="/api/feedback/@item.Number/status" class="nn-fb__resolve">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="to" value="Resolved" />
+                        <input type="hidden" name="rowVersion" value="@item.RowVersion" />
+                        <label for="nn-fb-resolution" class="nn-fb__label">Resolve as</label>
+                        <select id="nn-fb-resolution" name="resolution" class="form-select form-select-sm">
+                            <option value="Fixed">Fixed</option>
+                            <option value="Answered">Answered</option>
+                            <option value="Duplicate">Already reported (give the number)</option>
+                            <option value="WontDo">Won&rsquo;t be done</option>
+                            <option value="CannotReproduce">Could not reproduce</option>
+                        </select>
+                        <label for="nn-fb-dup" class="visually-hidden">Duplicate of feedback number</label>
+                        <input id="nn-fb-dup" name="duplicateOf" type="number" min="1" inputmode="numeric" placeholder="No." class="form-control form-control-sm nn-fb__dup" />
+                        <button type="submit" class="btn btn-primary btn-sm">Resolve</button>
+                    </form>
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public int Number { get; set; }
+    [SupplyParameterFromQuery(Name = "e")] private string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "ok")] private string? Ok { get; set; }
+
+    private FeedbackView? _view;
+    private readonly Dictionary<Guid, string> _names = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = HttpContextAccessor.HttpContext?.User?.FindFirst(NinetyNine.Web.Auth.ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out var playerId)) return;
+
+        var result = await Feedback.GetAsync(FeedbackActor.Player(playerId), Number);
+        _view = result.Value;
+        if (_view is null) return;
+
+        foreach (var id in _view.Notes.Select(n => n.AuthorPlayerId).OfType<Guid>().Distinct())
+        {
+            if (await Players.GetByIdAsync(id) is { } p) _names[id] = p.DisplayName;
+        }
+    }
+
+    private string Who(FeedbackNote note)
+    {
+        var mine = HttpContextAccessor.HttpContext?.User?.FindFirst(NinetyNine.Web.Auth.ClaimNames.PlayerId)?.Value;
+        if (note.AuthorPlayerId is { } id && id.ToString() == mine) return "You";
+        return note.AuthorKind switch
+        {
+            FeedbackActorKind.Triager => note.AuthorPlayerId is { } t && _names.TryGetValue(t, out var name) ? name : "NinetyNine",
+            FeedbackActorKind.Submitter => _view?.SubmitterName ?? "Player",
+            _ => "NinetyNine",
+        };
+    }
+
+    /// <summary>The one-click status changes a triager has from here. Resolving has its own form.</summary>
+    private static IEnumerable<(FeedbackStatus To, string Label)> Moves(FeedbackItem item)
+    {
+        if (item.Status is FeedbackStatus.New or FeedbackStatus.NeedsInfo && !item.Quarantined)
+            yield return (FeedbackStatus.Accepted, "Accept for work");
+        if (item.Status is FeedbackStatus.New or FeedbackStatus.Accepted)
+            yield return (FeedbackStatus.NeedsInfo, "Ask for more");
+        if (item.Status is FeedbackStatus.New or FeedbackStatus.NeedsInfo or FeedbackStatus.Accepted)
+            yield return (FeedbackStatus.Held, "Hold");
+        if (item.Status is FeedbackStatus.Held or FeedbackStatus.Resolved)
+            yield return (FeedbackStatus.New, "Back to New");
+        if (item.Status == FeedbackStatus.Resolved)
+            yield return (FeedbackStatus.Closed, "Close");
+    }
+}

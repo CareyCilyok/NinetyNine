@@ -43,5 +43,17 @@ public interface INinetyNineDbContext
     /// </summary>
     IMongoCollection<Rack> Racks { get; }
 
+    /// <summary>Feedback items players have flagged (collection <c>feedback_items</c>).</summary>
+    IMongoCollection<FeedbackItem> FeedbackItems { get; }
+
+    /// <summary>The notes on feedback items (collection <c>feedback_notes</c>).</summary>
+    IMongoCollection<FeedbackNote> FeedbackNotes { get; }
+
+    /// <summary>
+    /// Named sequences (collection <c>counters</c>): one document per sequence,
+    /// <c>{ _id: name, seq: n }</c>. Feedback numbers come from here.
+    /// </summary>
+    IMongoCollection<MongoDB.Bson.BsonDocument> Counters { get; }
+
     IMongoDatabase Database { get; }
 }

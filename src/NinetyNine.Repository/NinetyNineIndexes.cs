@@ -47,6 +47,40 @@ public static class NinetyNineIndexes
 
         // Sprint 10 S10.1
         await EnsureMatchIndexes(context, cancellationToken).ConfigureAwait(false);
+
+        // Feedback mechanism, phase 1.
+        await EnsureFeedbackIndexes(context, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task EnsureFeedbackIndexes(INinetyNineDbContext context, CancellationToken cancellationToken)
+    {
+        await context.FeedbackItems.Indexes.CreateManyAsync(new CreateIndexModel<FeedbackItem>[]
+        {
+            // The permanent number: the lookup key, and the backstop against a
+            // counter that fell behind (a restore from backup).
+            new(Builders<FeedbackItem>.IndexKeys.Ascending(f => f.Number),
+                new CreateIndexOptions { Name = "idx_feedback_items_number", Unique = true }),
+
+            // "My feedback".
+            new(Builders<FeedbackItem>.IndexKeys
+                    .Ascending(f => f.SubmitterId)
+                    .Descending(f => f.CreatedAt),
+                new CreateIndexOptions { Name = "idx_feedback_items_submitter_createdAt" }),
+
+            // The triage queue.
+            new(Builders<FeedbackItem>.IndexKeys
+                    .Ascending(f => f.Status)
+                    .Ascending(f => f.CreatedAt),
+                new CreateIndexOptions { Name = "idx_feedback_items_status_createdAt" }),
+        }, cancellationToken).ConfigureAwait(false);
+
+        await context.FeedbackNotes.Indexes.CreateOneAsync(
+            new CreateIndexModel<FeedbackNote>(
+                Builders<FeedbackNote>.IndexKeys
+                    .Ascending(n => n.FeedbackId)
+                    .Ascending(n => n.CreatedAt),
+                new CreateIndexOptions { Name = "idx_feedback_notes_feedbackId_createdAt" }),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     private static Task EnsurePlayerIndexes(INinetyNineDbContext context, CancellationToken cancellationToken)

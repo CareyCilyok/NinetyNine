@@ -487,6 +487,33 @@ A match is removed whole when any of its players is removed or cleared, with eve
 it. Run it with `Seed__Mode=Beta` on the site, or the Development seed re-creates the mock
 roster at the next start.
 
+### Feedback (`--feedback-*`)
+
+Players flag things from the scoring screen's menu or the Feedback page. Whoever is listed as a
+triager sees every item at `/feedback`, replies and decides there. The same can be done from
+the VM:
+
+```bash
+docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-list
+```
+
+| Command | What it does |
+| --- | --- |
+| `--feedback-whoami <name>` | Prints a player's id, for the triager setting below. |
+| `--feedback-list [--all]` | Open items; `--all` includes closed ones. |
+| `--feedback-show <no>` | One item with its conversation. |
+| `--feedback-reply <no> "<text>" [--internal]` | Replies to the player; `--internal` writes a note only triagers see. |
+| `--feedback-status <no> <Status> [Resolution] [--duplicate-of <no>]` | `New NeedsInfo Accepted Held Resolved Closed`; a resolution is one of `Fixed Answered Duplicate WontDo CannotReproduce`. |
+
+**Who triages** is the GitHub repository *variable* `FEEDBACK_TRIAGERS` (Settings → Secrets
+and variables → Actions → Variables): one or more player ids, comma-separated. The deploy
+writes it to the VM's `.env` and the app reads it as `Feedback__Triagers`. It is a player id,
+not a secret. With it unset, feedback is stored but nobody is notified and nobody sees the
+queue. Change it and redeploy to change who triages.
+
+An item from someone who is not a triager's friend shows as "unknown sender": it raises no
+notification and cannot be accepted until a triager releases it on the item's page.
+
 ### Resetting a player's password
 
 The beta has no mail provider, so the "forgot password" page cannot send a link. A

@@ -1,6 +1,6 @@
 # Feedback mechanism for NinetyNine: recommendation
 
-**Date:** 2026-12-13 · **Status:** proposal, nothing built · **Asked for:** evaluate adopting
+**Date:** 2026-12-13 · **Status:** phases 0 and 1 built (see "What is built" at the end) · **Asked for:** evaluate adopting
 the MARK-H feedback mechanism, tailored for 99 and "fully automated".
 
 This merges three reviews. Read them for the detail and the evidence:
@@ -118,3 +118,33 @@ Each has the team's recommended answer.
 - Atlas storage quota, and what the model provider retains of exported text.
 - The wireframe SVGs are about 0.9 MB each because Draw.io rasterised the labels. The
   `.drawio` sources are small and are the files to edit.
+
+## What is built
+
+**Phase 0** (2026-12-13): the deploy runs the test suite first; the image is stamped with its
+commit and `GET /version` reports it; the smoke test requires the deployed commit; deploy
+secrets are on the `production` environment, limited to `master`.
+
+**Phase 1** (2026-12-13): the model and status table, `feedback_items` / `feedback_notes` /
+`counters`, `FeedbackService`, the `/api/feedback` endpoints, the one-tap "Flag a problem"
+dialog on the scoring screens, the Feedback pages (a player's own items; the whole queue and
+the decisions for a triager), in-app notifications, and the owner commands.
+
+Differences from the reviews, decided while building:
+
+- **Four categories, no "Other"**, as the HCD review proposed.
+- **No title.** An item is a category plus optional words; lists show the first line.
+- **The triage view is in phase 1**, on the same pages, because working the queue from
+  `docker exec` alone is clumsy. The architecture review had it as optional later work.
+- **Quarantine uses friendship**, not a configured list: an item from someone who is not a
+  triager's friend is held back. The six current players are all friends of the owner.
+- **Write endpoints are under `/api/feedback`.** A POST to `/feedback` collides with the
+  Razor page at the same path.
+- **Account deletion needs nothing yet:** a deleted account is retired, not removed, so its
+  feedback still resolves. `--prune` removes the feedback of the accounts it removes.
+- **Drafts, claims and linked changes are not modelled yet.** They belong to phase 3 and the
+  class maps ignore unknown fields, so they can be added without a migration.
+
+Still to do in later phases: image attachments and the diagnostic snapshot with the
+half-entered frame (2), export for a coding session and "fixed in version X" (3), mock
+feedback data for the Development seed (2).

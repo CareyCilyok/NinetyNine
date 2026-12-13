@@ -78,6 +78,9 @@ public static class BsonConfiguration
         // Multi-discipline aggregate. Registered so racks round-trip, but
         // NinetyNine still writes Game + Frame — see RegisterRackClassMap.
         RegisterRackClassMap();
+
+        // Feedback mechanism
+        RegisterFeedbackClassMaps();
         RegisterTurnClassMap();
     }
 
@@ -408,6 +411,43 @@ public static class BsonConfiguration
               .SetSerializer(new GuidSerializer(BsonType.String));
             cm.GetMemberMap(t => t.ToPlayerId)
               .SetSerializer(new GuidSerializer(BsonType.String));
+        });
+    }
+
+    private static void RegisterFeedbackClassMaps()
+    {
+        if (BsonClassMap.IsClassMapRegistered(typeof(FeedbackItem))) return;
+
+        var guid = new GuidSerializer(BsonType.String);
+        var nullableGuid = new NullableSerializer<Guid>(guid);
+
+        BsonClassMap.RegisterClassMap<FeedbackContext>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIgnoreExtraElements(true);
+            cm.GetMemberMap(c => c.GameId).SetSerializer(nullableGuid);
+            cm.GetMemberMap(c => c.MatchId).SetSerializer(nullableGuid);
+        });
+
+        BsonClassMap.RegisterClassMap<FeedbackItem>(cm =>
+        {
+            cm.AutoMap();
+            // Later phases add fields (attachments, a linked change); an older
+            // build must still read the newer documents.
+            cm.SetIgnoreExtraElements(true);
+            cm.SetIdMember(cm.GetMemberMap(f => f.FeedbackId));
+            cm.GetMemberMap(f => f.FeedbackId).SetSerializer(guid);
+            cm.GetMemberMap(f => f.SubmitterId).SetSerializer(guid);
+        });
+
+        BsonClassMap.RegisterClassMap<FeedbackNote>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIgnoreExtraElements(true);
+            cm.SetIdMember(cm.GetMemberMap(n => n.NoteId));
+            cm.GetMemberMap(n => n.NoteId).SetSerializer(guid);
+            cm.GetMemberMap(n => n.FeedbackId).SetSerializer(guid);
+            cm.GetMemberMap(n => n.AuthorPlayerId).SetSerializer(nullableGuid);
         });
     }
 

@@ -361,6 +361,36 @@ lives in one place. Frames recorded through it store `Frame.BallsPocketed` (null
 frame) and `Frame.BreakScratch`. `Game.EditCompletedFrame` rewrites a finished frame and
 recomputes running totals, on in-progress and completed games alike.
 
+### Feedback (phase 1 of `docs/design/feedback-mechanism/`)
+
+Players flag things; triagers reply and decide. Design and threat model are in
+`docs/design/feedback-mechanism/` (start with `00-recommendation.md`).
+
+- **Capture** is `Components/Shared/FeedbackDialog.razor`, rendered once in the static layout and
+  driven by `wwwroot/js/feedback-capture.js`: any element with `data-nn-feedback-open` opens it
+  (the scoring screens' menus have one). One tap on a choice saves the flag with the page path,
+  build and viewport; words are optional. It uses no circuit, on purpose.
+- **Writes are form posts to `/api/feedback/...`** (`Web/Feedback/FeedbackEndpoints.cs`), not
+  `/feedback/...`: the Razor pages at `/feedback` and `/feedback/{n}` match every HTTP method,
+  so a POST there is an ambiguous match and a 500.
+- **`IFeedbackService`** works out authority itself from the caller's player id: the submitter,
+  or a triager. Someone else's item returns `FeedbackNotFound`, the same as a missing one.
+  `FeedbackTransitions` (Model) is the single status table. Only a triager can set `Accepted`.
+- **Triagers are player ids in configuration** (`Feedback:TriagerPlayerIds`, or the
+  comma-separated `Feedback:Triagers` for an environment variable). No page grants triage.
+  `Feedback:DevTriagerDisplayNames` is honored in Development only (`carey` there).
+- **All player text is plain text.** No markdown, no HTML, no attachments yet. Notifications
+  are fixed sentences that never include what a player typed. Keep both true: the plan is for
+  a coding session to read accepted items, and player text must stay data.
+- An item from someone who is not a triager's friend is **quarantined**: no notification, and
+  it cannot be accepted until a triager releases it.
+- Numbers come from the `counters` collection (`$inc`), never reused; the repository heals a
+  counter that is behind the data (a restore from backup).
+- Owner commands: `--feedback-whoami`, `--feedback-list`, `--feedback-show`,
+  `--feedback-reply`, `--feedback-status` (see `docs/deployment.md`).
+- Not built yet: image attachments, the diagnostic snapshot (half-entered frame), export for a
+  coding session, "fixed in version X", mock feedback data.
+
 ### The scoring screen (`Games/Play`)
 
 One layout for phone and laptop (UX review, `docs/design/ux-review-2026-12/`): top bar with
@@ -472,7 +502,8 @@ Last tag is **v0.10.0**. Everything below has shipped. Deferred work — includi
 
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
-`ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`.
+`ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`, `feedback_items`,
+`feedback_notes`, `counters`.
 
 **Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
 venues plus the named friends-and-family accounts in `IDataSeeder.BetaTesterDisplayNames`, no
