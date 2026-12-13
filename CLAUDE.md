@@ -512,7 +512,7 @@ Sports and "Carey's Home Table"), the five friends' accounts, and 17 venues. The
 lives only on the local Development stack. Backups from before the prune are on the VM under
 `/opt/ninetynine/backups/`.
 
-Last tag is **v0.10.0**. Everything below has shipped. Deferred work — including the 2026-12-12 triage — is in the
+Last tag is **v0.12.0**. Everything below has shipped. Deferred work — including the 2026-12-12 triage — is in the
 [v2 roadmap backlog](docs/plans/v2-roadmap.md#deferred--unscheduled-backlog).
 
 | Area | Shipped in | Notes |
@@ -528,6 +528,8 @@ Last tag is **v0.10.0**. Everything below has shipped. Deferred work — includi
 | Azure deploy pipeline, beta-test accounts, sign-in by display name | v0.10.0 | Bicep IaC, GHCR deploy workflow, 7 seeded testers |
 | .NET 10 upgrade, Rack/Turn aggregate, 8-foot tables, race-to-N by rounds | v0.10.0 | Fixed DEF-012; Rack/Turn is persistable but has no scoring service or UI yet |
 | v0.10 scoring/navigation remediation, SkiaSharp avatars, Established/Provisional ratings | v0.10.0 | Browser smoke + screenshot scripts; DEF-013/014 fixed |
+| Scoring screen rebuilt for phone and laptop, match play on the same screen, change password, Beta seed mode and owner commands | v0.11.0 | `docs/design/ux-review-2026-12/`; production holds real data since 2026-12-13 |
+| Tests gate the deploy, builds report their commit, feedback mechanism (flag a problem, triage, snapshot, pictures, work orders, fixed-in-version) | v0.12.0 | `docs/design/feedback-mechanism/`, `docs/feedback-work-orders.md` |
 
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
