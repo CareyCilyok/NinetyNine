@@ -67,6 +67,9 @@
         form.elements.viewport.value = window.innerWidth + "x" + window.innerHeight;
         form.elements.formFactor.value = window.innerWidth < 768 ? "Phone" : "Desktop";
         form.elements.entry.value = unsavedEntry();
+        // Tell the player what the flag will be attached to: the page they are on.
+        var about = part("about");
+        if (about) about.textContent = (document.title || "this page").split(/ [\u2014\u2013-] /)[0];
         form.elements.circuit.value = circuitState();
 
         show(form, true);

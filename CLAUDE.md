@@ -370,6 +370,11 @@ Players flag things; triagers reply and decide. Design and threat model are in
   driven by `wwwroot/js/feedback-capture.js`: any element with `data-nn-feedback-open` opens it
   (the scoring screens' menus have one). One tap on a choice saves the flag with the page path,
   build and viewport; words are optional. It uses no circuit, on purpose.
+- **Entry points**: any element with `data-nn-feedback-open` opens the dialog for the page
+  that is showing. There is one in the sidebar, one in the phone tab bar and a visible button
+  in each scoring screen's top bar (`.nn-play__flag`). Links that open it also carry
+  `data-enhance-nav="false"` so Blazor's link interception does not navigate first. To put
+  feedback next to a new control or area, add the attribute; nothing else is needed.
 - **Writes are form posts to `/api/feedback/...`** (`Web/Feedback/FeedbackEndpoints.cs`), not
   `/feedback/...`: the Razor pages at `/feedback` and `/feedback/{n}` match every HTTP method,
   so a POST there is an ambiguous match and a 500.

@@ -43,6 +43,12 @@
                         <img src="icons/phosphor/regular/chart-bar.svg" alt="" class="nn-tabbar__icon" />
                         <span>Progress</span>
                     </NavLink>
+                    @* Feedback on whatever page is showing. A link, so it still
+                       reaches the Feedback page if the script has not loaded. *@
+                    <a class="nn-tabbar__link" href="feedback" data-nn-feedback-open data-enhance-nav="false">
+                        <img src="icons/nn/feedback.svg" alt="" class="nn-tabbar__icon" />
+                        <span>Feedback</span>
+                    </a>
                     <NavLink class="nn-tabbar__link" href="menu" Match="NavLinkMatch.All">
                         <img src="icons/phosphor/regular/list.svg" alt="" class="nn-tabbar__icon" />
                         <span>More</span>

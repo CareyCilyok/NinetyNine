@@ -119,6 +119,28 @@
 }
 
 /* Options menu */
+/* Flag a problem: always visible on the scoring screen, never moves. */
+.nn-play__flag {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--nn-touch-target);
+    height: var(--nn-touch-target);
+    padding: 0;
+    background: none;
+    border: 1.5px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    cursor: pointer;
+}
+
+.nn-play__flag img { width: 1.375rem; height: 1.375rem; filter: invert(1); opacity: 0.85; }
+
+.nn-play__flag:focus-visible {
+    outline: 2px solid var(--nn-accent-teal);
+    outline-offset: 2px;
+}
+
 .nn-play__more { position: relative; flex: 0 0 auto; }
 
 .nn-play__more > summary {

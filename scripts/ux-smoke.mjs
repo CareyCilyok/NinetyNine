@@ -263,9 +263,7 @@ async function main() {
 
   // ── Flag a problem: one tap, from the scoring screen, without leaving it ──
   // The dialog is static markup driven by feedback-capture.js (no circuit).
-  await cdp.eval(`document.querySelector('.nn-play__more').open = true`);
-  await sleep(300);
-  await click(`document.querySelector('.nn-play__menu [data-nn-feedback-open]')`);
+  await click(`document.querySelector('.nn-play__flag')`);
   const dialogOpen = await cdp.waitFor(
     () => cdp.eval(`document.getElementById('nn-feedback')?.open === true`), 5000);
   check("feedback: 'Flag a problem' opens the dialog on the scoring screen", dialogOpen);

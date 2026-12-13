@@ -163,6 +163,19 @@
         </NavLink>
     </li>
     <li class="nn-nav__item">
+        @* Opens the "Flag a problem" dialog for whatever page is showing
+           (wwwroot/js/feedback-capture.js). data-enhance-nav="false" keeps
+           Blazor's link interception out of the way; without JavaScript it is
+           an ordinary link to the Feedback page. *@
+        <a class="nn-nav__link" href="feedback" data-nn-feedback-open data-enhance-nav="false">
+            <img src="icons/nn/feedback.svg"
+                 alt=""
+                 role="presentation"
+                 class="nn-nav__icon" />
+            <span class="nn-nav__label">Feedback</span>
+        </a>
+    </li>
+    <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
                  href="about"
                  Match="NavLinkMatch.All"

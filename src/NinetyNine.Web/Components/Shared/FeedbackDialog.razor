@@ -24,6 +24,7 @@
         <input type="hidden" name="formFactor" />
         <input type="hidden" name="entry" />
         <input type="hidden" name="circuit" />
+        <p class="nn-feedback__about">About: <strong data-nn-feedback-about>this page</strong></p>
         <p class="nn-feedback__hint">One tap saves it with where you are. You can add words now or later.</p>
         <p class="nn-feedback__hint nn-feedback__hint--small">
             The site owner reads it, and may hand it to an AI coding assistant to help fix it.
@@ -38,6 +39,8 @@
             }
         </div>
     </form>
+
+    <p class="nn-feedback__mine" data-nn-feedback-mine><a href="/feedback">See my feedback and replies</a></p>
 
     <div class="nn-feedback__saved" data-nn-feedback-saved hidden>
         <p class="nn-feedback__saved-line" role="status">
@@ -56,7 +59,6 @@
                 <button type="button" class="btn btn-outline-secondary" data-nn-feedback-close>Later</button>
             </div>
         </form>
-        <a class="nn-feedback__link" href="/feedback">My feedback</a>
     </div>
 
     <p class="nn-feedback__error" data-nn-feedback-error role="alert" hidden></p>
