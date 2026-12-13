@@ -136,6 +136,22 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
+// ── MongoDB indexes ─────────────────────────────────────────────────────────
+// Created once here, before seeding or serving, rather than in the scoped
+// DbContext's constructor — which re-issued every createIndexes command on
+// each request and circuit (DEF-020). Deliberately not caught: if the
+// database is unreachable or rejects an index, the host must not start.
+try
+{
+    await app.Services.EnsureNinetyNineIndexesAsync();
+}
+catch (Exception ex)
+{
+    app.Logger.LogCritical(ex,
+        "Could not create MongoDB indexes. Is MongoDB reachable at the configured connection string?");
+    throw;
+}
+
 // ── Startup seeding ─────────────────────────────────────────────────────────
 // Seed:Mode controls what gets written:
 //   "Production"  — real venues only (default for prod deployments).

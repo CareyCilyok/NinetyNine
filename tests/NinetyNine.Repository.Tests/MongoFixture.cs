@@ -1,3 +1,4 @@
+using Docker.DotNet.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MongoDB.Driver;
@@ -13,7 +14,17 @@ namespace NinetyNine.Repository.Tests;
 /// </summary>
 public sealed class MongoFixture : IAsyncLifetime
 {
+    // Every test gets a fresh database, and each one costs ~50 WiredTiger
+    // files (16 collections + their indexes). Docker's default nofile soft
+    // limit of 2048 runs out around the 35th database: mongod gets EMFILE,
+    // WiredTiger panics, the container exits 14, and every later test times
+    // out selecting a server. MongoDB's production recommendation is 64000.
     private readonly MongoDbContainer _container = new MongoDbBuilder("mongo:7")
+        .WithCreateParameterModifier(parameters =>
+        {
+            parameters.HostConfig ??= new HostConfig();
+            parameters.HostConfig.Ulimits = [new Ulimit { Name = "nofile", Soft = 64000, Hard = 64000 }];
+        })
         .Build();
 
     public IMongoClient Client { get; private set; } = null!;
@@ -27,7 +38,7 @@ public sealed class MongoFixture : IAsyncLifetime
 
     /// <summary>
     /// Returns a fresh database with a unique name so test classes are isolated.
-    /// Indexes are created by <see cref="NinetyNineDbContext"/>.
+    /// No indexes — use <see cref="CreateDbContext"/> when the test needs them.
     /// </summary>
     public IMongoDatabase GetFreshDatabase()
     {
@@ -46,7 +57,14 @@ public sealed class MongoFixture : IAsyncLifetime
             ConnectionString = _container.GetConnectionString(),
             DatabaseName = db.DatabaseNamespace.DatabaseName
         });
-        return new NinetyNineDbContext(Client, settings);
+        var context = new NinetyNineDbContext(Client, settings);
+
+        // The context no longer creates indexes on construction (DEF-020);
+        // the Web host does it once at startup. A fresh database needs them
+        // for the unique-constraint tests. ConfigureAwait(false) inside
+        // EnsureAsync makes the blocking wait safe under xUnit's sync context.
+        NinetyNineIndexes.EnsureAsync(context).GetAwaiter().GetResult();
+        return context;
     }
 
     public async Task DisposeAsync()

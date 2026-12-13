@@ -39,7 +39,8 @@ public static class DependencyInjection
             return new MongoClient(settings.ConnectionString);
         });
 
-        // Scoped context + repositories
+        // Scoped context + repositories. The context does no I/O on construction;
+        // indexes are created once at startup via EnsureNinetyNineIndexesAsync.
         services.AddScoped<INinetyNineDbContext, NinetyNineDbContext>();
         services.AddScoped<IPlayerRepository, PlayerRepository>();
         services.AddScoped<IVenueRepository, VenueRepository>();
@@ -73,5 +74,25 @@ public static class DependencyInjection
         services.AddScoped<IRackRepository, RackRepository>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Creates the application's MongoDB indexes once, in a short-lived scope.
+    /// Call after the host is built and before it seeds or serves requests.
+    /// </summary>
+    /// <remarks>
+    /// The scoped <see cref="NinetyNineDbContext"/> no longer does this in its
+    /// constructor (DEF-020). Any failure — server unreachable, or existing
+    /// documents violating a unique index — propagates so the host fails fast.
+    /// </remarks>
+    public static async Task EnsureNinetyNineIndexesAsync(
+        this IServiceProvider services,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        using var scope = services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<INinetyNineDbContext>();
+        await NinetyNineIndexes.EnsureAsync(context, cancellationToken).ConfigureAwait(false);
     }
 }

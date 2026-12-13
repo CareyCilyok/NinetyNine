@@ -810,20 +810,62 @@ unencrypted on the volume. Acceptable on a single-tenant VM; revisit with TLS.
 
 ## DEF-020 — `NinetyNineDbContext` creates indexes on every DI scope
 
-**Discovered:** 2026-12-12 · **Status:** Open · **Severity:** Medium (performance; latent reliability)
+**Discovered:** 2026-12-12 · **Status:** Fixed — indexes created once at startup · **Severity:** Medium (performance; latent reliability)
+
+### Symptom
 
 `NinetyNineDbContext` is registered **scoped**
-(`Repository/DependencyInjection.cs`) and its constructor calls `EnsureIndexes()`.
-So every HTTP request and every Blazor circuit that resolves a repository issues the
-full set of `createIndexes` commands to MongoDB before doing any work — round trips
-to Atlas on each page. It also means any page whose layout touches a repository fails
-outright during a database outage (found while fixing DEF-018), and it is a likely
-cause of the whole-assembly Testcontainers timeouts noted in `CLAUDE.md`, whose stack
-traces end in `EnsureIndexes`.
+(`Repository/DependencyInjection.cs`) and its constructor called `EnsureIndexes()`.
+So every HTTP request and every Blazor circuit that resolved a repository issued the
+full set of 13 `createIndexes` commands to MongoDB before doing any work: round trips
+to Atlas on each page, plus 13 more every 30 s from `NotificationPollerService`'s
+scope. It also meant any page whose layout touches a repository failed outright
+during a database outage (found while fixing DEF-018).
 
-Fix direction: run index creation once at startup (a hosted service or an explicit
-call after `BsonConfiguration.Register()`), and keep the context's constructor free
-of I/O.
+### Fix
+
+- The index set moved, unchanged, to `NinetyNineIndexes.EnsureAsync(INinetyNineDbContext,
+  CancellationToken)` (`Repository/NinetyNineIndexes.cs`), now async
+  (`CreateManyAsync`). The context's constructor does no I/O.
+- `IServiceProvider.EnsureNinetyNineIndexesAsync()` (`Repository/DependencyInjection.cs`)
+  runs it in a short-lived scope. `Program.cs` calls it right after `builder.Build()`,
+  **before** the seeder and before the app serves. It is not caught: a failure logs
+  `crit` and rethrows, so the host still fails fast.
+- Both integration-test `MongoFixture.CreateDbContext()` methods call
+  `NinetyNineIndexes.EnsureAsync` on the fresh database, so the unique-constraint tests
+  still run against real indexes.
+
+### Verified
+
+- Build clean (0 warnings). Model 130/130, Web 271/271, `node scripts/ux-smoke.mjs` 13/13.
+- The app was pointed at a throwaway database with the profiler at level 2. Startup
+  issued exactly 13 `createIndexes`. Six page loads, a full ux-smoke run and a poller
+  cycle (75 profiled ops) issued **0**.
+- Mongo unreachable (`serverSelectionTimeoutMS=3000`): `crit Could not create MongoDB
+  indexes`, unhandled `TimeoutException`, exit 134, never reached "Now listening".
+
+### The Testcontainers timeouts were a different bug
+
+This entry originally named DEF-020 as the likely cause of the whole-assembly
+Testcontainers timeouts. It was not: the tests create a fresh database per test, so
+they create indexes per test both before and after this fix. The stack traces ended
+in `EnsureIndexes` only because that was the first command each test sent.
+
+The real cause is the container's file-descriptor limit. Each fresh database costs
+~50 WiredTiger files (16 collections plus their indexes), and the Testcontainers
+`mongo:7` ran with Docker's default `nofile` soft limit of 2048. Around the 35th
+database, mongod got `EMFILE` (`Too many open files`), WiredTiger panicked
+(`WT_PANIC … the process must exit and restart`), and the container exited with code
+14. The test in flight saw a `MongoConnectionException`. Every later test hit a 30 s
+server-selection timeout, which is why whole runs crept past 250 s and why classes
+passed when run alone. In `AuthServiceTests` (37 tests), the 3 `ResetPassword_*`
+tests happen to run last.
+
+Fix: both `MongoFixture`s set `nofile` to 64000 (MongoDB's production
+recommendation) through `WithCreateParameterModifier`. With
+`TESTCONTAINERS_RYUK_DISABLED=true`, `AuthServiceTests` as a whole class went from
+34/37 to 37/37 (31 s). Repository.Tests whole went to 106/106 (86 s), and
+Services.Tests whole to 288/288 (173 s).
 
 ---
 
