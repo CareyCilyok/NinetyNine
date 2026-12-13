@@ -126,6 +126,13 @@ public sealed partial class DataSeeder
     /// in seed order. Used by the reconcile passes and the history
     /// generator.
     /// </summary>
+    /// <summary>
+    /// Display names of every mock (invented) player the Development seed
+    /// creates. Site maintenance uses this to tell mock accounts from real ones.
+    /// </summary>
+    public static IReadOnlyList<string> MockPlayerDisplayNames =>
+        AllMockPlayerTemplates.Select(t => t.DisplayName).ToList();
+
     private static IEnumerable<MockPlayerTemplate> AllMockPlayerTemplates =>
         SeededAmateurMockPlayers.Concat(SeededProMockPlayers);
 

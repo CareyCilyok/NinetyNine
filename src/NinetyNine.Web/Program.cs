@@ -193,6 +193,46 @@ if (resetIndex >= 0)
     return;
 }
 
+// ── Owner tools: --inventory and --backup <directory> ───────────────────────
+// Both leave the data alone. --inventory prints what is in the database
+// (accounts by kind, the games of real players, venues, communities).
+// --backup copies every collection to <directory> as mongorestore-compatible
+// .bson files. Like --reset-password, each exits without starting the server:
+//
+//   docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --inventory
+//   docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --backup /tmp/nn-backup
+if (args.Contains("--inventory") || args.Contains("--backup"))
+{
+    using var scope = app.Services.CreateScope();
+    var maintenance = scope.ServiceProvider
+        .GetRequiredService<NinetyNine.Services.Maintenance.SiteMaintenanceService>();
+
+    var backupIndex = Array.IndexOf(args, "--backup");
+    if (backupIndex >= 0)
+    {
+        var directory = backupIndex + 1 < args.Length ? args[backupIndex + 1] : "";
+        if (string.IsNullOrWhiteSpace(directory) || directory.StartsWith("--", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine("Usage: --backup <directory>");
+            Environment.ExitCode = 1;
+            return;
+        }
+
+        var backup = await maintenance.BackupAsync(directory);
+        Console.WriteLine($"Backup written to {backup.Directory} ({backup.Bytes:N0} bytes)");
+        foreach (var (name, count) in backup.DocumentCounts)
+            Console.WriteLine($"  {name,-28} {count,7}");
+    }
+
+    if (args.Contains("--inventory"))
+    {
+        Console.WriteLine(NinetyNine.Services.Maintenance.SiteMaintenanceService.Render(
+            await maintenance.GetInventoryAsync()));
+    }
+
+    return;
+}
+
 // ── Startup seeding ─────────────────────────────────────────────────────────
 // Seed:Mode controls what gets written:
 //   "Production"  — real venues only (default for prod deployments).

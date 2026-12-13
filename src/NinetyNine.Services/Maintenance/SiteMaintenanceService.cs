@@ -1,0 +1,304 @@
+using System.Text;
+using MongoDB.Bson;
+using MongoDB.Driver;
+using NinetyNine.Model;
+using NinetyNine.Repository;
+
+namespace NinetyNine.Services.Maintenance;
+
+/// <summary>What kind of account a player is, for site maintenance.</summary>
+public enum AccountKind
+{
+    /// <summary>One of the named beta testers in <see cref="IDataSeeder.TestPlayerDisplayNames"/>.</summary>
+    SeededTester,
+
+    /// <summary>An invented player from the Development mock roster.</summary>
+    Mock,
+
+    /// <summary>Anyone else: a person who registered through the site.</summary>
+    Registered,
+}
+
+public sealed record AccountSummary(
+    Guid PlayerId,
+    string DisplayName,
+    AccountKind Kind,
+    DateTime CreatedAt,
+    DateTime? LastLoginAt,
+    bool PasswordChanged,
+    int GamesCompleted,
+    int GamesInProgress,
+    int DemoGames,
+    int Matches,
+    int Friends,
+    int VenuesCreated);
+
+public sealed record GameSummary(
+    Guid GameId,
+    string Player,
+    DateTime WhenPlayed,
+    string Venue,
+    string State,
+    int Total,
+    int FramesDone,
+    bool IsDemo,
+    bool InMatch,
+    bool HasBallSets);
+
+public sealed record VenueSummary(Guid VenueId, string Name, bool Private, string? CreatedBy, int Games, bool Seeded);
+
+public sealed record CommunitySummary(string Name, string Owner, int Members);
+
+/// <summary>A read-only picture of what is in the database, for deciding what to keep.</summary>
+public sealed record SiteInventory(
+    string DatabaseName,
+    IReadOnlyDictionary<string, long> CollectionCounts,
+    IReadOnlyList<AccountSummary> Accounts,
+    IReadOnlyList<GameSummary> GamesOfRealPlayers,
+    IReadOnlyList<VenueSummary> Venues,
+    IReadOnlyList<CommunitySummary> Communities,
+    int MatchesTotal,
+    int MatchesWithOnlyMockPlayers);
+
+public sealed record BackupResult(string Directory, IReadOnlyDictionary<string, long> DocumentCounts, long Bytes);
+
+/// <summary>
+/// Owner tools that look at, or copy, the whole database. Nothing here
+/// changes data: <see cref="GetInventoryAsync"/> only reads, and
+/// <see cref="BackupAsync"/> writes files outside the database.
+/// </summary>
+public sealed class SiteMaintenanceService(INinetyNineDbContext db)
+{
+    public static AccountKind Classify(string displayName)
+    {
+        if (IDataSeeder.TestPlayerDisplayNames.Contains(displayName, StringComparer.Ordinal))
+            return AccountKind.SeededTester;
+        if (DataSeeder.MockPlayerDisplayNames.Contains(displayName, StringComparer.Ordinal))
+            return AccountKind.Mock;
+        return AccountKind.Registered;
+    }
+
+    /// <summary>True when a game's frame scores match one of the seeder's hand-written demo games.</summary>
+    public static bool IsDemoGame(Game game)
+    {
+        var scores = game.Frames
+            .Where(f => f.IsCompleted)
+            .OrderBy(f => f.FrameNumber)
+            .Select(f => f.FrameScore)
+            .ToArray();
+        return scores.Length > 0 && DataSeeder.DemoGameFrameScores.Any(d => d.SequenceEqual(scores));
+    }
+
+    public async Task<SiteInventory> GetInventoryAsync(CancellationToken ct = default)
+    {
+        var players = await db.Players.Find(FilterDefinition<Player>.Empty).ToListAsync(ct);
+        var games = await db.Games.Find(FilterDefinition<Game>.Empty).ToListAsync(ct);
+        var venues = await db.Venues.Find(FilterDefinition<Venue>.Empty).ToListAsync(ct);
+        var matches = await db.Matches.Find(FilterDefinition<Match>.Empty).ToListAsync(ct);
+        var friendships = await db.Friendships.Find(FilterDefinition<Friendship>.Empty).ToListAsync(ct);
+        var communities = await db.Communities.Find(FilterDefinition<Community>.Empty).ToListAsync(ct);
+        var members = await db.CommunityMembers.Find(FilterDefinition<CommunityMembership>.Empty).ToListAsync(ct);
+
+        var kindById = players.ToDictionary(p => p.PlayerId, p => Classify(p.DisplayName));
+        var nameById = players.ToDictionary(p => p.PlayerId, p => p.DisplayName);
+        var venueNameById = venues.ToDictionary(v => v.VenueId, v => v.Name);
+        var gamesInMatches = matches.SelectMany(m => m.GameIds).ToHashSet();
+
+        string NameOf(Guid id) => nameById.GetValueOrDefault(id, "(deleted player)");
+
+        var accounts = players
+            .Select(p =>
+            {
+                var mine = games.Where(g => g.PlayerId == p.PlayerId).ToList();
+                return new AccountSummary(
+                    p.PlayerId,
+                    p.DisplayName,
+                    kindById[p.PlayerId],
+                    p.CreatedAt,
+                    p.LastLoginAt,
+                    p.PasswordChangedAt is not null,
+                    GamesCompleted: mine.Count(g => g.IsCompleted),
+                    GamesInProgress: mine.Count(g => !g.IsCompleted),
+                    DemoGames: mine.Count(IsDemoGame),
+                    Matches: matches.Count(m => m.PlayerIds.Contains(p.PlayerId)),
+                    Friends: friendships.Count(f => f.PlayerAId == p.PlayerId || f.PlayerBId == p.PlayerId),
+                    VenuesCreated: venues.Count(v => v.CreatedByPlayerId == p.PlayerId));
+            })
+            .OrderBy(a => a.Kind)
+            .ThenBy(a => a.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        // Every game of a non-mock player is listed individually: these are
+        // the ones a person has to look at to say "that one is real".
+        var realGames = games
+            .Where(g => kindById.GetValueOrDefault(g.PlayerId, AccountKind.Registered) != AccountKind.Mock)
+            .OrderBy(g => NameOf(g.PlayerId), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(g => g.WhenPlayed)
+            .Select(g => new GameSummary(
+                g.GameId,
+                NameOf(g.PlayerId),
+                g.WhenPlayed,
+                venueNameById.GetValueOrDefault(g.VenueId, "(unknown venue)"),
+                g.GameState.ToString(),
+                g.TotalScore,
+                g.CompletedFrames,
+                IsDemoGame(g),
+                gamesInMatches.Contains(g.GameId),
+                g.Frames.Any(f => f.BallsPocketed is not null)))
+            .ToList();
+
+        var venueSummaries = venues
+            .OrderBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(v => new VenueSummary(
+                v.VenueId,
+                v.Name,
+                v.Private,
+                v.CreatedByPlayerId is { } c ? NameOf(c) : null,
+                games.Count(g => g.VenueId == v.VenueId),
+                DataSeeder.SeededVenueNames.Contains(v.Name, StringComparer.OrdinalIgnoreCase)))
+            .ToList();
+
+        var communitySummaries = communities
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(c => new CommunitySummary(
+                c.Name, NameOf(c.OwnerPlayerId), members.Count(m => m.CommunityId == c.CommunityId)))
+            .ToList();
+
+        var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        foreach (var name in await (await db.Database.ListCollectionNamesAsync(cancellationToken: ct)).ToListAsync(ct))
+        {
+            counts[name] = await db.Database.GetCollection<BsonDocument>(name)
+                .CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: ct);
+        }
+
+        return new SiteInventory(
+            db.Database.DatabaseNamespace.DatabaseName,
+            counts,
+            accounts,
+            realGames,
+            venueSummaries,
+            communitySummaries,
+            matches.Count,
+            matches.Count(m => m.PlayerIds.All(id => kindById.GetValueOrDefault(id, AccountKind.Mock) == AccountKind.Mock)));
+    }
+
+    /// <summary>
+    /// Copies every collection (GridFS avatars included) to
+    /// <paramref name="directory"/> as one <c>&lt;collection&gt;.bson</c> file
+    /// each — raw BSON documents back to back, the layout <c>mongodump</c>
+    /// writes, so <c>mongorestore</c> can load it — plus a
+    /// <c>manifest.json</c> of document counts.
+    /// </summary>
+    public async Task<BackupResult> BackupAsync(string directory, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        Directory.CreateDirectory(directory);
+
+        var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        long bytes = 0;
+
+        var names = await (await db.Database.ListCollectionNamesAsync(cancellationToken: ct)).ToListAsync(ct);
+        foreach (var name in names.Order(StringComparer.Ordinal))
+        {
+            var collection = db.Database.GetCollection<RawBsonDocument>(name);
+            long n = 0;
+
+            await using (var file = File.Create(Path.Combine(directory, name + ".bson")))
+            {
+                using var cursor = await collection.FindAsync(
+                    FilterDefinition<RawBsonDocument>.Empty, cancellationToken: ct);
+                while (await cursor.MoveNextAsync(ct))
+                {
+                    foreach (var doc in cursor.Current)
+                    {
+                        using (doc)
+                        {
+                            // Copy out of the driver's buffer: a document can span
+                            // several pooled chunks, so one backing segment is not
+                            // always the whole document.
+                            var length = doc.Slice.Length;
+                            var buffer = new byte[length];
+                            doc.Slice.GetBytes(0, buffer, 0, length);
+                            await file.WriteAsync(buffer, ct);
+                            bytes += length;
+                            n++;
+                        }
+                    }
+                }
+            }
+
+            counts[name] = n;
+        }
+
+        var manifest = new BsonDocument
+        {
+            { "database", db.Database.DatabaseNamespace.DatabaseName },
+            { "takenAtUtc", DateTime.UtcNow.ToString("O") },
+            { "collections", new BsonDocument(counts.Select(kv => new BsonElement(kv.Key, kv.Value))) },
+        };
+        await File.WriteAllTextAsync(
+            Path.Combine(directory, "manifest.json"),
+            manifest.ToJson(new MongoDB.Bson.IO.JsonWriterSettings { Indent = true }),
+            ct);
+
+        return new BackupResult(directory, counts, bytes);
+    }
+
+    /// <summary>Plain-text rendering of an inventory, for a terminal.</summary>
+    public static string Render(SiteInventory inv)
+    {
+        var sb = new StringBuilder();
+        static string D(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "never";
+
+        sb.AppendLine($"DATABASE {inv.DatabaseName}");
+        sb.AppendLine();
+        sb.AppendLine("COLLECTIONS");
+        foreach (var (name, count) in inv.CollectionCounts)
+            sb.AppendLine($"  {name,-28} {count,7}");
+
+        foreach (var kind in Enum.GetValues<AccountKind>())
+        {
+            var group = inv.Accounts.Where(a => a.Kind == kind).ToList();
+            sb.AppendLine();
+            sb.AppendLine($"ACCOUNTS: {kind} ({group.Count})");
+            if (group.Count == 0) continue;
+
+            if (kind == AccountKind.Mock)
+            {
+                sb.AppendLine($"  games completed {group.Sum(a => a.GamesCompleted)}, in progress {group.Sum(a => a.GamesInProgress)}, " +
+                              $"signed in at least once: {group.Count(a => a.LastLoginAt is not null)}, changed password: {group.Count(a => a.PasswordChanged)}");
+                var active = group.Where(a => a.LastLoginAt is not null || a.PasswordChanged).ToList();
+                foreach (var a in active)
+                    sb.AppendLine($"  ! {a.DisplayName,-22} last sign-in {D(a.LastLoginAt)}, password changed: {a.PasswordChanged}");
+                continue;
+            }
+
+            sb.AppendLine($"  {"name",-22} {"created",-10} {"last in",-10} {"done",4} {"open",4} {"demo",4} {"match",5} {"frnds",5} {"venues",6} pw-changed");
+            foreach (var a in group)
+                sb.AppendLine($"  {a.DisplayName,-22} {D(a.CreatedAt),-10} {D(a.LastLoginAt),-10} {a.GamesCompleted,4} {a.GamesInProgress,4} {a.DemoGames,4} {a.Matches,5} {a.Friends,5} {a.VenuesCreated,6} {(a.PasswordChanged ? "yes" : "no")}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine($"GAMES OF NON-MOCK PLAYERS ({inv.GamesOfRealPlayers.Count})");
+        sb.AppendLine($"  {"player",-16} {"when (UTC)",-16} {"state",-10} {"tot",3} {"fr",2} {"kind",-6} {"balls",-5} venue");
+        foreach (var g in inv.GamesOfRealPlayers)
+        {
+            var kind = g.IsDemo ? "DEMO" : g.InMatch ? "match" : "real?";
+            sb.AppendLine($"  {g.Player,-16} {g.WhenPlayed:yyyy-MM-dd HH:mm} {g.State,-10} {g.Total,3} {g.FramesDone,2} {kind,-6} {(g.HasBallSets ? "yes" : "no"),-5} {g.Venue}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine($"VENUES ({inv.Venues.Count})");
+        foreach (var v in inv.Venues)
+            sb.AppendLine($"  {v.Name,-40} {(v.Private ? "private" : "public"),-7} games {v.Games,4}  {(v.Seeded ? "seeded" : "added"),-6} owner {v.CreatedBy ?? "(none)"}");
+
+        sb.AppendLine();
+        sb.AppendLine($"COMMUNITIES ({inv.Communities.Count})");
+        foreach (var c in inv.Communities)
+            sb.AppendLine($"  {c.Name,-40} owner {c.Owner,-16} members {c.Members}");
+
+        sb.AppendLine();
+        sb.AppendLine($"MATCHES {inv.MatchesTotal} total, {inv.MatchesWithOnlyMockPlayers} between mock players only");
+        return sb.ToString();
+    }
+}

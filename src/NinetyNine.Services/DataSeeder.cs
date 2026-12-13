@@ -118,6 +118,28 @@ public sealed partial class DataSeeder(
     /// </summary>
     private const int CurrentPlayerSchemaVersion = 3;
 
+    /// <summary>Names of the venues the seeder creates (real public ones and the dev-only private one).</summary>
+    public static IReadOnlyList<string> SeededVenueNames =>
+        SeededVenueDefinitions.Select(v => v.Name).ToList();
+
+    /// <summary>
+    /// Frame scores of the hand-written demo games <see cref="SeedAsync"/>
+    /// gives the three original test players on first run (the two completed
+    /// games each, and carey's three-frame in-progress one). Site maintenance
+    /// matches on these to tell a demo game from one a person really played.
+    /// Keep in step with the literals in <see cref="SeedAsync"/>.
+    /// </summary>
+    public static readonly IReadOnlyList<int[]> DemoGameFrameScores =
+    [
+        [6, 9, 4, 11, 7, 5, 8, 10, 6],
+        [5, 7, 11, 3, 9, 6, 8, 4, 10],
+        [4, 8, 6, 7, 5, 9, 3, 11, 7],
+        [7, 5, 10, 4, 6, 8, 5, 7, 9],
+        [3, 6, 8, 5, 7, 4, 9, 6, 5],
+        [8, 10, 6, 9, 7, 5, 11, 8, 4],
+        [7, 4, 9],
+    ];
+
     public async Task SeedAsync(SeedMode mode, CancellationToken ct = default)
     {
         // Production mode: venues only. Stop after the venue reconcile so

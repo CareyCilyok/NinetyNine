@@ -435,6 +435,32 @@ Expected: structured JSON log lines, no `ERROR` or `CRITICAL` entries, no MongoD
 
 ## Part 8: Operations and Troubleshooting
 
+### Looking at, and backing up, the production data
+
+Two owner commands run inside the web container and exit without starting a second
+server. Neither changes any data.
+
+```bash
+docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --inventory
+```
+
+prints every account by kind (seeded tester, mock, self-registered), each game of the
+non-mock players (marking the seeder's demo games), venues, communities and matches.
+
+```bash
+docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --backup /tmp/nn-backup
+```
+
+copies every collection to that directory as `<collection>.bson` (the `mongodump` layout,
+loadable with `mongorestore`) plus `manifest.json`. The directory is inside the container;
+copy it out before the container is replaced by a deploy:
+
+```bash
+docker cp ninetynine-web-1:/tmp/nn-backup /opt/ninetynine/backups/$(date -u +%Y%m%dT%H%M%SZ)
+```
+
+A backup holds password hashes and email addresses. Keep it off shared machines.
+
 ### Resetting a player's password
 
 The beta has no mail provider, so the "forgot password" page cannot send a link. A
