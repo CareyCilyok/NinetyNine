@@ -252,10 +252,47 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
     public static string Safe(string? value)
     {
         if (string.IsNullOrEmpty(value)) return "";
-        var chars = value.Select(c => char.IsControl(c) || c is '\u2028' or '\u2029' ? '?' : c).ToArray();
-        var text = new string(chars);
-        return text.Length <= 60 ? text : text[..57] + "...";
+
+        // Walk by text element so a surrogate pair is never split, and replace
+        // anything that is not ordinary visible text: control and format
+        // characters (which include the bidirectional overrides that can make
+        // a line read differently from what it says), separators, lone
+        // surrogates, private-use and unassigned code points.
+        var sb = new StringBuilder();
+        var elements = System.Globalization.StringInfo.GetTextElementEnumerator(value);
+        var count = 0;
+        while (elements.MoveNext())
+        {
+            if (count == 57 && new System.Globalization.StringInfo(value).LengthInTextElements > 60)
+            {
+                sb.Append("...");
+                break;
+            }
+
+            var element = (string)elements.Current;
+            sb.Append(element.All(IsPrintable) && !element.Any(char.IsSurrogate) || IsValidSurrogatePair(element)
+                ? element
+                : "?");
+            count++;
+        }
+        return sb.ToString();
     }
+
+    private static bool IsValidSurrogatePair(string element) =>
+        element.Length == 2 && char.IsSurrogatePair(element[0], element[1])
+        && IsPrintableCategory(System.Globalization.CharUnicodeInfo.GetUnicodeCategory(element, 0));
+
+    private static bool IsPrintable(char c) =>
+        IsPrintableCategory(System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c));
+
+    private static bool IsPrintableCategory(System.Globalization.UnicodeCategory category) => category is not
+        (System.Globalization.UnicodeCategory.Control
+        or System.Globalization.UnicodeCategory.Format
+        or System.Globalization.UnicodeCategory.LineSeparator
+        or System.Globalization.UnicodeCategory.ParagraphSeparator
+        or System.Globalization.UnicodeCategory.Surrogate
+        or System.Globalization.UnicodeCategory.PrivateUse
+        or System.Globalization.UnicodeCategory.OtherNotAssigned);
 
     /// <summary>Plain-text rendering of an inventory, for a terminal.</summary>
     public static string Render(SiteInventory inv)

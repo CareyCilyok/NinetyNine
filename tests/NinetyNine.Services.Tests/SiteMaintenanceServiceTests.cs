@@ -53,6 +53,11 @@ public class SiteMaintenanceServiceTests(MongoFixture fixture)
         text.Should().NotContain("\u001b");
         text.Split('\n').Should().NotContain(line => line.StartsWith("ACCOUNTS: forged"));
         SiteMaintenanceService.Safe(new string('x', 200)).Length.Should().Be(60);
+
+        // Bidirectional override, zero-width space, a lone surrogate, private use.
+        SiteMaintenanceService.Safe("ab\u202Ecd\u200Bef\uD800gh\uE000").Should().Be("ab?cd?ef?gh?");
+        // Ordinary non-ASCII text and a real emoji (a surrogate pair) survive.
+        SiteMaintenanceService.Safe("Caf\u00e9 \U0001F3B1").Should().Be("Caf\u00e9 \U0001F3B1");
     }
 
     [Fact]
