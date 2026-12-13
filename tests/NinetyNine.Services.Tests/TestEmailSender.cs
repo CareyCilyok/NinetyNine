@@ -38,8 +38,38 @@ public sealed class TestEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
+    /// <summary>Recorded with Kind "Notice", the subject in <c>DisplayName</c>'s place is not used: see <see cref="Notices"/>.</summary>
+    public Task SendNoticeAsync(
+        string toEmail,
+        string displayName,
+        string subject,
+        string text,
+        string? linkUrl,
+        string? linkLabel,
+        CancellationToken ct = default)
+    {
+        lock (_sent)
+        {
+            _sent.Add(new("Notice", toEmail, displayName, linkUrl ?? ""));
+            _notices.Add((toEmail, subject, text, linkUrl));
+        }
+        return Task.CompletedTask;
+    }
+
+    private readonly List<(string To, string Subject, string Text, string? Link)> _notices = new();
+
+    /// <summary>Every notice sent, with its subject and text.</summary>
+    public IReadOnlyList<(string To, string Subject, string Text, string? Link)> Notices
+    {
+        get { lock (_sent) return _notices.ToList(); }
+    }
+
     public void Clear()
     {
-        lock (_sent) _sent.Clear();
+        lock (_sent)
+        {
+            _sent.Clear();
+            _notices.Clear();
+        }
     }
 }

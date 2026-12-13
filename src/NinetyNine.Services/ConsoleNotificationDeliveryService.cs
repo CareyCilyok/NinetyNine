@@ -16,13 +16,11 @@ public sealed class ConsoleNotificationDeliveryService(
         string displayName,
         string subject,
         string body,
+        string? linkUrl = null,
         CancellationToken ct = default)
     {
-        logger.LogInformation(
-            "[EMAIL STUB] To: {To} ({DisplayName})\n" +
-            "  Subject: {Subject}\n" +
-            "  Body:\n{Body}",
-            toEmail, displayName, subject, body);
+        // The address and the body stay out of the log (DEF-021).
+        logger.LogInformation("[EMAIL STUB] {Subject}", subject);
 
         return Task.CompletedTask;
     }

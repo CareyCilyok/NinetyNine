@@ -42,4 +42,14 @@ public interface IEmailSender
         string displayName,
         string resetUrl,
         CancellationToken ct);
+
+    /// <summary>A short plain notice with an optional link. <paramref name="text"/> is plain text.</summary>
+    Task SendNoticeAsync(
+        string toEmail,
+        string displayName,
+        string subject,
+        string text,
+        string? linkUrl,
+        string? linkLabel,
+        CancellationToken ct);
 }

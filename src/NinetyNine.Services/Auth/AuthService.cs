@@ -439,6 +439,7 @@ public sealed partial class AuthService : IAuthService
         await _playerRepository.UpdateAsync(player, ct);
 
         _logger.LogInformation("Player {PlayerId} changed their password.", playerId);
+        await NotifyPasswordChangedAsync(player, ct);
         return AuthResult.Ok();
     }
 
@@ -478,6 +479,27 @@ public sealed partial class AuthService : IAuthService
     /// here used to surface as an unhandled 500 after the write had committed
     /// (DEF-018). Cancellation still propagates.
     /// </summary>
+    /// <summary>
+    /// Tells the player, at their verified address, that their password was
+    /// changed. It is how someone finds out when they were not the one who
+    /// changed it. Never fails the change.
+    /// </summary>
+    private async Task NotifyPasswordChangedAsync(Player player, CancellationToken ct)
+    {
+        if (!player.EmailVerified || string.IsNullOrWhiteSpace(player.EmailAddress)) return;
+
+        await TrySendEmailAsync(
+            () => _emailSender.SendNoticeAsync(
+                player.EmailAddress, player.DisplayName,
+                "Your NinetyNine password was changed",
+                "The password for your NinetyNine account was just changed. If that was you, there is nothing to do. " +
+                "If it was not, reset your password now and tell the site owner.",
+                _options.PublicUrl is { Length: > 0 } root ? root.TrimEnd('/') + "/forgot-password" : null,
+                "Reset my password",
+                ct),
+            "password changed", player.PlayerId);
+    }
+
     private async Task<bool> TrySendEmailAsync(Func<Task> send, string purpose, Guid playerId)
     {
         // A deployment with no mail provider: don't attempt a send that can
@@ -544,6 +566,7 @@ public sealed partial class AuthService : IAuthService
         await _playerRepository.UpdateAsync(player, ct);
 
         _logger.LogInformation("Password reset completed for player {PlayerId}.", player.PlayerId);
+        await NotifyPasswordChangedAsync(player, ct);
         return AuthResult.Ok();
     }
 }

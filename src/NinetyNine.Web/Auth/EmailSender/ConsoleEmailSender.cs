@@ -80,4 +80,26 @@ public sealed class ConsoleEmailSender : IEmailSender
 
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public Task SendNoticeAsync(
+        string toEmail,
+        string displayName,
+        string subject,
+        string text,
+        string? linkUrl,
+        string? linkLabel,
+        CancellationToken ct)
+    {
+        // Development only. The address is left out, as everywhere else.
+        _logger.LogInformation(
+            "========================================\n" +
+            "NinetyNine email [NOTICE] {Subject}\n" +
+            "{Text}\n" +
+            "Link: {Link}\n" +
+            "========================================",
+            subject, text, linkUrl ?? "(none)");
+
+        return Task.CompletedTask;
+    }
 }

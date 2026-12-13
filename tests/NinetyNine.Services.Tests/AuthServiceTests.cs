@@ -68,6 +68,35 @@ public class AuthServiceTests(MongoFixture fixture)
     }
 
     [Fact]
+    public async Task ChangePassword_TellsTheVerifiedAddress_SoAStolenChangeIsNoticed()
+    {
+        var (svc, repo, email) = CreateSut();
+        var player = await RegisterVerified(svc, repo, UniqueName("Ntc"));
+        email.Clear();
+
+        (await svc.ChangePasswordAsync(player.PlayerId, ValidPassword, NewPassword)).Success.Should().BeTrue();
+
+        var notice = email.Notices.Should().ContainSingle().Subject;
+        notice.To.Should().Be(player.EmailAddress);
+        notice.Subject.Should().Be("Your NinetyNine password was changed");
+        notice.Text.Should().NotContain(NewPassword).And.NotContain(ValidPassword);
+    }
+
+    [Fact]
+    public async Task ChangePassword_SendsNothing_ToAnUnverifiedAddress_OrWhenItFails()
+    {
+        var (svc, repo, email) = CreateSut();
+        var unverified = (await svc.RegisterAsync(UniqueEmail("unv"), UniqueName("Unv"), ValidPassword, ValidPassword, VerifyBase)).Value!;
+        var verified = await RegisterVerified(svc, repo, UniqueName("Ver"));
+        email.Clear();
+
+        (await svc.ChangePasswordAsync(unverified.PlayerId, ValidPassword, NewPassword)).Success.Should().BeTrue();
+        (await svc.ChangePasswordAsync(verified.PlayerId, "wrong-password", NewPassword)).Success.Should().BeFalse();
+
+        email.Notices.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task ChangePassword_WrongCurrent_IsRefusedAndChangesNothing()
     {
         var (svc, repo, _) = CreateSut();

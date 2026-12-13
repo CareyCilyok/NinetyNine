@@ -31,4 +31,12 @@ public sealed class AuthOptions
     /// never arrive.
     /// </summary>
     public bool CanSendEmail { get; set; } = true;
+
+    /// <summary>
+    /// The address players reach the site at, for example
+    /// <c>http://example.org</c>, with no trailing slash. Emails that are not
+    /// sent in answer to a request (notifications) have no request to take
+    /// the address from; with this unset they carry no link.
+    /// </summary>
+    public string? PublicUrl { get; set; }
 }

@@ -14,5 +14,6 @@ public interface INotificationDeliveryService
         string displayName,
         string subject,
         string body,
+        string? linkUrl = null,
         CancellationToken ct = default);
 }

@@ -88,4 +88,27 @@ public sealed class MockEmailSender : IEmailSender
 
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc />
+    public Task SendNoticeAsync(
+        string toEmail,
+        string displayName,
+        string subject,
+        string text,
+        string? linkUrl,
+        string? linkLabel,
+        CancellationToken ct)
+    {
+        lock (SentEmails)
+        {
+            SentEmails.Add(new SentEmail(
+                Kind: "Notice",
+                ToEmail: toEmail,
+                DisplayName: displayName,
+                Url: linkUrl ?? "",
+                SentAt: DateTime.UtcNow));
+        }
+
+        return Task.CompletedTask;
+    }
 }

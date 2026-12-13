@@ -1,0 +1,116 @@
+@page "/settings/email"
+@attribute [Authorize]
+@using Microsoft.Extensions.Options
+@using NinetyNine.Services.Auth
+@using NinetyNine.Web.Auth
+@inject IPlayerRepository PlayerRepository
+@inject IHttpContextAccessor HttpContextAccessor
+@inject IOptions<AuthOptions> AuthOptions
+
+@*
+    Email settings: whether the address is verified, and whether notifications
+    are also sent to it. Static SSR form with a flat scalar model, per the
+    project's form pattern.
+*@
+
+<PageTitle>Email &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-auth-page">
+    <div class="nn-auth-card">
+        <h1 class="nn-auth-card__title">Email</h1>
+
+        @if (_player is null)
+        {
+            <p>Please sign in again.</p>
+        }
+        else
+        {
+            @if (_saved)
+            {
+                <div class="alert alert-success" role="status">Saved.</div>
+            }
+
+            <p>
+                Your address: <strong>@_player.EmailAddress</strong>
+                @if (_player.EmailVerified)
+                {
+                    <span class="badge text-bg-success">verified</span>
+                }
+                else
+                {
+                    <span class="badge text-bg-secondary">not verified</span>
+                }
+            </p>
+
+            @if (!AuthOptions.Value.CanSendEmail)
+            {
+                <p class="text-muted">
+                    This site cannot send email yet, so nothing is sent whatever is chosen here.
+                    Everything still reaches you in the app, under Notifications.
+                </p>
+            }
+            else if (!_player.EmailVerified)
+            {
+                <p>
+                    Email is only sent to an address you have confirmed is yours.
+                    <a href="/resend-verification">Send me a verification link</a>.
+                </p>
+            }
+
+            <EditForm Model="_model" method="post" OnSubmit="HandleSubmitAsync" FormName="email-settings">
+                <AntiforgeryToken />
+                <div class="form-check mb-3">
+                    <InputCheckbox id="email-notify" class="form-check-input" @bind-Value="_model!.Notify" />
+                    <label class="form-check-label" for="email-notify">
+                        Also email me about friend requests, invitations and replies to my feedback
+                    </label>
+                </div>
+                <p class="text-muted small">
+                    Sign-in emails (verifying your address, resetting your password, a notice that
+                    your password changed) are always sent.
+                </p>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </EditForm>
+        }
+
+        <p class="mt-3"><a href="/menu">Back to the menu</a></p>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromForm(FormName = "email-settings")]
+    private EmailModel? _model { get; set; }
+
+    private Player? _player;
+    private bool _saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // An unticked checkbox posts no field at all, and a form that posts no
+        // field for the model binds the model to null. Never leave it null.
+        _model ??= new EmailModel();
+
+        var claim = HttpContextAccessor.HttpContext?.User?.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out var playerId)) return;
+
+        _player = await PlayerRepository.GetByIdAsync(playerId);
+
+        // On a GET, show the stored choice. On a POST the form supplied it.
+        if (_player is not null && HttpContextAccessor.HttpContext?.Request.Method != "POST")
+            _model!.Notify = _player.EmailNotificationsEnabled;
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        if (_player is null) return;
+
+        _player.EmailNotificationsEnabled = _model!.Notify;
+        await PlayerRepository.UpdateAsync(_player);
+        _saved = true;
+    }
+
+    private sealed class EmailModel
+    {
+        public bool Notify { get; set; }
+    }
+}

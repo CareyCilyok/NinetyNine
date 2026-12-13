@@ -570,6 +570,15 @@ The Web tests are on **bUnit 2.x** (`BunitContext`, `Render<T>`); DEF-016 closed
 migration. `NinetyNine.Web.Tests` pins `Microsoft.Extensions.Validation` 10.0.16 over bUnit's
 transitive 10.0.13 — see DEF-016's resolution before removing it.
 
+**Email is built and waits for a provider.** Verification, password reset, a "password
+changed" notice and email copies of notifications all go through `Services.Auth.IEmailSender`
+(`SendNoticeAsync` is the generic one; `EmailNotificationDeliveryService` uses it). Email other
+than the verification link goes only to a verified address, and a player can turn notification
+copies off (`Player.EmailNotificationsEnabled`, Menu → Email). `NotificationService.EmailSubjects`
+lists the emailed types; their messages must stay fixed sentences, never player text. Recipient
+addresses are never logged. Turning it on is configuration only: see "Email" in
+`docs/deployment.md`.
+
 **Production has no SMTP provider** (DEF-018). The closed beta runs with
 `Auth:RequireEmailVerification=false` (set in `docker-compose.yml`), so self-registered
 accounts sign in unverified and password reset sends nothing. `AuthOptions.CanSendEmail` is

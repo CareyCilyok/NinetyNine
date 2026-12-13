@@ -41,4 +41,19 @@ public interface IEmailSender
         string displayName,
         string resetUrl,
         CancellationToken ct);
+
+    /// <summary>
+    /// Sends a short plain notice: a subject, one or two sentences, and
+    /// optionally one link. Used for notifications and for "your password was
+    /// changed". <paramref name="text"/> is plain text; an implementation that
+    /// sends HTML must encode it.
+    /// </summary>
+    Task SendNoticeAsync(
+        string toEmail,
+        string displayName,
+        string subject,
+        string text,
+        string? linkUrl,
+        string? linkLabel,
+        CancellationToken ct);
 }

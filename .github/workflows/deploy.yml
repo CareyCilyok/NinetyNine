@@ -210,6 +210,15 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # Not a secret: the player ids that triage feedback (a repository variable).
           FEEDBACK_TRIAGERS: ${{ vars.FEEDBACK_TRIAGERS }}
+          # Outgoing email. Unset until a mail provider is chosen; the site
+          # then sends nothing and says so.
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          # Not a secret: the address players reach the site at.
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
         run: |
           umask 077
           GHCR_REPO_LOWER="$(printf '%s' "$GHCR_REPO" | tr '[:upper:]' '[:lower:]')"
@@ -221,6 +230,15 @@ jobs:
             printf 'GOOGLE_CLIENT_ID=%s\n'        "$GOOGLE_CLIENT_ID"
             printf 'GOOGLE_CLIENT_SECRET=%s\n'    "$GOOGLE_CLIENT_SECRET"
             printf 'FEEDBACK_TRIAGERS=%s\n'       "$FEEDBACK_TRIAGERS"
+            printf 'PUBLIC_URL=%s\n'              "$PUBLIC_URL"
+            # Written only when set: an empty EMAIL_FROM or SMTP_PORT would
+            # otherwise override the compose defaults with nothing.
+            [ -n "$SMTP_HOST" ]     && printf 'SMTP_HOST=%s\n'     "$SMTP_HOST"
+            [ -n "$SMTP_PORT" ]     && printf 'SMTP_PORT=%s\n'     "$SMTP_PORT"
+            [ -n "$SMTP_USERNAME" ] && printf 'SMTP_USERNAME=%s\n' "$SMTP_USERNAME"
+            [ -n "$SMTP_PASSWORD" ] && printf 'SMTP_PASSWORD=%s\n' "$SMTP_PASSWORD"
+            [ -n "$EMAIL_FROM" ]    && printf 'EMAIL_FROM=%s\n'    "$EMAIL_FROM"
+            true
           } > .env.deploy
           test -s .env.deploy
 

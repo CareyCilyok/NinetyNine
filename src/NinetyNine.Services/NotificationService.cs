@@ -11,14 +11,24 @@ public sealed class NotificationService(
     ILogger<NotificationService> logger) : INotificationService
 {
     /// <summary>
-    /// High-signal event types that also trigger an email delivery stub.
+    /// The notification types that are also sent by email: the ones a player
+    /// would want to know about without opening the app. Every message for
+    /// these types is a fixed sentence written by the app, never text a
+    /// player typed.
     /// </summary>
-    private static readonly HashSet<string> EmailableTypes = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> EmailSubjects = new(StringComparer.Ordinal)
     {
-        "FriendRequestReceived",
-        "CommunityInvitationReceived",
-        "OwnershipTransferPending",
+        ["FriendRequestReceived"] = "You have a friend request",
+        ["CommunityInvitationReceived"] = "You have a community invitation",
+        ["OwnershipTransferPending"] = "A community ownership transfer is waiting for you",
+        ["FeedbackSubmitted"] = "New feedback",
+        ["FeedbackReply"] = "Your feedback has a reply",
+        ["FeedbackStatusChanged"] = "Your feedback was updated",
+        ["FeedbackFixed"] = "Your feedback is fixed",
     };
+
+    /// <summary>True when a notification of this type is also emailed.</summary>
+    public static bool IsEmailed(string type) => EmailSubjects.ContainsKey(type);
 
     public async Task NotifyAsync(
         Guid playerId, string type, string message,
@@ -33,17 +43,21 @@ public sealed class NotificationService(
         };
         await notifications.CreateAsync(notification, ct);
 
-        // High-signal events also get an email delivery (stub in dev).
-        if (EmailableTypes.Contains(type))
+        // A courtesy copy by email, to an address the player has proved is
+        // theirs, unless they turned it off. An unverified address may belong
+        // to someone else, so it gets nothing.
+        if (EmailSubjects.TryGetValue(type, out var subject))
         {
             var player = await players.GetByIdAsync(playerId, ct);
-            if (player is not null && !string.IsNullOrWhiteSpace(player.EmailAddress))
+            if (player is { EmailVerified: true, EmailNotificationsEnabled: true, RetiredAt: null }
+                && !string.IsNullOrWhiteSpace(player.EmailAddress))
             {
                 await delivery.DeliverAsync(
                     player.EmailAddress,
                     player.DisplayName,
-                    $"NinetyNine: {type}",
+                    $"NinetyNine: {subject}",
                     message,
+                    linkUrl,
                     ct);
             }
         }

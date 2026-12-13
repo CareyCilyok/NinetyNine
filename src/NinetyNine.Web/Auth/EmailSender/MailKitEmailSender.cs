@@ -206,6 +206,86 @@ public sealed class MailKitEmailSender : IEmailSender
     /// <see cref="InvalidOperationException"/> so that SMTP internals are not
     /// surfaced to callers.
     /// </summary>
+    public async Task SendNoticeAsync(
+        string toEmail,
+        string displayName,
+        string subject,
+        string text,
+        string? linkUrl,
+        string? linkLabel,
+        CancellationToken ct)
+    {
+        // Everything interpolated is encoded: the name is the player's own, and
+        // the text and link come from the application, but an email body is
+        // HTML and nothing is trusted to be markup-free.
+        var safeName = WebUtility.HtmlEncode(displayName);
+        var safeText = WebUtility.HtmlEncode(text);
+        var link = "";
+        if (!string.IsNullOrWhiteSpace(linkUrl))
+        {
+            var safeUrl = WebUtility.HtmlEncode(linkUrl);
+            var safeLabel = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(linkLabel) ? "Open NinetyNine" : linkLabel);
+            link = $"""
+                      <tr>
+                        <td align="center" style="padding-bottom:24px;">
+                          <a href="{safeUrl}"
+                             style="display:inline-block;background-color:#0f3460;color:#e0e0e0;
+                                    text-decoration:none;padding:14px 32px;border-radius:6px;
+                                    font-size:15px;font-weight:bold;">
+                            {safeLabel}
+                          </a>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="color:#909090;font-size:13px;line-height:1.5;padding-bottom:24px;word-break:break-all;">
+                          {safeUrl}
+                        </td>
+                      </tr>
+                """;
+        }
+
+        var body = $"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+            <body style="margin:0;padding:0;background-color:#1a1a2e;font-family:Arial,Helvetica,sans-serif;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#1a1a2e;padding:40px 0;">
+                <tr>
+                  <td align="center">
+                    <table width="560" cellpadding="0" cellspacing="0" style="background-color:#16213e;border-radius:8px;padding:40px;max-width:560px;">
+                      <tr>
+                        <td style="color:#e0e0e0;font-size:22px;font-weight:bold;padding-bottom:24px;">
+                          NinetyNine
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="color:#e0e0e0;font-size:16px;line-height:1.6;padding-bottom:16px;">
+                          Hi {safeName},
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="color:#c0c0c0;font-size:15px;line-height:1.6;padding-bottom:24px;">
+                          {safeText}
+                        </td>
+                      </tr>
+            {link}
+                      <tr>
+                        <td style="color:#707070;font-size:12px;border-top:1px solid #2a2a4a;padding-top:16px;">
+                          You are getting this because of your NinetyNine account. Emails about activity
+                          can be turned off under Menu, Email in the app.
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </body>
+            </html>
+            """;
+
+        await SendAsync(toEmail, displayName, subject, body, ct).ConfigureAwait(false);
+    }
+
     private async Task SendAsync(
         string toEmail,
         string toDisplayName,
@@ -215,11 +295,8 @@ public sealed class MailKitEmailSender : IEmailSender
     {
         var message = BuildMessage(toEmail, toDisplayName, subject, htmlBody);
 
-        _logger.LogDebug(
-            "Sending email to {ToEmail} via {SmtpHost}:{SmtpPort}",
-            toEmail,
-            _settings.SmtpHost,
-            _settings.SmtpPort);
+        // The recipient's address is deliberately not logged (DEF-021).
+        _logger.LogDebug("Sending email via {SmtpHost}:{SmtpPort}", _settings.SmtpHost, _settings.SmtpPort);
 
         try
         {
@@ -243,14 +320,11 @@ public sealed class MailKitEmailSender : IEmailSender
             await client.SendAsync(message, ct).ConfigureAwait(false);
             await client.DisconnectAsync(quit: true, ct).ConfigureAwait(false);
 
-            _logger.LogInformation(
-                "Email delivered to {ToEmail} (subject: {Subject})",
-                toEmail,
-                subject);
+            _logger.LogInformation("Email delivered (subject: {Subject})", subject);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogError(ex, "SMTP delivery failed for recipient {ToEmail}", toEmail);
+            _logger.LogError(ex, "SMTP delivery failed (subject: {Subject})", subject);
             throw new InvalidOperationException($"Email delivery failed: {ex.Message}", ex);
         }
     }

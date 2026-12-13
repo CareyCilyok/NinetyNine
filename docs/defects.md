@@ -880,6 +880,10 @@ Services.Tests whole to 288/288 (173 s).
 
 **Discovered:** 2026-12-12 · **Status:** Open · **Severity:** Low (privacy)
 
+> **2026-12-13:** narrowed. The mail sender and the notification delivery no longer log the
+> recipient's address or the message body. The registration and sign-in paths this entry was
+> opened for still log an address in places; the entry stays open for those.
+
 `AuthService` logs `Registered new player {PlayerId} with email {Email}` at
 Information, and `MailKitEmailSender` logs the recipient on every send and failure.
 Container logs on the VM therefore hold players' addresses. `Security:EmailHashKey`

@@ -46,6 +46,20 @@ services:
       # never produce an account that signs in (DEF-018). SET TO true ONCE
       # Email__* SMTP settings are supplied, and before the first real launch.
       Auth__RequireEmailVerification: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
+      # Outgoing email. All unset means the site sends no email and says so
+      # (AuthOptions.CanSendEmail is false). To turn email on, set these as
+      # secrets on the GitHub `production` environment: SMTP_HOST,
+      # SMTP_USERNAME, SMTP_PASSWORD, EMAIL_FROM (and SMTP_PORT if not 587).
+      # EMAIL_FROM must be an address the mail provider lets this account
+      # send as. See docs/deployment.md, "Email".
+      Email__SmtpHost: ${SMTP_HOST:-}
+      Email__SmtpPort: ${SMTP_PORT:-587}
+      Email__SmtpUsername: ${SMTP_USERNAME:-}
+      Email__SmtpPassword: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM:-noreply@ninetynine.local}
+      # The address players reach the site at, for links in notification
+      # emails (a repository variable, PUBLIC_URL). Unset: no link.
+      Auth__PublicUrl: ${PUBLIC_URL:-}
       # Who triages feedback: player ids, comma-separated. Find one with
       #   docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-whoami <name>
       # and set the GitHub repository variable FEEDBACK_TRIAGERS. Empty means

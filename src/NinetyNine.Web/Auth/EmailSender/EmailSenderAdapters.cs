@@ -20,6 +20,9 @@ internal sealed class MailKitEmailSenderAdapter : ServicesIEmailSender
 
     public Task SendPasswordResetAsync(string toEmail, string displayName, string resetUrl, CancellationToken ct)
         => _inner.SendPasswordResetAsync(toEmail, displayName, resetUrl, ct);
+
+    public Task SendNoticeAsync(string toEmail, string displayName, string subject, string text, string? linkUrl, string? linkLabel, CancellationToken ct)
+        => _inner.SendNoticeAsync(toEmail, displayName, subject, text, linkUrl, linkLabel, ct);
 }
 
 internal sealed class ConsoleEmailSenderAdapter : ServicesIEmailSender
@@ -33,6 +36,9 @@ internal sealed class ConsoleEmailSenderAdapter : ServicesIEmailSender
 
     public Task SendPasswordResetAsync(string toEmail, string displayName, string resetUrl, CancellationToken ct)
         => _inner.SendPasswordResetAsync(toEmail, displayName, resetUrl, ct);
+
+    public Task SendNoticeAsync(string toEmail, string displayName, string subject, string text, string? linkUrl, string? linkLabel, CancellationToken ct)
+        => _inner.SendNoticeAsync(toEmail, displayName, subject, text, linkUrl, linkLabel, ct);
 }
 
 internal sealed class MockEmailSenderAdapter : ServicesIEmailSender
@@ -49,4 +55,7 @@ internal sealed class MockEmailSenderAdapter : ServicesIEmailSender
 
     public Task SendPasswordResetAsync(string toEmail, string displayName, string resetUrl, CancellationToken ct)
         => _inner.SendPasswordResetAsync(toEmail, displayName, resetUrl, ct);
+
+    public Task SendNoticeAsync(string toEmail, string displayName, string subject, string text, string? linkUrl, string? linkLabel, CancellationToken ct)
+        => _inner.SendNoticeAsync(toEmail, displayName, subject, text, linkUrl, linkLabel, ct);
 }

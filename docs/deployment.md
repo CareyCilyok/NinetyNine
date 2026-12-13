@@ -487,6 +487,46 @@ A match is removed whole when any of its players is removed or cleared, with eve
 it. Run it with `Seed__Mode=Beta` on the site, or the Development seed re-creates the mock
 roster at the next start.
 
+### Email
+
+The site sends email through any SMTP provider. Until one is configured it sends nothing, says
+so on the pages that would promise an email, and keeps everything in the app.
+
+**What is sent, once it is on**
+
+| Email | To | When |
+| --- | --- | --- |
+| Verify your address | the address given | registering, or "Send me a verification link" |
+| Reset your password | the account's address | the "Forgot password" page |
+| Your password was changed | a verified address | after any password change or reset |
+| A copy of a notification | a verified address, unless the player turned it off under Menu, Email | friend requests, community invitations, ownership transfers, feedback replies, updates and fixes, and new feedback for a triager |
+
+Notification emails are the same fixed sentence as the in-app notification plus a link; they
+never contain what a player typed. Email other than the verification link goes only to a
+**verified** address. A player verifies from Menu, Email.
+
+**To turn it on**
+
+1. Create an account with an SMTP provider and get its host, port, username and password.
+   The provider must allow sending from the address you choose (a verified sender, or a
+   domain you control).
+2. Set these as **secrets on the `production` environment** (Settings, Environments,
+   production): `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM`, and `SMTP_PORT`
+   if it is not 587 (465 uses TLS from the start; any other port uses STARTTLS).
+3. Set the repository **variable** `PUBLIC_URL` to the address players use, for example
+   `http://20.97.231.155`, so notification emails can link back. It is not a secret.
+4. Deploy (push, or run the Deploy workflow). The deploy writes the values to the VM's `.env`.
+5. Check: sign in, Menu, Email, "Send me a verification link". The email should arrive.
+
+**What does not change when it is on:** `Auth:RequireEmailVerification` stays off, so nobody
+is locked out for having an unverified address. The seeded friends' accounts have
+`@example.local` addresses, which cannot receive anything; each needs a real address on their
+profile before email reaches them.
+
+**Known limits:** links in emails use the address the request came in on, or `PUBLIC_URL`.
+While the site has no domain and no TLS (TD-2), that is a bare IP over HTTP, which some mail
+providers and spam filters distrust. The recipient's address is not written to the logs.
+
 ### Feedback (`--feedback-*`)
 
 Players flag things from the scoring screen's menu or the Feedback page. Whoever is listed as a

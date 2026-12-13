@@ -140,5 +140,8 @@ public class AuthServiceEmailFailureTests(MongoFixture fixture)
 
         public Task SendPasswordResetAsync(string toEmail, string displayName, string resetUrl,
             CancellationToken ct = default) => Task.FromException(Failure());
+
+        public Task SendNoticeAsync(string toEmail, string displayName, string subject, string text,
+            string? linkUrl, string? linkLabel, CancellationToken ct = default) => Task.FromException(Failure());
     }
 }

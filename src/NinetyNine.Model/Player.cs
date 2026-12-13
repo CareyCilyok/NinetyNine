@@ -31,6 +31,14 @@ public class Player
     public DateTime? PasswordChangedAt { get; set; }
 
     /// <summary>
+    /// Whether notifications are also sent to the player's email address.
+    /// On by default; email is only ever sent to a verified address, so this
+    /// has no effect until <see cref="EmailVerified"/> is true. A player
+    /// record stored before this existed reads as on.
+    /// </summary>
+    public bool EmailNotificationsEnabled { get; set; } = true;
+
+    /// <summary>
     /// Indicates whether the player has verified ownership of their email address.
     /// Initially <c>false</c>; set to <c>true</c> when the verification link is clicked.
     /// </summary>
