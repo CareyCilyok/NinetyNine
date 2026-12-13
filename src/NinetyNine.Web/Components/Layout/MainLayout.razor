@@ -10,6 +10,8 @@
     <Sidebar /> child component, which IS InteractiveServer.
 *@
 
+<PageTitle>NinetyNine</PageTitle>
+
 <div class="nn-layout">
 
     @* Skip-to-main — visually hidden, appears on focus (WCAG 2.4.1). *@
@@ -23,6 +25,31 @@
         <div class="nn-layout__content">
             @Body
         </div>
+
+        @* Phone tab bar. Plain links in the static layout, so it keeps working
+           when the Blazor circuit is down — the hamburger does not. *@
+        <AuthorizeView>
+            <Authorized>
+                <nav class="nn-tabbar" aria-label="Quick navigation">
+                    <NavLink class="nn-tabbar__link" href="play" Match="NavLinkMatch.Prefix">
+                        <img src="icons/phosphor/regular/plus.svg" alt="" class="nn-tabbar__icon" />
+                        <span>Play</span>
+                    </NavLink>
+                    <NavLink class="nn-tabbar__link" href="games" Match="NavLinkMatch.Prefix">
+                        <img src="icons/phosphor/regular/list.svg" alt="" class="nn-tabbar__icon" />
+                        <span>History</span>
+                    </NavLink>
+                    <NavLink class="nn-tabbar__link" href="stats/me" Match="NavLinkMatch.All">
+                        <img src="icons/phosphor/regular/chart-bar.svg" alt="" class="nn-tabbar__icon" />
+                        <span>Progress</span>
+                    </NavLink>
+                    <NavLink class="nn-tabbar__link" href="menu" Match="NavLinkMatch.All">
+                        <img src="icons/phosphor/regular/list.svg" alt="" class="nn-tabbar__icon" />
+                        <span>More</span>
+                    </NavLink>
+                </nav>
+            </Authorized>
+        </AuthorizeView>
 
         <footer class="nn-layout__footer">
             <small>

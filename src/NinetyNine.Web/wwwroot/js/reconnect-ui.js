@@ -56,9 +56,50 @@
         }).observe(modal, { attributes: true, attributeFilter: ["class"] });
     }
 
+    // The overlay covers the page, so it has to behave like a dialog: the page
+    // behind it goes inert and focus moves to the overlay's button. Without
+    // this, focus stayed on a control hidden behind the scrim and a keyboard
+    // user needed 21 Tabs to reach "Try again".
+    function manageDialog(modal) {
+        var shell = document.querySelector(".nn-layout");
+        var wasShown = false;
+        var restoreTo = null;
+
+        function sync() {
+            var shown = modal.classList.contains("components-reconnect-show") ||
+                        modal.classList.contains("components-reconnect-failed") ||
+                        modal.classList.contains("components-reconnect-rejected");
+
+            if (shown && !wasShown) {
+                restoreTo = document.activeElement;
+                modal.setAttribute("role", "alertdialog");
+                modal.setAttribute("aria-modal", "true");
+                modal.setAttribute("aria-label", "Connection");
+                modal.setAttribute("tabindex", "-1");
+                if (shell) shell.setAttribute("inert", "");
+            } else if (!shown && wasShown) {
+                if (shell) shell.removeAttribute("inert");
+                if (restoreTo && document.contains(restoreTo) && restoreTo.focus) restoreTo.focus();
+                restoreTo = null;
+            }
+
+            if (shown) {
+                // Focus the visible button if this state has one, else the panel.
+                var button = Array.prototype.filter.call(
+                    modal.querySelectorAll("[data-nn-reconnect-action]"),
+                    function (b) { return b.offsetParent !== null; })[0];
+                (button || modal).focus();
+            }
+            wasShown = shown;
+        }
+
+        new MutationObserver(sync).observe(modal, { attributes: true, attributeFilter: ["class"] });
+        sync();
+    }
+
     function init() {
         var modal = document.getElementById("components-reconnect-modal");
-        if (modal) watchModal(modal);
+        if (modal) { watchModal(modal); manageDialog(modal); }
 
         // A page that loaded and stayed connected clears the flag, so the next
         // expiry can reload again.

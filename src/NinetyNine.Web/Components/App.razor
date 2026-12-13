@@ -6,7 +6,8 @@
     <meta name="description" content="NinetyNine — Pool game scorekeeper" />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#141719" />
-    <title>NinetyNine</title>
+    @* No static <title>: it sat ahead of HeadOutlet's and won, so every page
+       was titled "NinetyNine". MainLayout supplies the default PageTitle. *@
     <base href="/" />
 
     @* Typefaces. theme.css has always named three font roles and the app
@@ -39,9 +40,9 @@
        The trigger in practice is not bad wifi — it is the phone locking.
        Screens sleep in 30-60 seconds and a player comes back after a rack,
        well past the stock DisconnectedCircuitRetentionPeriod. Completed
-       frames are already persisted server-side by RecordFrameAsync, so the
-       reassurance below is accurate: at most the current unfinished frame's
-       taps are lost, never the game.
+       frames are already persisted server-side by RecordFrameAsync, and the
+       scoring page mirrors the unfinished frame to localStorage, so nothing
+       entered is lost.
 
        Blazor toggles components-reconnect-{show,hide,failed,rejected} on this
        element; the CSS in app.css reveals the matching message. *@

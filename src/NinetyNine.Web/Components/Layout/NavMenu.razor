@@ -36,7 +36,58 @@
             <span class="nn-nav__label">Home</span>
         </NavLink>
     </li>
-
+    <li class="nn-nav__item">
+        <NavLink class="nn-nav__link"
+                 href="play"
+                 Match="NavLinkMatch.Prefix"
+                 @onclick="HandleNavigate">
+            <img src="icons/phosphor/regular/plus.svg"
+                 alt=""
+                 role="presentation"
+                 class="nn-nav__icon" />
+            @* "Play", not "New Game". The old label collided with the identical
+               "New Game" button on /games, one click away, which pointed at a
+               different route and created a different record type. There is one
+               front door now, and it is named for the verb. *@
+            <span class="nn-nav__label">Play</span>
+        </NavLink>
+    </li>
+    <li class="nn-nav__item">
+        <NavLink class="nn-nav__link"
+                 href="games"
+                 Match="NavLinkMatch.All"
+                 @onclick="HandleNavigate">
+            <img src="icons/phosphor/regular/list.svg"
+                 alt=""
+                 role="presentation"
+                 class="nn-nav__icon" />
+            <span class="nn-nav__label">History</span>
+        </NavLink>
+    </li>
+    <li class="nn-nav__item">
+        <NavLink class="nn-nav__link"
+                 href="stats"
+                 Match="NavLinkMatch.Prefix"
+                 @onclick="HandleNavigate">
+            <img src="icons/phosphor/regular/chart-bar.svg"
+                 alt=""
+                 role="presentation"
+                 class="nn-nav__icon" />
+            <span class="nn-nav__label">Stats</span>
+        </NavLink>
+    </li>
+    <li class="nn-nav__item">
+        <NavLink class="nn-nav__link"
+                 href="venues"
+                 Match="NavLinkMatch.Prefix"
+                 @onclick="HandleNavigate">
+            <img src="icons/phosphor/regular/map-pin.svg"
+                 alt=""
+                 role="presentation"
+                 class="nn-nav__icon" />
+            <span class="nn-nav__label">Venues</span>
+        </NavLink>
+    </li>
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
                  href="friends"
@@ -56,63 +107,6 @@
             }
         </NavLink>
     </li>
-
-    <li class="nn-nav__item">
-        <NavLink class="nn-nav__link"
-                 href="play"
-                 Match="NavLinkMatch.Prefix"
-                 @onclick="HandleNavigate">
-            <img src="icons/phosphor/regular/plus.svg"
-                 alt=""
-                 role="presentation"
-                 class="nn-nav__icon" />
-            @* "Play", not "New Game". The old label collided with the identical
-               "New Game" button on /games, one click away, which pointed at a
-               different route and created a different record type. There is one
-               front door now, and it is named for the verb. *@
-            <span class="nn-nav__label">Play</span>
-        </NavLink>
-    </li>
-
-    <li class="nn-nav__item">
-        <NavLink class="nn-nav__link"
-                 href="games"
-                 Match="NavLinkMatch.All"
-                 @onclick="HandleNavigate">
-            <img src="icons/phosphor/regular/list.svg"
-                 alt=""
-                 role="presentation"
-                 class="nn-nav__icon" />
-            <span class="nn-nav__label">History</span>
-        </NavLink>
-    </li>
-
-    <li class="nn-nav__item">
-        <NavLink class="nn-nav__link"
-                 href="stats"
-                 Match="NavLinkMatch.Prefix"
-                 @onclick="HandleNavigate">
-            <img src="icons/phosphor/regular/chart-bar.svg"
-                 alt=""
-                 role="presentation"
-                 class="nn-nav__icon" />
-            <span class="nn-nav__label">Stats</span>
-        </NavLink>
-    </li>
-
-    <li class="nn-nav__item">
-        <NavLink class="nn-nav__link"
-                 href="venues"
-                 Match="NavLinkMatch.Prefix"
-                 @onclick="HandleNavigate">
-            <img src="icons/phosphor/regular/map-pin.svg"
-                 alt=""
-                 role="presentation"
-                 class="nn-nav__icon" />
-            <span class="nn-nav__label">Venues</span>
-        </NavLink>
-    </li>
-
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
                  href="communities"
@@ -125,7 +119,18 @@
             <span class="nn-nav__label">Communities</span>
         </NavLink>
     </li>
-
+    <li class="nn-nav__item">
+        <NavLink class="nn-nav__link"
+                 href="players/browse"
+                 Match="NavLinkMatch.All"
+                 @onclick="HandleNavigate">
+            <img src="icons/phosphor/regular/users-three.svg"
+                 alt=""
+                 role="presentation"
+                 class="nn-nav__icon" />
+            <span class="nn-nav__label">Browse players</span>
+        </NavLink>
+    </li>
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
                  href="notifications"
@@ -145,7 +150,6 @@
             </span>
         </NavLink>
     </li>
-
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
                  href="players/me"
@@ -158,20 +162,6 @@
             <span class="nn-nav__label">Profile</span>
         </NavLink>
     </li>
-
-    <li class="nn-nav__item">
-        <NavLink class="nn-nav__link"
-                 href="players/browse"
-                 Match="NavLinkMatch.All"
-                 @onclick="HandleNavigate">
-            <img src="icons/phosphor/regular/users-three.svg"
-                 alt=""
-                 role="presentation"
-                 class="nn-nav__icon" />
-            <span class="nn-nav__label">Browse players</span>
-        </NavLink>
-    </li>
-
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
                  href="about"

@@ -1,0 +1,38 @@
+@page "/menu"
+@attribute [Authorize]
+
+@*
+    Menu — every destination on one static page. This is where the phone tab
+    bar's "More" goes. It needs no Blazor circuit, so navigation still works
+    after a phone lock has dropped the connection.
+*@
+
+<PageTitle>Menu &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-menu">
+    <h1 class="nn-menu__title">Menu</h1>
+
+    <h2 class="nn-menu__group">Play</h2>
+    <ul class="nn-menu__list">
+        <li><a href="/play">Start or resume a game</a></li>
+        <li><a href="/games">History</a></li>
+        <li><a href="/stats/me">Progress</a></li>
+        <li><a href="/stats">Leaderboard</a></li>
+        <li><a href="/venues">Venues</a></li>
+    </ul>
+
+    <h2 class="nn-menu__group">People</h2>
+    <ul class="nn-menu__list">
+        <li><a href="/friends">Friends</a></li>
+        <li><a href="/communities">Communities</a></li>
+        <li><a href="/players/browse">Browse players</a></li>
+        <li><a href="/notifications">Notifications</a></li>
+    </ul>
+
+    <h2 class="nn-menu__group">You</h2>
+    <ul class="nn-menu__list">
+        <li><a href="/players/me">Profile</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/">Home</a></li>
+    </ul>
+</div>

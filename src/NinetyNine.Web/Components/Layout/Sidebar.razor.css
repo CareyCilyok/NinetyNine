@@ -39,11 +39,18 @@
     position: fixed;
     inset: 0 auto 0 0;
     transform: translateX(-100%);
-    transition: transform var(--nn-transition-base);
+    /* visibility:hidden takes the closed drawer out of the tab order and the
+       accessibility tree; sliding it off-screen alone left 14 invisible tab
+       stops ahead of the page. The delay keeps it visible while it slides out. */
+    visibility: hidden;
+    transition: transform var(--nn-transition-base),
+                visibility 0s linear var(--nn-transition-base);
 }
 
 .nn-sidebar--open {
     transform: translateX(0);
+    visibility: visible;
+    transition: transform var(--nn-transition-base), visibility 0s;
 }
 
 /* -------------------------------------------------------------------
@@ -184,6 +191,7 @@
         height: 100dvh;
         width: 200px;
         transform: none;
+        visibility: visible;
         transition: none;
     }
 
