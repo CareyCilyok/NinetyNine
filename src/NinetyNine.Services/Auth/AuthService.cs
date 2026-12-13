@@ -20,6 +20,13 @@ public sealed partial class AuthService : IAuthService
     private const int DisplayNameMinLength = 2;
     private const int DisplayNameMaxLength = 32;
 
+    /// <summary>
+    /// The one message for every refused registration — bad format, email
+    /// taken, or name taken — so the response never reveals which it was.
+    /// </summary>
+    public const string RegistrationRefused =
+        "That email or display name can't be used. If you already have an account, sign in instead.";
+
     // Lockout policy constants
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
@@ -91,14 +98,14 @@ public sealed partial class AuthService : IAuthService
         if (!new EmailAddressAttribute().IsValid(normalizedEmail))
         {
             _logger.LogWarning("Registration rejected: invalid email format (normalized).");
-            return AuthResult<Player>.Fail("Email or display name is invalid.");
+            return AuthResult<Player>.Fail(RegistrationRefused);
         }
 
         // Validate display name format.
         if (string.IsNullOrWhiteSpace(displayName) || !DisplayNameRegex().IsMatch(displayName))
         {
             _logger.LogWarning("Registration rejected: display name failed format validation.");
-            return AuthResult<Player>.Fail("Email or display name is invalid.");
+            return AuthResult<Player>.Fail(RegistrationRefused);
         }
 
         // Validate passwords match before hitting the complexity rules.
@@ -122,7 +129,7 @@ public sealed partial class AuthService : IAuthService
             _logger.LogWarning(
                 "Registration rejected: email or display name already in use (email={EmailTaken}, name={NameTaken}).",
                 emailTaken, nameTaken);
-            return AuthResult<Player>.Fail("Email or display name is invalid.");
+            return AuthResult<Player>.Fail(RegistrationRefused);
         }
 
         // Hash the password. Pass a stub Player — PasswordHasher<T> PBKDF2 implementation
@@ -185,13 +192,7 @@ public sealed partial class AuthService : IAuthService
         // Dispatch by '@'. Email branch normalizes to lowercase (matches
         // registration); display-name branch preserves case (matches the
         // case-sensitive unique-name guarantee in PlayerRepository).
-        Player? player = null;
-        if (input.Length > 0)
-        {
-            player = input.Contains('@')
-                ? await _playerRepository.GetByEmailAsync(input.ToLowerInvariant(), ct)
-                : await _playerRepository.GetByDisplayNameAsync(input, ct);
-        }
+        var player = input.Length > 0 ? await FindByIdentifierAsync(input, ct) : null;
 
         // Timing guard: even when the player is not found, execute a dummy hash verification
         // so the response time is indistinguishable from a real failed verification.
@@ -370,6 +371,86 @@ public sealed partial class AuthService : IAuthService
     }
 
     /// <summary>
+    /// Finds a player by what they typed at sign-in: an email (contains '@',
+    /// matched lower-cased) or a display name. A display name is matched
+    /// exactly first; failing that, ignoring case when exactly one account
+    /// matches — a phone keyboard capitalises the first letter, and a correct
+    /// name typed that way used to fail and count toward the lockout.
+    /// </summary>
+    private async Task<Player?> FindByIdentifierAsync(string input, CancellationToken ct)
+    {
+        if (input.Contains('@'))
+            return await _playerRepository.GetByEmailAsync(input.ToLowerInvariant(), ct);
+
+        var exact = await _playerRepository.GetByDisplayNameAsync(input, ct);
+        if (exact is not null) return exact;
+
+        var loose = await _playerRepository.FindByDisplayNameIgnoreCaseAsync(input, ct);
+        return loose.Count == 1 ? loose[0] : null;
+    }
+
+    /// <inheritdoc />
+    public async Task<AuthResult> ChangePasswordAsync(
+        Guid playerId,
+        string currentPassword,
+        string newPassword,
+        CancellationToken ct = default)
+    {
+        var player = await _playerRepository.GetByIdAsync(playerId, ct);
+        if (player is null)
+            return AuthResult.Fail("Account not found.");
+
+        var verify = _passwordHasher.VerifyHashedPassword(player, player.PasswordHash, currentPassword ?? "");
+        if (verify == PasswordVerificationResult.Failed)
+        {
+            _logger.LogWarning("Password change refused for player {PlayerId}: current password wrong.", playerId);
+            return AuthResult.Fail("Your current password isn't right.");
+        }
+
+        var errors = PasswordValidator.Validate(newPassword);
+        if (errors.Count > 0)
+            return AuthResult.Fail(string.Join(" ", errors));
+
+        if (newPassword == currentPassword)
+            return AuthResult.Fail("The new password must be different from the current one.");
+
+        SetPassword(player, newPassword);
+        await _playerRepository.UpdateAsync(player, ct);
+
+        _logger.LogInformation("Player {PlayerId} changed their password.", playerId);
+        return AuthResult.Ok();
+    }
+
+    /// <inheritdoc />
+    public async Task<AuthResult<string>> IssueTemporaryPasswordAsync(
+        string emailOrDisplayName,
+        CancellationToken ct = default)
+    {
+        var input = emailOrDisplayName?.Trim() ?? "";
+        var player = input.Length > 0 ? await FindByIdentifierAsync(input, ct) : null;
+        if (player is null)
+            return AuthResult<string>.Fail($"No single account matches '{input}'.");
+
+        var temporary = TemporaryPassword.Generate();
+        SetPassword(player, temporary);
+        await _playerRepository.UpdateAsync(player, ct);
+
+        _logger.LogWarning("A temporary password was issued for player {PlayerId}.", player.PlayerId);
+        return AuthResult<string>.Ok(temporary);
+    }
+
+    /// <summary>Hashes and stores a new password and clears everything a stale one could leave behind.</summary>
+    private void SetPassword(Player player, string password)
+    {
+        player.PasswordHash = _passwordHasher.HashPassword(player, password);
+        player.PasswordChangedAt = _timeProvider.GetUtcNow().UtcDateTime;
+        player.PasswordResetToken = null;
+        player.PasswordResetTokenExpiresAt = null;
+        player.FailedLoginAttempts = 0;
+        player.LockedOutUntil = null;
+    }
+
+    /// <summary>
     /// Sends one transactional email, converting a delivery failure into a
     /// <c>false</c> result instead of an exception. Every caller has already
     /// written to the database by the time it sends, so an exception escaping
@@ -378,6 +459,16 @@ public sealed partial class AuthService : IAuthService
     /// </summary>
     private async Task<bool> TrySendEmailAsync(Func<Task> send, string purpose, Guid playerId)
     {
+        // A deployment with no mail provider: don't attempt a send that can
+        // only fail and log an error for every registration.
+        if (!_options.CanSendEmail)
+        {
+            _logger.LogInformation(
+                "Skipped {Purpose} email for player {PlayerId}: this deployment cannot send email.",
+                purpose, playerId);
+            return false;
+        }
+
         try
         {
             await send();
@@ -427,9 +518,7 @@ public sealed partial class AuthService : IAuthService
             return AuthResult.Fail("Invalid or expired reset link.");
         }
 
-        player.PasswordHash = _passwordHasher.HashPassword(player, newPassword);
-        player.PasswordResetToken = null;
-        player.PasswordResetTokenExpiresAt = null;
+        SetPassword(player, newPassword);
 
         await _playerRepository.UpdateAsync(player, ct);
 

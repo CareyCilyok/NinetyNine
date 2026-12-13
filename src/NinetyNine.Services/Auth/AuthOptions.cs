@@ -22,4 +22,13 @@ public sealed class AuthOptions
     /// </para>
     /// </summary>
     public bool RequireEmailVerification { get; set; } = true;
+
+    /// <summary>
+    /// Whether this deployment can deliver email at all. Set by the host from
+    /// the email configuration (false when the provider is SMTP and no host is
+    /// configured), not from the <c>Auth</c> section. Pages use it to tell the
+    /// truth: without it, "we sent you a link" is shown for mail that can
+    /// never arrive.
+    /// </summary>
+    public bool CanSendEmail { get; set; } = true;
 }

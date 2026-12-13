@@ -63,7 +63,7 @@ public class AuthServiceEmailFailureTests(MongoFixture fixture)
         await svc.RegisterAsync(email, name, ValidPassword, ValidPassword, BaseUrl);
         var second = await svc.RegisterAsync(email, name, ValidPassword, ValidPassword, BaseUrl);
 
-        second.ErrorMessage.Should().NotBe("Email or display name is invalid.",
+        second.ErrorMessage.Should().NotBe(AuthService.RegistrationRefused,
             "the first attempt's rollback must free both the email and the display name");
     }
 

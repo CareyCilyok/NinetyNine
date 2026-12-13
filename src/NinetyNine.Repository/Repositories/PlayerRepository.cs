@@ -87,6 +87,17 @@ public sealed class PlayerRepository(INinetyNineDbContext context, ILogger<Playe
         return await _collection.Find(filter).FirstOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Player>> FindByDisplayNameIgnoreCaseAsync(
+        string displayName, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+
+        var pattern = "^" + System.Text.RegularExpressions.Regex.Escape(displayName) + "$";
+        var filter = Builders<Player>.Filter.Regex(
+            p => p.DisplayName, new MongoDB.Bson.BsonRegularExpression(pattern, "i"));
+        return await _collection.Find(filter).Limit(2).ToListAsync(ct);
+    }
+
     public async Task<bool> DisplayNameExistsAsync(string displayName, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);

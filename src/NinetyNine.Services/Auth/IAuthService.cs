@@ -111,4 +111,25 @@ public interface IAuthService
         string newPassword,
         string confirmPassword,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Changes a signed-in player's password. The current password must be
+    /// supplied and correct; the new one must satisfy <see cref="PasswordValidator"/>
+    /// and differ from the current one.
+    /// </summary>
+    Task<AuthResult> ChangePasswordAsync(
+        Guid playerId,
+        string currentPassword,
+        string newPassword,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Owner tool: gives an account a freshly generated temporary password and
+    /// clears any lockout, for a player who cannot get in and cannot be sent a
+    /// reset email. Returns the temporary password; it is not stored or logged.
+    /// Run from the host with <c>--reset-password &lt;name-or-email&gt;</c>.
+    /// </summary>
+    Task<AuthResult<string>> IssueTemporaryPasswordAsync(
+        string emailOrDisplayName,
+        CancellationToken ct = default);
 }

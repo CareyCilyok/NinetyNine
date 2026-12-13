@@ -4,6 +4,7 @@
 @inject IAuthService AuthService
 @inject NavigationManager Navigation
 @inject ILogger<ResendVerification> Logger
+@inject Microsoft.Extensions.Options.IOptions<AuthOptions> AuthOptions
 
 <PageTitle>Resend verification email &mdash; NinetyNine</PageTitle>
 
@@ -20,7 +21,16 @@
             <div class="alert alert-success" role="alert">@_successMessage</div>
         }
 
-        @if (!_submitted)
+        @if (!CanResend)
+        {
+            <div class="alert alert-info" role="status">
+                @(AuthOptions.Value.RequireEmailVerification
+                    ? "This site can't send email yet, so a verification link isn't available. Ask the person who invited you for help."
+                    : "This site doesn't ask you to verify your email. You can sign in as soon as you have an account.")
+            </div>
+        }
+
+        @if (!_submitted && CanResend)
         {
             <EditForm Model="_model" method="post" OnValidSubmit="HandleSubmitAsync" FormName="resend-verification">
                 @* AntiforgeryToken auto-injected by Blazor SSR form handler.
@@ -62,6 +72,8 @@
     private string _successMessage = "";
     private bool _isSubmitting;
     private bool _submitted;
+
+    private bool CanResend => AuthOptions.Value.RequireEmailVerification && AuthOptions.Value.CanSendEmail;
 
     private async Task HandleSubmitAsync()
     {

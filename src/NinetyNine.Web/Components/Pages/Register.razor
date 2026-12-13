@@ -3,6 +3,8 @@
 @inject IPlayerService PlayerService
 @inject NavigationManager Navigation
 @inject ILogger<Register> Logger
+@inject IHttpContextAccessor HttpContextAccessor
+@using NinetyNine.Web.Auth
 @inject Microsoft.Extensions.Options.IOptions<AuthOptions> AuthOptions
 @using System.ComponentModel.DataAnnotations
 @using NinetyNine.Services.Auth
@@ -76,13 +78,17 @@
 
                 <div class="form-group">
                     <label class="form-label" for="password">Password</label>
-                    <InputText id="password" type="password"
-                               class="form-control"
-                               @bind-Value="_model.Password"
-                               autocomplete="new-password" required
-                               aria-describedby="password-hint" />
+                    <div class="nn-password-field">
+                        <InputText id="password" type="password"
+                                   class="form-control"
+                                   @bind-Value="_model.Password"
+                                   autocomplete="new-password" required
+                                   aria-describedby="password-hint" />
+                        <button type="button" class="nn-password-field__toggle"
+                                data-nn-toggle-password="password" aria-pressed="false">Show</button>
+                    </div>
                     <div id="password-hint" class="form-text">
-                        At least 10 characters with uppercase, lowercase, digit, and symbol.
+                        At least 10 characters, with an uppercase letter, a lowercase letter, a digit and a symbol.
                     </div>
                     <ValidationMessage For="() => _model.Password" />
                 </div>
@@ -126,6 +132,7 @@
 
     private async Task HandleSubmitAsync()
     {
+        var signedIn = false;
         _isSubmitting = true;
         _errorMessage = "";
         _nameSuggestions = [];
@@ -151,22 +158,42 @@
                 _model.Password, // confirm = password (field removed per S7.1)
                 verifyUrlBase);
 
-            if (result.Success)
+            if (result.Success && result.Value is not null)
             {
-                _successMessage = AuthOptions.Value.RequireEmailVerification
-                    ? "Account created. Check your email to verify your account before signing in."
-                    : "Account created. You can sign in now.";
+                if (AuthOptions.Value.RequireEmailVerification)
+                {
+                    _successMessage = "Account created. Check your email to verify your account before signing in.";
+                }
+                else if (HttpContextAccessor.HttpContext is { } http)
+                {
+                    // No verification step stands between a new player and a
+                    // game, so sign them in and go straight to Play instead of
+                    // making them type the password they just chose a second time.
+                    await AuthEndpoints.SignInPlayerAsync(http, result.Value);
+                    signedIn = true;
+                }
+                else
+                {
+                    _successMessage = "Account created. You can sign in now.";
+                }
             }
             else
             {
                 _errorMessage = result.ErrorMessage ?? "Registration failed. Please try again.";
-                Logger.LogInformation("Registration failed for {Email}: {Error}", _model.Email, result.ErrorMessage);
+                Logger.LogInformation("Registration failed: {Error}", result.ErrorMessage);
             }
         }
         finally
         {
             _isSubmitting = false;
+            // Never send the typed password back in the response.
+            _model.Password = "";
         }
+
+        // Outside the try: NavigateTo signals the redirect with an exception
+        // in static SSR, and it must escape.
+        if (signedIn)
+            Navigation.NavigateTo("/play", forceLoad: true);
     }
 
     private static List<string> GenerateNameSuggestions(string preferred)

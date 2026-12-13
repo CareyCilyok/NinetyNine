@@ -466,7 +466,7 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-030. Open: **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-033. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`) and **DEF-021** (player emails in production logs), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden) and the unfixed half of **DEF-029** (`MatchService`
 does not verify the caller). The UX review backlog is in
@@ -478,7 +478,12 @@ transitive 10.0.13 — see DEF-016's resolution before removing it.
 
 **Production has no SMTP provider** (DEF-018). The closed beta runs with
 `Auth:RequireEmailVerification=false` (set in `docker-compose.yml`), so self-registered
-accounts sign in unverified and password reset sends nothing. Before a public launch:
+accounts sign in unverified and password reset sends nothing. `AuthOptions.CanSendEmail` is
+false there, and the pages say so. Players change their own password at `/settings/password`;
+a locked-out player gets a temporary one from the owner:
+`docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --reset-password <name-or-email>`.
+The seeder stops re-asserting the dev password on a seeded tester once
+`Player.PasswordChangedAt` is set. Before a public launch:
 supply `Email__*` SMTP settings and set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — production seeds the beta with the public dev password — is an
 accepted risk while the app is a closed pre-alpha beta: production deliberately runs
 `Seed:Mode=Development`, because that is how beta testers are created and added. Don't

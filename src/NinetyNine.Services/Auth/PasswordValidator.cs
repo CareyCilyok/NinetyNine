@@ -7,7 +7,6 @@ namespace NinetyNine.Services.Auth;
 public static class PasswordValidator
 {
     private const int MinimumLength = 10;
-    private const string RequiredSymbols = "!@#$%^&*";
 
     /// <summary>
     /// Validates <paramref name="password"/> against the application password policy.
@@ -43,8 +42,11 @@ public static class PasswordValidator
         if (string.IsNullOrEmpty(password) || !password.Any(char.IsDigit))
             errors.Add("Password must contain a digit.");
 
-        if (string.IsNullOrEmpty(password) || !password.Any(c => RequiredSymbols.Contains(c)))
-            errors.Add("Password must contain a symbol (!@#$%^&*).");
+        // Any character that is not a letter or a digit counts. The rule used to
+        // accept only !@#$%^&* while every hint said "a symbol", so a password
+        // like "Abcdefgh12-?" was rejected with no way to guess why.
+        if (string.IsNullOrEmpty(password) || !password.Any(c => !char.IsLetterOrDigit(c)))
+            errors.Add("Password must contain a symbol, such as - ! ? or #.");
 
         return errors;
     }

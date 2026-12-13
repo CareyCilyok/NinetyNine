@@ -79,15 +79,27 @@ public class PasswordValidatorTests
 
     // ── Symbol rule ───────────────────────────────────────────────────────────
 
+    // Any non-alphanumeric character is a symbol. The rule used to accept only
+    // !@#$%^&* while the hints said "a symbol", so these were rejected.
     [Theory]
-    [InlineData("Test1234?a", '?')]   // '?' is not in the allowed set !@#$%^&*
-    [InlineData("Test1234.a", '.')]   // '.' not in allowed set
-    [InlineData("Test1234 a", ' ')]   // space not in allowed set
-    public void Validate_SymbolNotInAllowedSet_ReturnsSymbolError(string password, char symbol)
+    [InlineData("Test1234?a", '?')]
+    [InlineData("Test1234.a", '.')]
+    [InlineData("Test1234-a", '-')]
+    [InlineData("Test1234 a", ' ')]
+    public void Validate_AnyNonAlphanumericCharacter_CountsAsASymbol(string password, char symbol)
     {
         var errors = PasswordValidator.Validate(password);
-        errors.Should().Contain(e => e.Contains("symbol"),
-            because: $"'{symbol}' is not in the required symbol set !@#$%^&*");
+        errors.Should().BeEmpty(because: $"'{symbol}' is not a letter or a digit");
+    }
+
+    [Fact]
+    public void TemporaryPassword_AlwaysSatisfiesTheRules()
+    {
+        for (int i = 0; i < 200; i++)
+        {
+            var temp = TemporaryPassword.Generate();
+            PasswordValidator.Validate(temp).Should().BeEmpty($"generated '{temp}'");
+        }
     }
 
     [Theory]

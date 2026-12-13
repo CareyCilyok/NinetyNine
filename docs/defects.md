@@ -994,3 +994,61 @@ offers "Race to" / "Best of" (`SequentialFormatsEnabled = false`); existing sequ
 matches are untouched. Fix with the match-play migration in
 `docs/design/ux-review-2026-12/07-match-play-and-history.md`, or drop the formats (the
 pool-domain reviewer does not know "race to N rounds" as a real format for 99).
+
+
+---
+
+## DEF-031 — No password could ever be changed
+
+**Discovered:** 2026-12-12 (UX review pass 2, account) · **Status:** Fixed · **Severity:** High
+
+There was no change-password page, and the only other path — the emailed reset link —
+cannot work on a deployment with no mail provider. Seeded testers were stuck on the
+published development password (DEF-015), and a self-registered player who forgot
+theirs had no way back.
+
+**Fix:**
+- `/settings/password` (Menu → Change password, and the user menu):
+  `IAuthService.ChangePasswordAsync` requires the current password.
+- `Player.PasswordChangedAt`. The seeder's "re-assert the dev password" pass now skips a
+  seeded tester who has set their own, so the change survives a deploy. This narrows
+  DEF-015: a tester can leave the published password behind.
+- Owner tool for a locked-out player, since no reset email can be sent:
+  `docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --reset-password <name-or-email>`
+  prints a temporary password once and exits (`IssueTemporaryPasswordAsync`).
+
+## DEF-032 — `/verify-email` returned 500 on every request
+
+**Discovered:** 2026-12-12 (pass 2) · **Status:** Fixed · **Severity:** High, latent (no mail is sent on the beta)
+
+`Components/Pages/VerifyEmail.razor` and a minimal-API `MapGet("/verify-email")` in
+`AuthEndpoints.cs` both claimed the route (`AmbiguousMatchException`). The endpoint is
+removed; the page handles it.
+
+## DEF-033 — Sign-in redirected to an unvalidated `ReturnUrl`
+
+**Discovered:** 2026-12-12 (pass 2) · **Status:** Fixed · **Severity:** Medium (open redirect)
+
+`Login.razor` passed `ReturnUrl` straight to `NavigateTo`, so a crafted sign-in link
+could send a freshly signed-in player to another site. `Login.SafeReturnUrl` accepts
+only a path on this site. `LoginReturnUrlTests`.
+
+## Account fixes shipped with DEF-031 … 033 (2026-12-12)
+
+- Pages no longer promise mail that cannot arrive: `AuthOptions.CanSendEmail` (false when
+  the provider is SMTP with no host). Forgot-password explains the temporary-password
+  route instead of offering a form; the "Resend verification email" links are hidden
+  where verification is off or mail cannot be sent; no send is attempted or logged as an
+  error.
+- Registering with verification off signs the player in and lands on `/play`.
+- Sign-in by display name ignores case when exactly one account matches (a phone
+  capitalises the first letter; that used to fail and count toward the lockout). The
+  field has `autocapitalize="none"`.
+- Typed passwords are no longer echoed back in the page after a failed submit.
+- The password rule accepts any non-alphanumeric character as the symbol; it used to
+  accept only `!@#$%^&*` while every hint said "a symbol".
+- One message for every refused registration (`AuthService.RegistrationRefused`); a
+  taken display name on profile edit now says so.
+- Show/Hide on password fields (`wwwroot/js/password-toggle.js`).
+- "Redirecting to sign in…" on verify and reset never redirected; the pages now say what
+  to do next.

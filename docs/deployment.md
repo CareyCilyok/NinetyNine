@@ -435,6 +435,26 @@ Expected: structured JSON log lines, no `ERROR` or `CRITICAL` entries, no MongoD
 
 ## Part 8: Operations and Troubleshooting
 
+### Resetting a player's password
+
+The beta has no mail provider, so the "forgot password" page cannot send a link. A
+signed-in player changes their own password under **Menu → Change password**
+(`/settings/password`). For a player who cannot sign in, issue a temporary password
+from the VM:
+
+```bash
+ssh ninetynine-prod
+```
+
+```bash
+docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --reset-password Weatherby66
+```
+
+It accepts a display name or an email address, prints the temporary password once
+(it is not logged or stored in clear), clears any lockout, and exits without starting
+a second web server. Pass the password to the player and ask them to change it after
+signing in.
+
 ### Day-to-day commands
 
 All commands assume you are SSH'd into the VM and in `/opt/ninetynine/`.

@@ -23,6 +23,13 @@ public interface IPlayerRepository
 
     Task<Player?> GetByIdAsync(Guid playerId, CancellationToken ct = default);
     Task<Player?> GetByDisplayNameAsync(string displayName, CancellationToken ct = default);
+
+    /// <summary>
+    /// Players whose display name matches ignoring case (at most two are
+    /// returned: enough to tell "exactly one" from "ambiguous"). Display names
+    /// are unique case-sensitively, so "Carey" and "carey" can both exist.
+    /// </summary>
+    Task<IReadOnlyList<Player>> FindByDisplayNameIgnoreCaseAsync(string displayName, CancellationToken ct = default);
     Task<bool> DisplayNameExistsAsync(string displayName, CancellationToken ct = default);
     Task<IReadOnlyList<Player>> SearchAsync(string query, int limit, CancellationToken ct = default);
     Task CreateAsync(Player player, CancellationToken ct = default);

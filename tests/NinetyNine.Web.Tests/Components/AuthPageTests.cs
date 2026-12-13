@@ -68,6 +68,14 @@ public class AuthPageTests : BunitContext
         public Task<AuthResult> ResendVerificationAsync(
             string email, string verifyUrlBase, CancellationToken ct = default)
             => Task.FromResult(ResendResponses.TryDequeue(out var r) ? r : AuthResult.Ok());
+
+        public Task<AuthResult> ChangePasswordAsync(
+            Guid playerId, string currentPassword, string newPassword, CancellationToken ct = default)
+            => Task.FromResult(AuthResult.Ok());
+
+        public Task<AuthResult<string>> IssueTemporaryPasswordAsync(
+            string emailOrDisplayName, CancellationToken ct = default)
+            => Task.FromResult(AuthResult<string>.Fail("not used"));
     }
 
     private sealed class StubPlayerRepository : IPlayerRepository
@@ -86,6 +94,8 @@ public class AuthPageTests : BunitContext
             => Task.FromResult<Player?>(null);
         public Task<bool> DisplayNameExistsAsync(string displayName, CancellationToken ct = default)
             => Task.FromResult(false);
+        public Task<IReadOnlyList<Player>> FindByDisplayNameIgnoreCaseAsync(string displayName, CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<Player>>([]);
         public Task<IReadOnlyList<Player>> SearchAsync(string query, int limit, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Player>>(Array.Empty<Player>());
         public Task CreateAsync(Player player, CancellationToken ct = default) => Task.CompletedTask;

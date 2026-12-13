@@ -647,9 +647,15 @@ public sealed partial class DataSeeder(
             // password so the documented Test1234!a credential always works.
             // Costs one PBKDF2 verify per beta account per startup (~100ms
             // each on the live VM); steady-state runs do no writes.
+            //
+            // ...unless the tester has set their own password (PasswordChangedAt):
+            // then it is theirs, and resetting it on every deploy would make
+            // "change password" a lie for exactly the accounts whose default
+            // password is published.
             if (string.IsNullOrEmpty(player.PasswordHash) ||
-                passwordHasher.VerifyHashedPassword(player, player.PasswordHash, DevPassword)
-                    == PasswordVerificationResult.Failed)
+                (player.PasswordChangedAt is null &&
+                 passwordHasher.VerifyHashedPassword(player, player.PasswordHash, DevPassword)
+                    == PasswordVerificationResult.Failed))
             {
                 player.PasswordHash = passwordHasher.HashPassword(player, DevPassword);
                 changed = true;

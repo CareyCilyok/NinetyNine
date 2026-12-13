@@ -22,6 +22,15 @@ public class Player
     public string PasswordHash { get; set; } = "";
 
     /// <summary>
+    /// When the player last set their own password (change, reset, or an
+    /// owner-issued temporary one). <c>null</c> means the password has never
+    /// been changed since the account was created. The data seeder re-asserts
+    /// the shared development password on seeded beta accounts only while this
+    /// is <c>null</c>, so a tester who chooses their own password keeps it.
+    /// </summary>
+    public DateTime? PasswordChangedAt { get; set; }
+
+    /// <summary>
     /// Indicates whether the player has verified ownership of their email address.
     /// Initially <c>false</c>; set to <c>true</c> when the verification link is clicked.
     /// </summary>

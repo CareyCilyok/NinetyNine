@@ -59,12 +59,7 @@
 
             if (result.Success)
             {
-                _successMessage = "Your email has been verified. Redirecting to sign in\u2026";
-                _ = Task.Run(async () =>
-                {
-                    await Task.Delay(2000);
-                    await InvokeAsync(() => Navigation.NavigateTo("/login?verified=1", forceLoad: false));
-                });
+                _successMessage = "Your email has been verified. You can sign in now.";
             }
             else
             {

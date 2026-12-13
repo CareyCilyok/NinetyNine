@@ -38,6 +38,119 @@ public class AuthServiceTests(MongoFixture fixture)
     private static string UniqueName(string prefix = "Player")
         => $"{prefix}{Guid.NewGuid():N}"[..16]; // max 16 chars, alphanumeric
 
+    // ── Change password / temporary password / forgiving sign-in ──────────────
+
+    private const string NewPassword = "Brand-new-Pass9";
+
+    private static async Task<Player> RegisterVerified(AuthService svc, IPlayerRepository repo, string name)
+    {
+        var email = UniqueEmail(name.ToLowerInvariant());
+        var result = await svc.RegisterAsync(email, name, ValidPassword, ValidPassword, VerifyBase);
+        var player = result.Value!;
+        player.EmailVerified = true;
+        await repo.UpdateAsync(player);
+        return player;
+    }
+
+    [Fact]
+    public async Task ChangePassword_CorrectCurrent_SwapsThePasswordAndStampsIt()
+    {
+        var (svc, repo, _) = CreateSut();
+        var player = await RegisterVerified(svc, repo, UniqueName("Chg"));
+
+        var result = await svc.ChangePasswordAsync(player.PlayerId, ValidPassword, NewPassword);
+
+        result.Success.Should().BeTrue();
+        (await svc.LoginAsync(player.EmailAddress, NewPassword)).Success.Should().BeTrue();
+        (await svc.LoginAsync(player.EmailAddress, ValidPassword)).Success.Should().BeFalse();
+        (await repo.GetByIdAsync(player.PlayerId))!.PasswordChangedAt.Should().NotBeNull(
+            "the seeder leaves a self-chosen password alone only when this is set");
+    }
+
+    [Fact]
+    public async Task ChangePassword_WrongCurrent_IsRefusedAndChangesNothing()
+    {
+        var (svc, repo, _) = CreateSut();
+        var player = await RegisterVerified(svc, repo, UniqueName("Chg"));
+
+        var result = await svc.ChangePasswordAsync(player.PlayerId, "Not-the-password1", NewPassword);
+
+        result.Success.Should().BeFalse();
+        (await svc.LoginAsync(player.EmailAddress, ValidPassword)).Success.Should().BeTrue();
+        (await repo.GetByIdAsync(player.PlayerId))!.PasswordChangedAt.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("short1!A")]          // too short
+    [InlineData("alllowercase12!")]   // no uppercase
+    public async Task ChangePassword_WeakNewPassword_IsRefused(string weak)
+    {
+        var (svc, repo, _) = CreateSut();
+        var player = await RegisterVerified(svc, repo, UniqueName("Chg"));
+
+        (await svc.ChangePasswordAsync(player.PlayerId, ValidPassword, weak)).Success.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ChangePassword_SameAsCurrent_IsRefused()
+    {
+        var (svc, repo, _) = CreateSut();
+        var player = await RegisterVerified(svc, repo, UniqueName("Chg"));
+
+        (await svc.ChangePasswordAsync(player.PlayerId, ValidPassword, ValidPassword)).Success.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task IssueTemporaryPassword_LetsALockedOutPlayerBackIn()
+    {
+        var (svc, repo, _) = CreateSut();
+        var player = await RegisterVerified(svc, repo, UniqueName("Tmp"));
+        for (int i = 0; i < 5; i++) await svc.LoginAsync(player.EmailAddress, "Wrong-password-1");
+        (await svc.LoginAsync(player.EmailAddress, ValidPassword)).Success.Should().BeFalse("locked out");
+
+        var issued = await svc.IssueTemporaryPasswordAsync(player.DisplayName);
+
+        issued.Success.Should().BeTrue();
+        PasswordValidator.Validate(issued.Value!).Should().BeEmpty();
+        (await svc.LoginAsync(player.DisplayName, issued.Value!)).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task IssueTemporaryPassword_UnknownAccount_Fails()
+    {
+        var (svc, _, _) = CreateSut();
+        (await svc.IssueTemporaryPasswordAsync("nobody-" + Guid.NewGuid().ToString("N")[..8])).Success.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Login_DisplayName_IgnoresCaseWhenExactlyOneAccountMatches()
+    {
+        var (svc, repo, _) = CreateSut();
+        var name = "cs" + Guid.NewGuid().ToString("N")[..10];   // all lower case
+        await RegisterVerified(svc, repo, name);
+
+        var typedByAPhone = char.ToUpperInvariant(name[0]) + name[1..];
+
+        (await svc.LoginAsync(typedByAPhone, ValidPassword)).Success.Should().BeTrue(
+            "a phone keyboard capitalises the first letter");
+    }
+
+    [Fact]
+    public async Task Login_DisplayName_AmbiguousIgnoringCase_NeedsTheExactName()
+    {
+        var (svc, repo, _) = CreateSut();
+        var lower = "am" + Guid.NewGuid().ToString("N")[..10];
+        var upper = lower.ToUpperInvariant();
+        await RegisterVerified(svc, repo, lower);
+        await RegisterVerified(svc, repo, upper);
+
+        var mixed = char.ToUpperInvariant(lower[0]) + lower[1..];
+
+        (await svc.LoginAsync(mixed, ValidPassword)).Success.Should().BeFalse("two accounts match ignoring case");
+        (await svc.LoginAsync(lower, ValidPassword)).Success.Should().BeTrue();
+        (await svc.LoginAsync(upper, ValidPassword)).Success.Should().BeTrue();
+    }
+
     // ── Register flow ──────────────────────────────────────────────────────────
 
     [Fact]
@@ -95,7 +208,7 @@ public class AuthServiceTests(MongoFixture fixture)
         var result = await svc.RegisterAsync(email, name2, ValidPassword, ValidPassword, VerifyBase);
 
         result.Success.Should().BeFalse();
-        result.ErrorMessage.Should().Be("Email or display name is invalid.",
+        result.ErrorMessage.Should().Be(AuthService.RegistrationRefused,
             because: "error message must not reveal which field collided (anti-enumeration)");
     }
 
@@ -114,7 +227,7 @@ public class AuthServiceTests(MongoFixture fixture)
         var result = await svc.RegisterAsync(email.ToUpperInvariant(), name2, ValidPassword, ValidPassword, VerifyBase);
 
         result.Success.Should().BeFalse();
-        result.ErrorMessage.Should().Be("Email or display name is invalid.");
+        result.ErrorMessage.Should().Be(AuthService.RegistrationRefused);
     }
 
     [Fact]
@@ -129,7 +242,7 @@ public class AuthServiceTests(MongoFixture fixture)
         var result = await svc.RegisterAsync(email2, name, ValidPassword, ValidPassword, VerifyBase);
 
         result.Success.Should().BeFalse();
-        result.ErrorMessage.Should().Be("Email or display name is invalid.",
+        result.ErrorMessage.Should().Be(AuthService.RegistrationRefused,
             because: "must not reveal which field collided");
     }
 
@@ -144,7 +257,7 @@ public class AuthServiceTests(MongoFixture fixture)
         var result = await svc.RegisterAsync(badEmail, UniqueName(), ValidPassword, ValidPassword, VerifyBase);
 
         result.Success.Should().BeFalse();
-        result.ErrorMessage.Should().Be("Email or display name is invalid.");
+        result.ErrorMessage.Should().Be(AuthService.RegistrationRefused);
     }
 
     [Theory]

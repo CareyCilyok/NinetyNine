@@ -58,7 +58,8 @@ Five reviewers covered what the first pass skipped and re-checked the rebuilt sc
 
 ### Backlog from the second pass, in suggested order
 
-**A. Account (06)** — the largest gap for real testers.
+**A. Account (06)** — items 1–6 are DONE (DEF-031 … 033 and the list under them in
+`docs/defects.md`); item 7, the edit-profile restructure, remains.
 1. There is no change-password page, and reset cannot work without email, so no password
    can ever be changed. Build change-password, and a way for the owner to reset a tester's.
 2. `/verify-email` returns 500: `VerifyEmail.razor` and `AuthEndpoints.cs:112` both claim the route.

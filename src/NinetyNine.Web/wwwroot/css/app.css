@@ -427,6 +427,35 @@ h1[tabindex="-1"]:focus {
   border: 0 !important;
 }
 
+/* Password field with a Show/Hide button (wwwroot/js/password-toggle.js). */
+.nn-password-field {
+  position: relative;
+  display: flex;
+}
+
+.nn-password-field .form-control { padding-right: 4.5rem; }
+
+.nn-password-field__toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  min-width: 4rem;
+  padding: 0 var(--nn-space-3);
+  background: none;
+  border: 0;
+  color: var(--nn-accent-teal-hover);
+  font: inherit;
+  font-size: var(--nn-text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nn-password-field__toggle:focus-visible {
+  outline: 2px solid var(--nn-accent-teal);
+  outline-offset: -2px;
+}
+
 /* Phone tab bar (MainLayout). Hidden from 768px, where the sidebar is
    pinned, and on the scoring screen, which needs the height. */
 .nn-tabbar {

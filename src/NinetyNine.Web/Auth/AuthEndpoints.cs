@@ -108,27 +108,9 @@ public static class AuthEndpoints
         })
         .RequireAuthorization();
 
-        // GET /verify-email?token=... — verify email address via one-time token.
-        app.MapGet("/verify-email", async (
-            HttpContext context,
-            string? token,
-            IAuthService authService) =>
-        {
-            if (string.IsNullOrWhiteSpace(token))
-                return Results.Content(BuildVerifyErrorHtml(
-                    "Missing verification token. Please use the link from your email."),
-                    "text/html");
-
-            var result = await authService.VerifyEmailAsync(token, context.RequestAborted);
-
-            if (!result.Success)
-                return Results.Content(BuildVerifyErrorHtml(result.ErrorMessage ?? "Verification failed."),
-                    "text/html");
-
-            return Results.Redirect("/login?verified=1");
-        })
-        .RequireRateLimiting("auth")
-        .AllowAnonymous();
+        // GET /verify-email is the Razor page Components/Pages/VerifyEmail.razor.
+        // A minimal-API handler for the same route used to live here too; the two
+        // collided (AmbiguousMatchException) and every request returned 500.
 
         // POST /api/auth/resend-verification — re-send the email verification link.
         app.MapPost("/api/auth/resend-verification", async (
@@ -244,37 +226,4 @@ public static class AuthEndpoints
         return $"{request.Scheme}://{request.Host}{pathBase}";
     }
 
-    /// <summary>
-    /// Builds a minimal HTML error page shown when email verification fails.
-    /// Includes a link to request a new verification email.
-    /// </summary>
-    private static string BuildVerifyErrorHtml(string message)
-    {
-        var safeMessage = System.Net.WebUtility.HtmlEncode(message);
-        return $$"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width,initial-scale=1">
-              <title>Email Verification — NinetyNine</title>
-              <style>
-                body { font-family: system-ui, sans-serif; background: #1a1a2e; color: #e0e0e0;
-                        display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-                .card { background: #16213e; border-radius: 8px; padding: 40px; max-width: 480px; text-align: center; }
-                h1 { font-size: 1.4rem; margin-bottom: 1rem; }
-                p { color: #c0c0c0; line-height: 1.6; }
-                a { color: #7eb8f7; }
-              </style>
-            </head>
-            <body>
-              <div class="card">
-                <h1>Verification failed</h1>
-                <p>{{safeMessage}}</p>
-                <p><a href="/resend-verification">Request a new verification link</a></p>
-              </div>
-            </body>
-            </html>
-            """;
-    }
 }

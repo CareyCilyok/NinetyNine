@@ -76,6 +76,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
 // Auth:RequireEmailVerification — see AuthOptions. Off only on the closed beta (DEF-018).
 builder.Services.Configure<NinetyNine.Services.Auth.AuthOptions>(builder.Configuration.GetSection("Auth"));
+// Can this deployment deliver email at all? SMTP with no host cannot. Pages
+// read this to avoid promising a link that will never arrive.
+builder.Services.AddOptions<NinetyNine.Services.Auth.AuthOptions>()
+    .PostConfigure<IOptions<EmailSettings>>((auth, email) =>
+        auth.CanSendEmail =
+            !string.Equals(email.Value.Provider, "mailkit", StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrWhiteSpace(email.Value.SmtpHost));
 builder.Services.AddSingleton<ServicesIEmailSender>(sp =>
 {
     var settings = sp.GetRequiredService<IOptions<EmailSettings>>().Value;
@@ -150,6 +157,34 @@ catch (Exception ex)
     app.Logger.LogCritical(ex,
         "Could not create MongoDB indexes. Is MongoDB reachable at the configured connection string?");
     throw;
+}
+
+// ── Owner tool: --reset-password <name-or-email> ────────────────────────────
+// The beta cannot send reset emails, so a player who forgets their password
+// has no self-service way back in. This issues a temporary password from the
+// host and exits without starting the web server:
+//
+//   docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --reset-password Weatherby66
+//
+// The password is printed once to stdout and is not logged or stored in clear.
+var resetIndex = Array.IndexOf(args, "--reset-password");
+if (resetIndex >= 0)
+{
+    var who = resetIndex + 1 < args.Length ? args[resetIndex + 1] : "";
+    using var scope = app.Services.CreateScope();
+    var auth = scope.ServiceProvider.GetRequiredService<NinetyNine.Services.Auth.IAuthService>();
+    var issued = await auth.IssueTemporaryPasswordAsync(who);
+
+    if (!issued.Success)
+    {
+        Console.Error.WriteLine(issued.ErrorMessage);
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    Console.WriteLine($"Temporary password for {who}: {issued.Value}");
+    Console.WriteLine("Ask them to sign in and change it under Menu > Change password.");
+    return;
 }
 
 // ── Startup seeding ─────────────────────────────────────────────────────────

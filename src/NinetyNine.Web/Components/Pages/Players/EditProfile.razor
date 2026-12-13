@@ -435,6 +435,12 @@
 
             await PlayerService.UpdateProfileAsync(_playerId.Value, update);
         }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("already taken", StringComparison.OrdinalIgnoreCase))
+        {
+            _errorMessage = "That display name is already taken. Choose another.";
+            _isSaving = false;
+            return;
+        }
         catch (Exception ex)
         {
             _errorMessage = "Failed to save profile. Please try again.";

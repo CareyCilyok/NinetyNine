@@ -73,6 +73,12 @@
                        @onclick="Close">
                         Settings
                     </a>
+                    <a class="nn-user__item"
+                       role="menuitem"
+                       href="settings/password"
+                       @onclick="Close">
+                        Change password
+                    </a>
                     <div class="nn-user__divider" role="separator"></div>
                     <form method="post" action="logout" class="nn-user__signout-form">
                         <AntiforgeryToken />
