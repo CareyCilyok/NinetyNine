@@ -52,6 +52,9 @@ public enum FeedbackResolution
 
     /// <summary>The submitter took it back before it was accepted.</summary>
     Withdrawn,
+
+    /// <summary>A question to the submitter went unanswered and the item was closed.</summary>
+    NoReply,
 }
 
 /// <summary>Who can read a note.</summary>
@@ -62,6 +65,13 @@ public enum FeedbackNoteVisibility
 
     /// <summary>Part of the conversation the submitter sees.</summary>
     Published,
+
+    /// <summary>
+    /// A reply that is written but not sent. A triager sends it, or it is
+    /// sent when the item is marked fixed by a deploy. Never shown to the
+    /// submitter while it is a draft.
+    /// </summary>
+    Draft,
 }
 
 /// <summary>Who is acting on a feedback item.</summary>
@@ -137,6 +147,22 @@ public sealed class FeedbackItem
     /// </summary>
     public bool HasDiagnostic { get; set; }
 
+    /// <summary>
+    /// The task, in the triager's own words, written when the item is
+    /// accepted. This line, not the player's text, is what a coding session
+    /// is asked to do; the player's text travels with it as evidence only.
+    /// </summary>
+    public string? WorkOrder { get; set; }
+
+    /// <summary>Longest accepted <see cref="WorkOrder"/>.</summary>
+    public const int MaxWorkOrderLength = 500;
+
+    /// <summary>The change that fixed the item, once there is one.</summary>
+    public FeedbackChange? Change { get; set; }
+
+    /// <summary>Every status change, oldest first. Append only.</summary>
+    public List<FeedbackStatusChange> History { get; set; } = [];
+
     /// <summary>Images attached to the item, at most <see cref="MaxAttachments"/>.</summary>
     public List<FeedbackAttachment> Attachments { get; set; } = [];
 
@@ -164,9 +190,49 @@ public sealed class FeedbackItem
             return "DuplicateOfNumber is set exactly when the resolution is Duplicate.";
         if (DuplicateOfNumber == Number) return "An item cannot duplicate itself.";
         if (Status == FeedbackStatus.Accepted && Quarantined) return "A quarantined item cannot be accepted.";
+        if (Status == FeedbackStatus.Accepted && string.IsNullOrWhiteSpace(WorkOrder))
+            return "An accepted item needs the task written by the triager.";
+        if (WorkOrder is { Length: > MaxWorkOrderLength }) return $"The task is longer than {MaxWorkOrderLength} characters.";
+        if (Change?.FixedInVersion is not null && Resolution != FeedbackResolution.Fixed)
+            return "Only an item resolved as fixed names the version that fixed it.";
         if (Attachments.Count > MaxAttachments) return $"An item carries at most {MaxAttachments} images.";
         return null;
     }
+}
+
+/// <summary>How an item was handed to a coding session and what fixed it.</summary>
+public sealed class FeedbackChange
+{
+    /// <summary>When the item's work order was last exported for a coding session.</summary>
+    public DateTime? ExportedAt { get; set; }
+
+    /// <summary>The full hash of the deployed commit that fixed the item.</summary>
+    public string? FixCommit { get; set; }
+
+    /// <summary>
+    /// The build that fixed the item, for example "0.11.0+abc1234". Set only
+    /// by the build itself, running in production, once it is deployed.
+    /// </summary>
+    public string? FixedInVersion { get; set; }
+
+    /// <summary>When that build marked the item fixed.</summary>
+    public DateTime? DeployedAt { get; set; }
+}
+
+/// <summary>One status change in an item's history.</summary>
+public sealed class FeedbackStatusChange
+{
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    public FeedbackStatus From { get; set; }
+    public FeedbackStatus To { get; set; }
+    public FeedbackResolution? Resolution { get; set; }
+    public FeedbackActorKind By { get; set; }
+
+    /// <summary>The acting player; null for the system and the command line.</summary>
+    public Guid? ByPlayerId { get; set; }
+
+    /// <summary>The fixing commit, when the change was made by a deploy.</summary>
+    public string? Commit { get; set; }
 }
 
 /// <summary>
@@ -298,6 +364,9 @@ public static class FeedbackTransitions
     /// <summary>Days after resolution during which the submitter may reopen an item.</summary>
     public const int ReopenWindowDays = 14;
 
+    /// <summary>Days an unanswered question waits before the system closes the item.</summary>
+    public const int NoReplyDays = 30;
+
     /// <summary>
     /// Returns null when <paramref name="actor"/> may move <paramref name="item"/>
     /// to <paramref name="to"/> with <paramref name="resolution"/>; otherwise the reason.
@@ -332,6 +401,7 @@ public static class FeedbackTransitions
     private static string? TriagerProblem(FeedbackItem item, FeedbackStatus to, FeedbackResolution? resolution)
     {
         if (resolution == FeedbackResolution.Withdrawn) return "Only the submitter can withdraw an item.";
+        if (resolution == FeedbackResolution.NoReply) return "Only the system closes an item for lack of a reply.";
         if (to == FeedbackStatus.Accepted && item.Quarantined)
             return "Release this item from quarantine before accepting it.";
 
@@ -381,6 +451,7 @@ public static class FeedbackTransitions
         {
             (FeedbackStatus.NeedsInfo, FeedbackStatus.New) => null,
             (FeedbackStatus.Resolved, FeedbackStatus.Closed) => null,
+            (FeedbackStatus.NeedsInfo, FeedbackStatus.Closed) when resolution == FeedbackResolution.NoReply => null,
             (FeedbackStatus.Accepted, FeedbackStatus.Resolved) when resolution == FeedbackResolution.Fixed => null,
             _ => "The system cannot make that change.",
         };

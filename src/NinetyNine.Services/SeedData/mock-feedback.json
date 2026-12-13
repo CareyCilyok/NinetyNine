@@ -8,6 +8,7 @@
       "status": "accepted",
       "daysAgo": 2,
       "route": "/games/play",
+      "workOrder": "Editing a finished frame must re-check that break bonus plus balls never exceeds 11.",
       "notes": [
         {
           "from": "triager",

@@ -49,6 +49,14 @@
             </p>
         </header>
 
+        @if (item.Resolution == FeedbackResolution.Fixed && item.Change?.FixedInVersion is { } fixedIn)
+        {
+            <p class="nn-fb__fixed" data-testid="feedback-fixed">
+                Fixed in the update of @(item.Change.DeployedAt?.ToString("d MMM yyyy")) (version @fixedIn).
+                @(IsLiveBuild(item.Change) ? "That update is what you are using now." : "A later update is live now; the fix is part of it.")
+            </p>
+        }
+
         <dl class="nn-fb__facts">
             <dt>Sent</dt>
             <dd>@item.CreatedAt.ToString("d MMM yyyy HH:mm") UTC</dd>
@@ -82,6 +90,17 @@
             {
                 <dt>Build</dt>
                 <dd>@item.Context.AppVersion @item.Context.FormFactor @item.Context.Viewport</dd>
+                @if (!string.IsNullOrWhiteSpace(item.WorkOrder))
+                {
+                    <dt>Task</dt>
+                    <dd data-testid="feedback-task">
+                        @item.WorkOrder
+                        @if (item.Change?.ExportedAt is { } exportedAt)
+                        {
+                            <span class="text-muted">(handed over @exportedAt.ToString("d MMM"))</span>
+                        }
+                    </dd>
+                }
             }
         </dl>
 
@@ -100,7 +119,7 @@
 
             @foreach (var note in _view.Notes)
             {
-                <article class="nn-fb__note nn-fb__note--@note.AuthorKind.ToString().ToLowerInvariant() @(note.Visibility == FeedbackNoteVisibility.Internal ? "nn-fb__note--internal" : "")">
+                <article class="nn-fb__note nn-fb__note--@note.AuthorKind.ToString().ToLowerInvariant() @(note.Visibility != FeedbackNoteVisibility.Published ? "nn-fb__note--internal" : "")">
                     <p class="nn-fb__note-who">
                         @Who(note)
                         <span class="nn-fb__note-when">@note.CreatedAt.ToString("d MMM HH:mm")</span>
@@ -108,8 +127,19 @@
                         {
                             <span class="nn-fb__flag">internal, the player cannot see this</span>
                         }
+                        @if (note.Visibility == FeedbackNoteVisibility.Draft)
+                        {
+                            <span class="nn-fb__flag">draft, not sent yet</span>
+                        }
                     </p>
                     <p class="nn-fb__note-body">@note.Body</p>
+                    @if (note.Visibility == FeedbackNoteVisibility.Draft && _view.ReaderIsTriager)
+                    {
+                        <form method="post" action="/api/feedback/@item.Number/notes/@note.NoteId/send" class="nn-fb__inline">
+                            <AntiforgeryToken />
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Send now</button>
+                        </form>
+                    }
                 </article>
             }
         </section>
@@ -185,10 +215,12 @@
                 <textarea id="nn-fb-reply" name="body" rows="4" required maxlength="@FeedbackNote.MaxBodyLength" class="nn-fb__text"></textarea>
                 @if (_view.ReaderIsTriager)
                 {
-                    <label class="nn-fb__check">
-                        <input type="checkbox" name="internal" value="true" />
-                        Internal note (the player does not see it)
-                    </label>
+                    <fieldset class="nn-fb__kinds">
+                        <legend class="visually-hidden">What kind of note is this?</legend>
+                        <label class="nn-fb__kind"><input type="radio" name="kind" value="reply" checked /> <span>Reply now</span></label>
+                        <label class="nn-fb__kind"><input type="radio" name="kind" value="draft" /> <span>Draft: send when it is fixed</span></label>
+                        <label class="nn-fb__kind"><input type="radio" name="kind" value="internal" /> <span>Internal: only I see it</span></label>
+                    </fieldset>
                 }
                 <button type="submit" class="btn btn-primary">@(_view.ReaderIsTriager ? "Post" : "Send")</button>
             </form>
@@ -226,6 +258,23 @@
             }
         }
 
+        @if (_view.ReaderIsTriager && item.History.Count > 0)
+        {
+            <details class="nn-fb__history">
+                <summary>History</summary>
+                <ul>
+                    @foreach (var change in item.History)
+                    {
+                        <li>
+                            @change.At.ToString("d MMM HH:mm"): @change.From &rarr; @change.To@(change.Resolution is { } r ? $" ({FeedbackLabels.For(r)})" : "")
+                            by @(change.By == FeedbackActorKind.System ? "the system" : change.By == FeedbackActorKind.Submitter ? "the player" : "you")
+                            @(change.Commit is { Length: >= 7 } c ? $"at commit {c[..7]}" : "")
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+
         @* ── Triage ──────────────────────────────────────────────────── *@
         @if (_view.ReaderIsTriager && item.Status != FeedbackStatus.Closed)
         {
@@ -238,6 +287,23 @@
                         <AntiforgeryToken />
                         <p>This came from someone you are not friends with. It cannot be accepted until you release it.</p>
                         <button type="submit" class="btn btn-outline-secondary btn-sm">I know this sender: release</button>
+                    </form>
+                }
+
+                @if (item.Status is FeedbackStatus.New or FeedbackStatus.NeedsInfo && !item.Quarantined)
+                {
+                    <form method="post" action="/api/feedback/@item.Number/status" class="nn-fb__form nn-fb__accept">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="to" value="Accepted" />
+                        <input type="hidden" name="rowVersion" value="@item.RowVersion" />
+                        <label for="nn-fb-task" class="nn-fb__label">Accept for work: the task, in your own words</label>
+                        <input id="nn-fb-task" name="task" type="text" required maxlength="@FeedbackItem.MaxWorkOrderLength"
+                               class="nn-fb__text" autocomplete="off" />
+                        <p class="text-muted small">
+                            This line is what a coding session is asked to do. What the player wrote goes
+                            along as evidence only.
+                        </p>
+                        <button type="submit" class="btn btn-primary btn-sm">Accept</button>
                     </form>
                 }
 
@@ -312,11 +378,14 @@
         };
     }
 
-    /// <summary>The one-click status changes a triager has from here. Resolving has its own form.</summary>
+    /// <summary>True when the build serving this page is the one that fixed the item.</summary>
+    private static bool IsLiveBuild(FeedbackChange change) =>
+        change.FixCommit is { Length: > 0 } commit
+        && string.Equals(commit, NinetyNine.Web.BuildInfo.Commit, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The one-click status changes a triager has from here. Accepting and resolving have their own forms.</summary>
     private static IEnumerable<(FeedbackStatus To, string Label)> Moves(FeedbackItem item)
     {
-        if (item.Status is FeedbackStatus.New or FeedbackStatus.NeedsInfo && !item.Quarantined)
-            yield return (FeedbackStatus.Accepted, "Accept for work");
         if (item.Status is FeedbackStatus.New or FeedbackStatus.Accepted)
             yield return (FeedbackStatus.NeedsInfo, "Ask for more");
         if (item.Status is FeedbackStatus.New or FeedbackStatus.NeedsInfo or FeedbackStatus.Accepted)

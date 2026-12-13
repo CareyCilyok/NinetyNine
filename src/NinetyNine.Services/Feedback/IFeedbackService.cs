@@ -107,6 +107,9 @@ public sealed record FeedbackView(
     public FeedbackDiagnostic? Diagnostic { get; init; }
 }
 
+/// <summary>What happened to one item named in a "mark fixed" call.</summary>
+public sealed record FeedbackFixOutcome(int Number, bool Fixed, string Detail);
+
 /// <summary>A stored feedback image, opened for reading.</summary>
 public sealed record FeedbackFile(Stream Content, string ContentType);
 
@@ -147,9 +150,42 @@ public interface IFeedbackService
     /// Changes an item's status under <see cref="FeedbackTransitions"/>.
     /// <paramref name="rowVersion"/> is the version the caller read; null means "whatever is current".
     /// </summary>
+    /// <remarks>
+    /// Accepting an item needs <paramref name="workOrder"/>: the task in the
+    /// triager's own words. That line is what a coding session is asked to do.
+    /// </remarks>
     Task<ServiceResult> TransitionAsync(FeedbackActor actor, int number, FeedbackStatus to,
         FeedbackResolution? resolution = null, int? duplicateOf = null, long? rowVersion = null,
-        CancellationToken ct = default);
+        string? workOrder = null, CancellationToken ct = default);
+
+    /// <summary>Sends a draft reply to the submitter. Triagers only.</summary>
+    Task<ServiceResult> SendDraftAsync(FeedbackActor actor, int number, Guid noteId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The accepted items as work orders for a coding session, and records
+    /// that they were handed over. Triagers only. With no numbers, returns
+    /// every accepted item without recording anything (a preview).
+    /// </summary>
+    Task<ServiceResult<IReadOnlyList<FeedbackView>>> ExportAsync(
+        FeedbackActor actor, IReadOnlyCollection<int> numbers, CancellationToken ct = default);
+
+    /// <summary>
+    /// Called by a deployed build about itself: marks accepted items fixed in
+    /// this build, sends any draft replies waiting on them, and tells each
+    /// submitter. Refused unless <paramref name="commit"/> is the commit this
+    /// build was made from, so only the fix that is really live can say so.
+    /// An item that is not Accepted is skipped and reported.
+    /// </summary>
+    Task<ServiceResult<IReadOnlyList<FeedbackFixOutcome>>> MarkFixedAsync(
+        string commit, IReadOnlyCollection<int> numbers, CancellationToken ct = default);
+
+    /// <summary>
+    /// Housekeeping: closes items resolved more than
+    /// <see cref="FeedbackTransitions.ReopenWindowDays"/> days ago, and items
+    /// whose question went unanswered for <see cref="FeedbackTransitions.NoReplyDays"/> days.
+    /// Returns how many were closed.
+    /// </summary>
+    Task<int> SweepAsync(CancellationToken ct = default);
 
     /// <summary>
     /// Attaches an image to an item the caller submitted (or any item, for a
@@ -197,6 +233,8 @@ public static class FeedbackLabels
         FeedbackResolution.WontDo => "won't be done",
         FeedbackResolution.CannotReproduce => "could not be reproduced",
         FeedbackResolution.Withdrawn => "withdrawn",
+        FeedbackResolution.NoReply => "no reply",
+
         _ => resolution.ToString(),
     };
 

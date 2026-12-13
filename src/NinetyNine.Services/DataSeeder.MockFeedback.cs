@@ -50,6 +50,7 @@ public sealed partial class DataSeeder
                 Resolution = template.Resolution,
                 ResolvedAt = settled ? created.AddHours(6) : null,
                 DuplicateOfNumber = template.DuplicateOfOrdinal is { } ordinal ? numbers[ordinal - 1] : null,
+                WorkOrder = template.WorkOrder,
                 Context = new FeedbackContext { Route = template.Route, AppVersion = "mock", FormFactor = "Phone", Viewport = "390x844" },
             };
 

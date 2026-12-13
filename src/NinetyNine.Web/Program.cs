@@ -217,9 +217,17 @@ if (resetIndex >= 0)
 //   --feedback-list [--all]             open items (--all includes closed)
 //   --feedback-show <no>                one item and its conversation
 //   --feedback-reply <no> <text> [--internal]
-//   --feedback-status <no> <Status> [Resolution] [--duplicate-of <no>]
+//   --feedback-status <no> <Status> [Resolution] [--duplicate-of <no>] [--task "<text>"]
 //       Status: New NeedsInfo Accepted Held Resolved Closed
 //       Resolution: Fixed Answered Duplicate WontDo CannotReproduce
+//       Accepted needs --task: the work, in the owner's own words.
+//   --feedback-draft <no> <text>        a reply that is sent when the item is marked fixed
+//   --feedback-export                   list accepted items and their tasks (hands nothing over)
+//   --feedback-export <no,no> [--with-snapshot]
+//                                       work orders for a coding session, on stdout
+//   --feedback-fixed --commit <sha> --numbers <no,no>
+//                                       run by the deploy: this build marks those items fixed
+//   --feedback-sweep                    close long-resolved items and unanswered questions
 if (args.Any(a => a.StartsWith("--feedback-", StringComparison.Ordinal)))
 {
     using var scope = app.Services.CreateScope();
@@ -257,15 +265,57 @@ if (args.Any(a => a.StartsWith("--feedback-", StringComparison.Ordinal)))
             return 0;
         }
 
-        var command = new[] { "--feedback-show", "--feedback-reply", "--feedback-status" }.FirstOrDefault(args.Contains);
-        if (command is null || !int.TryParse(Arg(command), out var number))
-            return Fail("Usage: --feedback-show <no> | --feedback-reply <no> <text> [--internal] | --feedback-status <no> <Status> [Resolution]");
-
-        if (command == "--feedback-reply")
+        static List<int>? Numbers(string? csv)
         {
-            if (Arg(command, 2) is not { } text) return Fail("Usage: --feedback-reply <no> <text> [--internal]");
-            var visibility = args.Contains("--internal")
-                ? FeedbackNoteVisibility.Internal : FeedbackNoteVisibility.Published;
+            var parts = (csv ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var numbers = new List<int>();
+            foreach (var part in parts)
+            {
+                if (!int.TryParse(part, out var n) || n < 1) return null;
+                numbers.Add(n);
+            }
+            return numbers;
+        }
+
+        if (args.Contains("--feedback-export"))
+        {
+            if (Numbers(Arg("--feedback-export")) is not { } wanted) return Fail("Usage: --feedback-export [<no,no>] [--with-snapshot]");
+            var exported = await feedback.ExportAsync(owner, wanted);
+            if (exported.Value is null) return Fail(exported.ErrorMessage ?? "Failed.");
+
+            Console.WriteLine(wanted.Count == 0
+                ? NinetyNine.Services.Maintenance.FeedbackReport.ExportPreview(exported.Value)
+                : NinetyNine.Services.Maintenance.FeedbackReport.WorkOrders(
+                    exported.Value, marker: Guid.NewGuid().ToString("N")[..12], withSnapshot: args.Contains("--with-snapshot")));
+            return 0;
+        }
+
+        if (args.Contains("--feedback-fixed"))
+        {
+            if (Arg("--commit") is not { } commit || Numbers(Arg("--numbers")) is not { Count: > 0 } fixedNumbers)
+                return Fail("Usage: --feedback-fixed --commit <sha> --numbers <no,no>");
+            var marked = await feedback.MarkFixedAsync(commit, fixedNumbers);
+            if (marked.Value is null) return Fail(marked.ErrorMessage ?? "Failed.");
+            Console.Write(NinetyNine.Services.Maintenance.FeedbackReport.Fixed(marked.Value));
+            return 0;
+        }
+
+        if (args.Contains("--feedback-sweep"))
+        {
+            Console.WriteLine($"Closed {await feedback.SweepAsync()} item(s).");
+            return 0;
+        }
+
+        var command = new[] { "--feedback-show", "--feedback-reply", "--feedback-draft", "--feedback-status" }.FirstOrDefault(args.Contains);
+        if (command is null || !int.TryParse(Arg(command), out var number))
+            return Fail("Usage: --feedback-show <no> | --feedback-reply <no> <text> [--internal] | --feedback-draft <no> <text> | --feedback-status <no> <Status> [Resolution] [--task <text>]");
+
+        if (command is "--feedback-reply" or "--feedback-draft")
+        {
+            if (Arg(command, 2) is not { } text) return Fail($"Usage: {command} <no> <text>");
+            var visibility = command == "--feedback-draft" ? FeedbackNoteVisibility.Draft
+                : args.Contains("--internal") ? FeedbackNoteVisibility.Internal
+                : FeedbackNoteVisibility.Published;
             var replied = await feedback.AddNoteAsync(owner, number, text, visibility);
             if (!replied.Success) return Fail(replied.ErrorMessage ?? "Failed.");
         }
@@ -276,7 +326,7 @@ if (args.Any(a => a.StartsWith("--feedback-", StringComparison.Ordinal)))
             FeedbackResolution? resolution =
                 Enum.TryParse<FeedbackResolution>(Arg(command, 3), ignoreCase: true, out var r) ? r : null;
             int? duplicateOf = int.TryParse(Arg("--duplicate-of"), out var d) ? d : null;
-            var moved = await feedback.TransitionAsync(owner, number, to, resolution, duplicateOf);
+            var moved = await feedback.TransitionAsync(owner, number, to, resolution, duplicateOf, workOrder: Arg("--task"));
             if (!moved.Success) return Fail(moved.ErrorMessage ?? "Failed.");
         }
 
@@ -436,7 +486,12 @@ app.Use(async (context, next) =>
         "default-src 'self'; " +
         "img-src 'self' data:; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-        "font-src 'self' https://fonts.gstatic.com;";
+        "font-src 'self' https://fonts.gstatic.com; " +
+        // Forms may only post back here, the page cannot be re-based or
+        // framed, and there are no plugins. Player-written feedback is shown
+        // as text; these are the backstop if that ever slips.
+        "form-action 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none';";
+    context.Response.Headers.XContentTypeOptions = "nosniff";
     await next();
 });
 
@@ -518,6 +573,18 @@ app.MapGet("/version", () => Results.Json(new
     {
         app.Logger.LogWarning(
             "No feedback triager is configured (Feedback:TriagerPlayerIds). Feedback can be submitted but nobody is told.");
+    }
+
+    // Housekeeping once per start (so at least once per deploy): close items
+    // resolved long ago and questions nobody answered. Never fatal.
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<NinetyNine.Services.Feedback.IFeedbackService>().SweepAsync();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "The feedback sweep failed (continuing)");
     }
 }
 

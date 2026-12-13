@@ -77,14 +77,31 @@ public static class FeedbackEndpoints
         {
             if (await ReadAsync(context, antiforgery) is not var (playerId, form)) return Rejected(context);
 
-            var visibility = form["internal"] == "true"
-                ? FeedbackNoteVisibility.Internal
-                : FeedbackNoteVisibility.Published;
+            // "kind" is offered to triagers only; the service refuses anything
+            // but a published note from anyone else.
+            var visibility = form["kind"].ToString() switch
+            {
+                "internal" => FeedbackNoteVisibility.Internal,
+                "draft" => FeedbackNoteVisibility.Draft,
+                _ => FeedbackNoteVisibility.Published,
+            };
 
             var result = await feedback.AddNoteAsync(
                 FeedbackActor.Player(playerId), number, form["body"], visibility, context.RequestAborted);
 
             return Done(context, number, result, "Added");
+        });
+
+        // Send a draft reply now (triagers only).
+        group.MapPost("/{number:int}/notes/{noteId:guid}/send", async (
+            int number, Guid noteId, HttpContext context, IFeedbackService feedback, IAntiforgery antiforgery) =>
+        {
+            if (await ReadAsync(context, antiforgery) is not var (playerId, _)) return Rejected(context);
+
+            var result = await feedback.SendDraftAsync(
+                FeedbackActor.Player(playerId), number, noteId, context.RequestAborted);
+
+            return Done(context, number, result, "Sent");
         });
 
         // Change status: a triager's decision, or the submitter withdrawing or reopening.
@@ -103,7 +120,7 @@ public static class FeedbackEndpoints
 
             var result = await feedback.TransitionAsync(
                 FeedbackActor.Player(playerId), number, to, resolution, duplicateOf, rowVersion,
-                context.RequestAborted);
+                workOrder: form["task"], ct: context.RequestAborted);
 
             return Done(context, number, result, "Updated");
         });
@@ -238,6 +255,7 @@ public static class FeedbackEndpoints
         "FeedbackEmpty" => "Write something first.",
         "FeedbackClosed" => "This item is closed.",
         "FeedbackInvalidCategory" => "Choose what kind of feedback this is.",
+        "FeedbackTaskRequired" => "Say what the task is, in your own words, to accept this.",
         "FeedbackAttachmentRejected" => "That file isn't a PNG, JPEG or WebP picture we can read.",
         "FeedbackAttachmentTooLarge" => "That picture is too large. Send a smaller one.",
         "FeedbackAttachmentLimit" => "This item already has as many pictures as it can carry.",
@@ -252,6 +270,7 @@ public static class FeedbackEndpoints
         "Added" => "Added.",
         "Updated" => "Updated.",
         "Attached" => "Picture added.",
+        "Sent" => "Reply sent.",
         _ => null,
     };
 }

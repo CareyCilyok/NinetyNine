@@ -150,6 +150,8 @@ public sealed partial class FeedbackService(
             return ServiceResult<FeedbackView>.Fail("FeedbackNotFound", "That feedback item was not found.");
 
         var all = await notes.ListAsync(item.FeedbackId, ct);
+        // A submitter sees the published conversation only: never an internal
+        // note, never a draft that has not been sent.
         var visible = kind == FeedbackActorKind.Triager
             ? all
             : all.Where(n => n.Visibility == FeedbackNoteVisibility.Published).ToList();
@@ -356,8 +358,9 @@ public sealed partial class FeedbackService(
             return ServiceResult.Fail("FeedbackTooLong", $"Keep it under {FeedbackNote.MaxBodyLength} characters.");
         if (item.Status == FeedbackStatus.Closed)
             return ServiceResult.Fail("FeedbackClosed", "This item is closed.");
-        if (visibility == FeedbackNoteVisibility.Internal && kind != FeedbackActorKind.Triager)
-            return ServiceResult.Fail("FeedbackForbidden", "Only a triager can write an internal note.");
+        if (!Enum.IsDefined(visibility)) return ServiceResult.Fail("FeedbackForbidden", "That is not a kind of note.");
+        if (visibility != FeedbackNoteVisibility.Published && kind != FeedbackActorKind.Triager)
+            return ServiceResult.Fail("FeedbackForbidden", "Only a triager can write an internal note or a draft.");
 
         if (kind == FeedbackActorKind.Submitter
             && await notes.CountByAuthorSinceAsync(item.SubmitterId, DateTime.UtcNow.AddHours(-1), ct) >= _options.MaxNotesPerHour)
@@ -393,8 +396,10 @@ public sealed partial class FeedbackService(
             // Answering the question puts the item back in the queue.
             if (item.Status == FeedbackStatus.NeedsInfo)
             {
-                item.Status = FeedbackStatus.New;
-                await items.TryUpdateAsync(item, item.RowVersion, ct);
+                var version = item.RowVersion;
+                Apply(item, FeedbackStatus.New, resolution: null, duplicateOf: null,
+                    FeedbackActorKind.Submitter, actor.PlayerId, commit: null, DateTime.UtcNow);
+                await items.TryUpdateAsync(item, version, ct);
             }
 
             if (!item.Quarantined)
@@ -416,10 +421,21 @@ public sealed partial class FeedbackService(
     public async Task<ServiceResult> TransitionAsync(
         FeedbackActor actor, int number, FeedbackStatus to,
         FeedbackResolution? resolution = null, int? duplicateOf = null, long? rowVersion = null,
-        CancellationToken ct = default)
+        string? workOrder = null, CancellationToken ct = default)
     {
         var (item, kind) = await LoadForAsync(actor, number, ct);
         if (item is null || kind is null) return NotFound();
+
+        // Accepting is the moment player text becomes work. The triager says
+        // what the work is, in their own words; that line is the instruction.
+        var task = Clean(workOrder).ReplaceLineEndings(" ");
+        if (to == FeedbackStatus.Accepted)
+        {
+            if (task.Length == 0)
+                return ServiceResult.Fail("FeedbackTaskRequired", "Say what the task is, in your own words, to accept this.");
+            if (task.Length > FeedbackItem.MaxWorkOrderLength)
+                return ServiceResult.Fail("FeedbackTooLong", $"Keep the task under {FeedbackItem.MaxWorkOrderLength} characters.");
+        }
 
         if (rowVersion is { } expected && expected != item.RowVersion)
             return ServiceResult.Fail("FeedbackStaleVersion", "This item changed since you opened it. Reload and try again.");
@@ -445,27 +461,8 @@ public sealed partial class FeedbackService(
         }
 
         var version = item.RowVersion;
-        item.Status = to;
-        switch (to)
-        {
-            case FeedbackStatus.Resolved:
-                item.Resolution = resolution;
-                item.DuplicateOfNumber = duplicateOf;
-                item.ResolvedAt = now;
-                break;
-            case FeedbackStatus.Closed when from != FeedbackStatus.Resolved:
-                item.Resolution = resolution;
-                item.DuplicateOfNumber = duplicateOf;
-                item.ResolvedAt = now;
-                break;
-            case FeedbackStatus.Closed:
-                break; // keeps the outcome it was resolved with
-            default:
-                item.Resolution = null;
-                item.DuplicateOfNumber = null;
-                item.ResolvedAt = null;
-                break;
-        }
+        if (to == FeedbackStatus.Accepted) item.WorkOrder = task;
+        Apply(item, to, resolution, duplicateOf, kind.Value, actor.PlayerId, commit: null, now);
 
         if (!await items.TryUpdateAsync(item, version, ct))
             return ServiceResult.Fail("FeedbackStaleVersion", "This item changed since you opened it. Reload and try again.");
@@ -488,6 +485,211 @@ public sealed partial class FeedbackService(
         }
 
         return ServiceResult.Ok();
+    }
+
+    /// <summary>Moves an item to a status, keeping resolution fields consistent, and records it in the history.</summary>
+    private static void Apply(
+        FeedbackItem item, FeedbackStatus to, FeedbackResolution? resolution, int? duplicateOf,
+        FeedbackActorKind by, Guid? byPlayerId, string? commit, DateTime now)
+    {
+        var from = item.Status;
+        item.Status = to;
+        switch (to)
+        {
+            case FeedbackStatus.Resolved:
+            case FeedbackStatus.Closed when from != FeedbackStatus.Resolved:
+                item.Resolution = resolution;
+                item.DuplicateOfNumber = duplicateOf;
+                item.ResolvedAt = now;
+                break;
+            case FeedbackStatus.Closed:
+                break; // keeps the outcome it was resolved with
+            default:
+                item.Resolution = null;
+                item.DuplicateOfNumber = null;
+                item.ResolvedAt = null;
+                // Reopened: whatever fixed it before no longer counts as the fix.
+                if (item.Change is { } change)
+                {
+                    change.FixCommit = null;
+                    change.FixedInVersion = null;
+                    change.DeployedAt = null;
+                }
+                break;
+        }
+
+        item.History.Add(new FeedbackStatusChange
+        {
+            At = now,
+            From = from,
+            To = to,
+            Resolution = item.Resolution,
+            By = by,
+            ByPlayerId = byPlayerId,
+            Commit = commit,
+        });
+    }
+
+    // ── Drafts ────────────────────────────────────────────────────────────────
+
+    public async Task<ServiceResult> SendDraftAsync(FeedbackActor actor, int number, Guid noteId, CancellationToken ct = default)
+    {
+        if (!ActsAsTriager(actor)) return NotFound();
+
+        var item = await items.GetByNumberAsync(number, ct);
+        if (item is null) return NotFound();
+        if (!await notes.PublishDraftAsync(item.FeedbackId, noteId, ct))
+            return ServiceResult.Fail("FeedbackNotFound", "That draft was not found. It may already have been sent.");
+
+        await NotifySubmitterAsync(item, "FeedbackReply", $"{FeedbackLabels.Name(item.Number)} has a reply.", ct);
+        return ServiceResult.Ok();
+    }
+
+    // ── Work orders ───────────────────────────────────────────────────────────
+
+    public async Task<ServiceResult<IReadOnlyList<FeedbackView>>> ExportAsync(
+        FeedbackActor actor, IReadOnlyCollection<int> numbers, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        if (!ActsAsTriager(actor))
+            return ServiceResult<IReadOnlyList<FeedbackView>>.Fail("FeedbackForbidden", "Only a triager can export work orders.");
+
+        var accepted = await items.ListByStatusAsync(FeedbackStatus.Accepted, ct);
+        var preview = numbers.Count == 0;
+
+        var missing = numbers.Where(n => accepted.All(i => i.Number != n)).ToList();
+        if (missing.Count > 0)
+        {
+            // Only accepted work is ever handed over; naming anything else is an error, not a skip.
+            return ServiceResult<IReadOnlyList<FeedbackView>>.Fail("FeedbackNotAccepted",
+                $"Not accepted, so not exported: {string.Join(", ", missing.Select(n => n.ToString("000")))}.");
+        }
+
+        var views = new List<FeedbackView>();
+        foreach (var item in accepted.Where(i => preview || numbers.Contains(i.Number)))
+        {
+            if (!preview)
+            {
+                item.Change ??= new FeedbackChange();
+                item.Change.ExportedAt = DateTime.UtcNow;
+                if (!await items.TryUpdateAsync(item, item.RowVersion, ct))
+                {
+                    return ServiceResult<IReadOnlyList<FeedbackView>>.Fail("FeedbackStaleVersion",
+                        $"{FeedbackLabels.Name(item.Number)} changed during the export. Run it again.");
+                }
+            }
+
+            var all = await notes.ListAsync(item.FeedbackId, ct);
+            var submitter = item.SubmitterId == Guid.Empty ? null : await players.GetByIdAsync(item.SubmitterId, ct);
+            views.Add(new FeedbackView(item, all, submitter?.DisplayName, ReaderIsTriager: true, ReaderIsSubmitter: false)
+            {
+                Diagnostic = item.HasDiagnostic ? await diagnostics.GetAsync(item.FeedbackId, ct) : null,
+            });
+        }
+
+        return ServiceResult<IReadOnlyList<FeedbackView>>.Ok(views);
+    }
+
+    // ── Fixed in this build ───────────────────────────────────────────────────
+
+    public async Task<ServiceResult<IReadOnlyList<FeedbackFixOutcome>>> MarkFixedAsync(
+        string commit, IReadOnlyCollection<int> numbers, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+
+        // A build may only speak for itself. The deploy passes the commit it
+        // just rolled out; if this process is not that commit, the fix is not
+        // live here and nobody should be told it is.
+        if (build.Commit is not { Length: > 0 } mine
+            || !string.Equals(mine, commit?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return ServiceResult<IReadOnlyList<FeedbackFixOutcome>>.Fail("FeedbackWrongBuild",
+                "This build is not the commit named, so it cannot mark anything fixed.");
+        }
+
+        var outcomes = new List<FeedbackFixOutcome>();
+        var now = DateTime.UtcNow;
+
+        foreach (var number in numbers.Distinct().Order())
+        {
+            var item = await items.GetByNumberAsync(number, ct);
+            if (item is null)
+            {
+                outcomes.Add(new(number, false, "no such item"));
+                continue;
+            }
+            if (item.Status != FeedbackStatus.Accepted)
+            {
+                // A commit can name any number. Only work the triager accepted is closed by a deploy.
+                outcomes.Add(new(number, false, $"is {item.Status}, not Accepted"));
+                continue;
+            }
+
+            var version = item.RowVersion;
+            Apply(item, FeedbackStatus.Resolved, FeedbackResolution.Fixed, duplicateOf: null,
+                FeedbackActorKind.System, byPlayerId: null, commit: mine, now);
+            item.Change ??= new FeedbackChange();
+            item.Change.FixCommit = mine;
+            item.Change.FixedInVersion = build.Describe();
+            item.Change.DeployedAt = now;
+
+            if (!await items.TryUpdateAsync(item, version, ct))
+            {
+                outcomes.Add(new(number, false, "changed during the update; run again"));
+                continue;
+            }
+
+            // Replies the triager wrote for this fix go out now, as a consequence of the deploy.
+            var sent = 0;
+            foreach (var draft in (await notes.ListAsync(item.FeedbackId, ct))
+                         .Where(n => n.Visibility == FeedbackNoteVisibility.Draft))
+            {
+                if (await notes.PublishDraftAsync(item.FeedbackId, draft.NoteId, ct)) sent++;
+            }
+
+            await NotifySubmitterAsync(item, "FeedbackFixed",
+                $"{FeedbackLabels.Name(item.Number)} is fixed in the update that is live now.", ct);
+
+            logger.LogInformation("Feedback {Number} marked fixed in {Version}", item.Number, item.Change.FixedInVersion);
+            outcomes.Add(new(number, true, sent > 0 ? $"fixed; {sent} reply sent" : "fixed"));
+        }
+
+        return ServiceResult<IReadOnlyList<FeedbackFixOutcome>>.Ok(outcomes);
+    }
+
+    // ── Housekeeping ──────────────────────────────────────────────────────────
+
+    public async Task<int> SweepAsync(CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var closed = 0;
+
+        foreach (var item in await items.ListByStatusAsync(FeedbackStatus.Resolved, ct))
+        {
+            if (item.ResolvedAt is not { } at || at.AddDays(FeedbackTransitions.ReopenWindowDays) > now) continue;
+
+            var version = item.RowVersion;
+            Apply(item, FeedbackStatus.Closed, resolution: null, duplicateOf: null,
+                FeedbackActorKind.System, byPlayerId: null, commit: null, now);
+            if (await items.TryUpdateAsync(item, version, ct)) closed++;
+        }
+
+        foreach (var item in await items.ListByStatusAsync(FeedbackStatus.NeedsInfo, ct))
+        {
+            if (item.UpdatedAt.AddDays(FeedbackTransitions.NoReplyDays) > now) continue;
+
+            var version = item.RowVersion;
+            Apply(item, FeedbackStatus.Closed, FeedbackResolution.NoReply, duplicateOf: null,
+                FeedbackActorKind.System, byPlayerId: null, commit: null, now);
+            if (!await items.TryUpdateAsync(item, version, ct)) continue;
+
+            closed++;
+            await NotifySubmitterAsync(item, "FeedbackStatusChanged",
+                $"{FeedbackLabels.Name(item.Number)} was closed: no reply. You can send it again any time.", ct);
+        }
+
+        if (closed > 0) logger.LogInformation("Feedback sweep closed {Count} item(s)", closed);
+        return closed;
     }
 
     /// <summary>The fixed sentence a submitter is sent for a status. Never contains player text.</summary>

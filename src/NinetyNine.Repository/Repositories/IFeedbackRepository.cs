@@ -28,6 +28,9 @@ public interface IFeedbackRepository
     /// <summary>How many items this player has submitted since <paramref name="sinceUtc"/>.</summary>
     Task<long> CountBySubmitterSinceAsync(Guid submitterId, DateTime sinceUtc, CancellationToken ct = default);
 
+    /// <summary>Every item in one status, oldest first.</summary>
+    Task<IReadOnlyList<FeedbackItem>> ListByStatusAsync(FeedbackStatus status, CancellationToken ct = default);
+
     /// <summary>How many of this player's items are neither resolved nor closed.</summary>
     Task<long> CountOpenBySubmitterAsync(Guid submitterId, CancellationToken ct = default);
 }
@@ -51,6 +54,13 @@ public interface IFeedbackNoteRepository
 
     /// <summary>The notes on one item, oldest first.</summary>
     Task<IReadOnlyList<FeedbackNote>> ListAsync(Guid feedbackId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sends a draft: turns a <see cref="FeedbackNoteVisibility.Draft"/> note
+    /// into a published one. The text is not changed. False when the note is
+    /// not a draft of that item.
+    /// </summary>
+    Task<bool> PublishDraftAsync(Guid feedbackId, Guid noteId, CancellationToken ct = default);
 
     /// <summary>How many notes this player has written since <paramref name="sinceUtc"/>.</summary>
     Task<long> CountByAuthorSinceAsync(Guid authorPlayerId, DateTime sinceUtc, CancellationToken ct = default);

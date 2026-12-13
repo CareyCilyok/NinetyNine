@@ -52,6 +52,7 @@ public static class MockDataExporter
                 DuplicateOfOrdinal: t.DuplicateOfOrdinal,
                 DaysAgo: t.DaysAgo,
                 Route: t.Route,
+                WorkOrder: t.WorkOrder,
                 Notes: t.Notes.Select(n => new MockFeedbackNoteRecord(
                     From: n.FromSubmitter ? "submitter" : "triager",
                     Visibility: n.Internal ? FeedbackNoteVisibility.Internal : FeedbackNoteVisibility.Published,
@@ -75,6 +76,7 @@ public static class MockDataExporter
         int? DuplicateOfOrdinal,
         int DaysAgo,
         string Route,
+        string? WorkOrder,
         MockFeedbackNoteRecord[] Notes);
 
     private sealed record MockFeedbackNoteRecord(string From, FeedbackNoteVisibility Visibility, string Body);
@@ -315,6 +317,7 @@ internal sealed record MockFeedbackTemplate(
     string Route,
     FeedbackResolution? Resolution = null,
     int? DuplicateOfOrdinal = null,
+    string? WorkOrder = null,
     MockFeedbackNote[]? NoteList = null)
 {
     public MockFeedbackNote[] Notes => NoteList ?? [];
@@ -446,6 +449,7 @@ internal static class MockDataTemplates
     [
         new(0, FeedbackCategory.ScoreWrong, "Frame 4 showed 12 after I edited it. A frame can't be more than 11.",
             FeedbackStatus.Accepted, DaysAgo: 2, Route: "/games/play",
+            WorkOrder: "Editing a finished frame must re-check that break bonus plus balls never exceeds 11.",
             NoteList:
             [
                 new(false, "Probably the edit path not re-checking the break bonus.", Internal: true),

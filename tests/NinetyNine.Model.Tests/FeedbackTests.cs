@@ -129,6 +129,8 @@ public class FeedbackTests
         Allowed(Item(FeedbackStatus.New), FeedbackActorKind.System, FeedbackStatus.Resolved, FeedbackResolution.Fixed).Should().BeFalse();
         Allowed(Item(FeedbackStatus.Resolved), FeedbackActorKind.System, FeedbackStatus.Closed).Should().BeTrue();
         Allowed(Item(FeedbackStatus.NeedsInfo), FeedbackActorKind.System, FeedbackStatus.New).Should().BeTrue();
+        Allowed(Item(FeedbackStatus.NeedsInfo), FeedbackActorKind.System, FeedbackStatus.Closed, FeedbackResolution.NoReply).Should().BeTrue();
+        Allowed(Item(FeedbackStatus.NeedsInfo), FeedbackActorKind.Triager, FeedbackStatus.Closed, FeedbackResolution.NoReply).Should().BeFalse();
     }
 
     // ── Item invariants ──────────────────────────────────────────────────────
@@ -157,7 +159,10 @@ public class FeedbackTests
             .Problem().Should().Contain("DuplicateOfNumber");
         new FeedbackItem { Number = 1, Status = FeedbackStatus.Resolved, Resolution = FeedbackResolution.Duplicate, DuplicateOfNumber = 1 }
             .Problem().Should().Contain("itself");
-        new FeedbackItem { Number = 1, Status = FeedbackStatus.Accepted, Quarantined = true }.Problem().Should().NotBeNull();
+        new FeedbackItem { Number = 1, Status = FeedbackStatus.Accepted, Quarantined = true, WorkOrder = "x" }.Problem().Should().NotBeNull();
+        new FeedbackItem { Number = 1, Status = FeedbackStatus.Accepted }.Problem().Should().Contain("task");
+        new FeedbackItem { Number = 1, Status = FeedbackStatus.Accepted, WorkOrder = "Fix the total" }.Problem().Should().BeNull();
+        new FeedbackItem { Number = 1, Change = new FeedbackChange { FixedInVersion = "1.0.0" } }.Problem().Should().Contain("fixed");
         new FeedbackItem { Number = 1, Body = new string('x', FeedbackItem.MaxBodyLength + 1) }.Problem().Should().NotBeNull();
     }
 }

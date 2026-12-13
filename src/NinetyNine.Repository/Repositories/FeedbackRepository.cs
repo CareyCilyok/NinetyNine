@@ -112,6 +112,9 @@ public sealed class FeedbackRepository(
         return result.MatchedCount == 1;
     }
 
+    public async Task<IReadOnlyList<FeedbackItem>> ListByStatusAsync(FeedbackStatus status, CancellationToken ct = default) =>
+        await _items.Find(f => f.Status == status).SortBy(f => f.CreatedAt).ToListAsync(ct);
+
     public Task<long> CountBySubmitterSinceAsync(Guid submitterId, DateTime sinceUtc, CancellationToken ct = default) =>
         _items.CountDocumentsAsync(f => f.SubmitterId == submitterId && f.CreatedAt >= sinceUtc, cancellationToken: ct);
 
@@ -138,6 +141,17 @@ public sealed class FeedbackNoteRepository(INinetyNineDbContext context) : IFeed
         await _notes.Find(n => n.FeedbackId == feedbackId)
             .SortBy(n => n.CreatedAt)
             .ToListAsync(ct);
+
+    public async Task<bool> PublishDraftAsync(Guid feedbackId, Guid noteId, CancellationToken ct = default)
+    {
+        var result = await _notes.UpdateOneAsync(
+            n => n.NoteId == noteId && n.FeedbackId == feedbackId && n.Visibility == FeedbackNoteVisibility.Draft,
+            Builders<FeedbackNote>.Update
+                .Set(n => n.Visibility, FeedbackNoteVisibility.Published)
+                .Set(n => n.CreatedAt, DateTime.UtcNow),
+            cancellationToken: ct);
+        return result.ModifiedCount == 1;
+    }
 
     public Task<long> CountByAuthorSinceAsync(Guid authorPlayerId, DateTime sinceUtc, CancellationToken ct = default) =>
         _notes.CountDocumentsAsync(

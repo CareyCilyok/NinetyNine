@@ -505,6 +505,16 @@ docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-list
 | `--feedback-reply <no> "<text>" [--internal]` | Replies to the player; `--internal` writes a note only triagers see. |
 | `--feedback-status <no> <Status> [Resolution] [--duplicate-of <no>]` | `New NeedsInfo Accepted Held Resolved Closed`; a resolution is one of `Fixed Answered Duplicate WontDo CannotReproduce`. |
 
+| `--feedback-status <no> Accepted --task "<text>"` | Accepts an item; the task is the work in your own words. |
+| `--feedback-draft <no> "<text>"` | Stages a reply that is sent when the item is marked fixed. |
+| `--feedback-export` | Lists accepted items and their tasks. Hands nothing over. |
+| `--feedback-export <no,no> [--with-snapshot]` | Prints work orders for a coding session. |
+| `--feedback-fixed --commit <sha> --numbers <no,no>` | Run by the deploy; works only in the build made from that commit. |
+| `--feedback-sweep` | Closes long-resolved items and unanswered questions. Also runs at every start. |
+
+The whole procedure, from accepting an item to the player being told, is in
+[feedback-work-orders.md](feedback-work-orders.md).
+
 **Who triages** is the GitHub repository *variable* `FEEDBACK_TRIAGERS` (Settings → Secrets
 and variables → Actions → Variables): one or more player ids, comma-separated. The deploy
 writes it to the VM's `.env` and the app reads it as `Feedback__Triagers`. It is a player id,

@@ -313,3 +313,67 @@ jobs:
           done
           echo "Smoke test failed after $attempts attempts." >&2
           exit 1
+
+  # Tells players their feedback is fixed, as a consequence of the deploy and
+  # not of anyone's say-so. Commits that fix an accepted feedback item end
+  # with a trailer line "Feedback: #N". After the smoke test has proved the
+  # site is running this commit, the new build itself marks those items fixed
+  # (it refuses if it is not this commit), sends any reply the owner drafted,
+  # and notifies the player. Only numbers leave this job; an item that was
+  # not accepted by the owner is skipped by the app.
+  mark-feedback-fixed:
+    name: Mark fixed feedback
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: production
+    steps:
+      - name: Checkout (full history, to read the pushed commits)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find feedback trailers in the pushed commits
+        id: trailers
+        env:
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # A manual run or a first push has no usable "before": look at this commit only.
+          if [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+             && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$SHA"
+          else
+            range="$SHA~1..$SHA"
+          fi
+          # Digits only, by construction: nothing else from a commit message leaves this step.
+          numbers="$(git log --format=%B "$range" \
+            | grep -oiE '^[[:space:]]*Feedback:[[:space:]]*#[0-9]{1,6}[[:space:]]*$' \
+            | grep -oE '[0-9]+' | sort -un | paste -sd, - || true)"
+          echo "numbers=$numbers" >> "$GITHUB_OUTPUT"
+          echo "Feedback items named in $range: ${numbers:-none}"
+
+      - name: Install SSH key
+        if: steps.trailers.outputs.numbers != ''
+        uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.AZURE_VM_SSH_KEY }}
+
+      - name: Mark them fixed in the running build
+        if: steps.trailers.outputs.numbers != ''
+        env:
+          VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          VM_USER: ${{ secrets.AZURE_VM_USER }}
+          SHA: ${{ github.sha }}
+          NUMBERS: ${{ steps.trailers.outputs.numbers }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # SHA is a commit hash and NUMBERS is digits and commas (checked again here).
+          case "$NUMBERS" in *[!0-9,]*) echo "unexpected characters in the number list" >&2; exit 1 ;; esac
+          ssh -o StrictHostKeyChecking=yes "$VM_USER@$VM_HOST" \
+            "docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-fixed --commit $SHA --numbers $NUMBERS" \
+            | grep -E '^  [0-9]{3,}  (FIXED|skipped)' || true

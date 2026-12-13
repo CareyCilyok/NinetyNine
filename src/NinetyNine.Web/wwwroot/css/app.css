@@ -1596,3 +1596,18 @@ h1[tabindex="-1"]:focus {
 .nn-fb__errors { margin: 0; padding-left: var(--nn-space-4); font-family: var(--nn-font-mono); font-size: 0.8125rem; }
 
 .nn-fb__attach { margin-top: var(--nn-space-4); }
+
+.nn-feedback__hint--small { font-size: 0.8125rem; }
+
+.nn-fb__fixed {
+  margin: var(--nn-space-3) 0 0;
+  padding: var(--nn-space-2) var(--nn-space-3);
+  background-color: var(--nn-success-bg);
+  border: 1px solid var(--nn-success-border);
+  border-radius: var(--nn-radius-md);
+}
+
+.nn-fb__accept { margin-bottom: var(--nn-space-4); }
+
+.nn-fb__history { margin-top: var(--nn-space-5); color: var(--nn-text-secondary); font-size: 0.875rem; }
+.nn-fb__history ul { margin: var(--nn-space-2) 0 0; padding-left: var(--nn-space-4); }

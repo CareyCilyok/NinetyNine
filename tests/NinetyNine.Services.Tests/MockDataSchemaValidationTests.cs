@@ -99,6 +99,7 @@ public class MockDataSchemaValidationTests
                 Resolution = r.TryGetProperty("resolution", out var res)
                     ? Enum.Parse<FeedbackResolution>(res.GetString()!, ignoreCase: true) : null,
                 DuplicateOfNumber = r.TryGetProperty("duplicateOfOrdinal", out var dup) ? dup.GetInt32() : null,
+                WorkOrder = r.TryGetProperty("workOrder", out var task) ? task.GetString() : null,
             };
 
             item.Problem().Should().BeNull($"mock feedback {ordinal} must be a consistent item");

@@ -160,4 +160,29 @@ Decided while building phase 2:
 - **Pictures are capped at 8 MB uploaded and 1600 px on the long side stored**, three per
   item and twelve per player per day.
 
-Still to do: export for a coding session and "fixed in version X" (phase 3).
+**Phase 3** (2026-12-13): accepting an item needs the task in the owner's words; work orders
+for a coding session (`--feedback-export`); draft replies that go out when the fix is live; a
+deploy job that reads `Feedback: #N` commit trailers and has the new build mark those items
+fixed, with the version; a status history on every item; a sweep that closes old items. The
+procedure is [docs/feedback-work-orders.md](../../feedback-work-orders.md).
+
+Decided while building phase 3:
+
+- **The build marks its own fixes.** `--feedback-fixed` runs inside the deployed container and
+  refuses unless that build was made from the commit named. The version shown to the player is
+  the build's own, not a value passed in.
+- **Export is two steps.** With no numbers it lists what is waiting and records nothing; work
+  orders are produced only for items named. That is the "promote" gate on the workstation, in
+  addition to accepting in the app.
+- **A reply for a fix is staged, then sent by the deploy.** The security review asked that the
+  reply be a consequence of the deploy and not of an agent. The owner stages the text; nothing
+  else can.
+- **The page policy was tightened now** (`form-action`, `base-uri`, `frame-ancestors`,
+  `object-src`, and `nosniff` on every response); the review had it as optional at launch.
+- **One sentence at the point of entry** says who reads feedback and that an AI coding
+  assistant may be used.
+
+Not built, and not scheduled: GitHub Issues as the queue (it needs the security review's
+conditions first), pre-triage notes by an agent, and running the browser smoke test in CI.
+The confined session in step 3 of the procedure is described, not enforced by tooling.
+

@@ -440,6 +440,19 @@ public static class BsonConfiguration
             cm.GetMemberMap(f => f.SubmitterId).SetSerializer(guid);
         });
 
+        BsonClassMap.RegisterClassMap<FeedbackChange>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIgnoreExtraElements(true);
+        });
+
+        BsonClassMap.RegisterClassMap<FeedbackStatusChange>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIgnoreExtraElements(true);
+            cm.GetMemberMap(c => c.ByPlayerId).SetSerializer(nullableGuid);
+        });
+
         BsonClassMap.RegisterClassMap<FeedbackAttachment>(cm =>
         {
             cm.AutoMap();

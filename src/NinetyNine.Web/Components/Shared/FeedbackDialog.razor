@@ -25,6 +25,10 @@
         <input type="hidden" name="entry" />
         <input type="hidden" name="circuit" />
         <p class="nn-feedback__hint">One tap saves it with where you are. You can add words now or later.</p>
+        <p class="nn-feedback__hint nn-feedback__hint--small">
+            The site owner reads it, and may hand it to an AI coding assistant to help fix it.
+            Don&rsquo;t include passwords or anything private.
+        </p>
         <div class="nn-feedback__choices">
             @foreach (var category in Enum.GetValues<FeedbackCategory>())
             {
