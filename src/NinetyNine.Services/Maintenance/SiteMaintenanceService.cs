@@ -192,7 +192,18 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
     public async Task<BackupResult> BackupAsync(string directory, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
-        Directory.CreateDirectory(directory);
+
+        // A backup holds password hashes and email addresses. Write it into a
+        // directory this call creates (or an empty one), readable by the owner
+        // only, and never into a directory that already has files in it —
+        // which could be someone else's, or a previous backup to overwrite.
+        if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
+            throw new IOException($"Backup directory '{directory}' already exists and is not empty.");
+
+        if (OperatingSystem.IsWindows())
+            Directory.CreateDirectory(directory);
+        else
+            Directory.CreateDirectory(directory, OwnerOnlyDirectory);
 
         var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
         long bytes = 0;
@@ -203,7 +214,7 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
             var collection = db.Database.GetCollection<RawBsonDocument>(name);
             long n = 0;
 
-            await using (var file = File.Create(Path.Combine(directory, name + ".bson")))
+            await using (var file = CreateOwnerOnly(Path.Combine(directory, name + ".bson")))
             {
                 using var cursor = await collection.FindAsync(
                     FilterDefinition<RawBsonDocument>.Empty, cancellationToken: ct);
@@ -236,12 +247,25 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
             { "takenAtUtc", DateTime.UtcNow.ToString("O") },
             { "collections", new BsonDocument(counts.Select(kv => new BsonElement(kv.Key, kv.Value))) },
         };
-        await File.WriteAllTextAsync(
-            Path.Combine(directory, "manifest.json"),
-            manifest.ToJson(new MongoDB.Bson.IO.JsonWriterSettings { Indent = true }),
-            ct);
+        await using (var manifestFile = CreateOwnerOnly(Path.Combine(directory, "manifest.json")))
+        await using (var writer = new StreamWriter(manifestFile))
+        {
+            await writer.WriteAsync(manifest.ToJson(new MongoDB.Bson.IO.JsonWriterSettings { Indent = true }));
+        }
 
         return new BackupResult(directory, counts, bytes);
+    }
+
+    private const UnixFileMode OwnerOnlyDirectory =
+        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    /// <summary>Creates a new file (never reuses one) that only its owner can read or write.</summary>
+    private static FileStream CreateOwnerOnly(string path)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        return new FileStream(path, options);
     }
 
     /// <summary>

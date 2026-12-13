@@ -140,6 +140,18 @@ public class SiteMaintenanceServiceTests(MongoFixture fixture)
             }
 
             docs.Should().HaveCount(25);
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.GetUnixFileMode(Path.Combine(dir, "players.bson"))
+                    .Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite, "a backup holds password hashes");
+                File.GetUnixFileMode(dir)
+                    .Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            // A second backup into the same, now non-empty, directory is refused.
+            var again = () => new SiteMaintenanceService(ctx).BackupAsync(dir);
+            await again.Should().ThrowAsync<IOException>();
             var stored = await ctx.Database.GetCollection<BsonDocument>("games")
                 .Find(FilterDefinition<BsonDocument>.Empty).ToListAsync();
             docs.Select(d => d.ToJson()).Should().BeEquivalentTo(stored.Select(d => d.ToJson()));

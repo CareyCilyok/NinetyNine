@@ -452,7 +452,8 @@ docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --backup /tmp/nn-backup
 ```
 
 copies every collection to that directory as `<collection>.bson` (the `mongodump` layout,
-loadable with `mongorestore`) plus `manifest.json`. The directory is inside the container;
+loadable with `mongorestore`) plus `manifest.json`. The directory must be new or empty, and it
+and its files are created readable by the owner only. The directory is inside the container;
 copy it out before the container is replaced by a deploy:
 
 ```bash
