@@ -47,13 +47,20 @@ ARG RID=linux-musl-x64
 RUN dotnet restore src/NinetyNine.Web/NinetyNine.Web.csproj -r $RID
 
 # ── Publish ───────────────────────────────────────────────────────────────────
-
+# SOURCE_REVISION is the commit being built. The image has no .git (see
+# .dockerignore), so the SDK cannot find it by itself; the deploy workflow
+# passes it and it lands in the assembly's informational version
+# ("0.11.0+<sha>"), which GET /version reports. Declared here, after restore,
+# so a new commit does not invalidate the restore layer. Empty for local
+# builds: the app then reports no commit.
+ARG SOURCE_REVISION=
 RUN dotnet publish src/NinetyNine.Web/NinetyNine.Web.csproj \
         -c Release \
         -r $RID \
         --self-contained false \
         -o /app/publish \
-        --no-restore
+        --no-restore \
+        -p:SourceRevisionId=$SOURCE_REVISION
 
 # ─── Stage 2: runtime ─────────────────────────────────────────────────────────
 # aspnet:10.0-alpine produces an image ~100-130 MB vs ~220 MB for the Debian

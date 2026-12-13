@@ -187,6 +187,13 @@ _prompt_secret() {
 MONGO_CS="$(_prompt_secret 'MONGO_CONNECTION_STRING' \
     'Atlas connection string. Format: mongodb+srv://user:pass@host/NinetyNine?retryWrites=true&w=majority')"
 
+# The deploy secrets go on the `production` ENVIRONMENT, not the repository, so
+# only workflow jobs that name that environment can read them (deploy.yml's
+# deploy and smoke-test jobs). The environment is limited to the master branch.
+# The two Google placeholders stay repository-level: they are not secrets yet.
+DEPLOY_ENV="production"
+gh api -X PUT "repos/$REPO/environments/$DEPLOY_ENV" >/dev/null
+
 # ── Push secrets ─────────────────────────────────────────────────────────────
 # NOTE: Do NOT use `gh secret set ... --body -`. Counterintuitively, gh CLI
 # (verified on v2.91.0) treats `--body -` as the literal value "-" rather than
@@ -196,16 +203,16 @@ MONGO_CS="$(_prompt_secret 'MONGO_CONNECTION_STRING' \
 # The first form keeps the secret out of the process arg list and shell history.
 
 _info "Setting AZURE_VM_HOST..."
-printf '%s' "$VM_IP" | gh secret set AZURE_VM_HOST --repo "$REPO"
+printf '%s' "$VM_IP" | gh secret set AZURE_VM_HOST --repo "$REPO" --env "$DEPLOY_ENV"
 
 _info "Setting AZURE_VM_USER..."
-printf '%s' "$VM_USER" | gh secret set AZURE_VM_USER --repo "$REPO"
+printf '%s' "$VM_USER" | gh secret set AZURE_VM_USER --repo "$REPO" --env "$DEPLOY_ENV"
 
 _info "Setting AZURE_VM_SSH_KEY..."
-gh secret set AZURE_VM_SSH_KEY --repo "$REPO" < "$SSH_PRIVATE_KEY_PATH"
+gh secret set AZURE_VM_SSH_KEY --repo "$REPO" --env "$DEPLOY_ENV" < "$SSH_PRIVATE_KEY_PATH"
 
 _info "Setting MONGO_CONNECTION_STRING..."
-printf '%s' "$MONGO_CS" | gh secret set MONGO_CONNECTION_STRING --repo "$REPO"
+printf '%s' "$MONGO_CS" | gh secret set MONGO_CONNECTION_STRING --repo "$REPO" --env "$DEPLOY_ENV"
 
 _info "Setting GOOGLE_CLIENT_ID (deferred placeholder — Google OAuth not yet wired in app)..."
 printf '%s' "$GOOGLE_OAUTH_PLACEHOLDER" | gh secret set GOOGLE_CLIENT_ID --repo "$REPO"
@@ -219,7 +226,7 @@ unset MONGO_CS
 # ── Verify ───────────────────────────────────────────────────────────────────
 _info "Verifying secrets are set on $REPO..."
 EXPECTED=(AZURE_VM_HOST AZURE_VM_USER AZURE_VM_SSH_KEY MONGO_CONNECTION_STRING GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET)
-ACTUAL="$(gh secret list --repo "$REPO" --json name -q '.[].name')"
+ACTUAL="$(gh secret list --repo "$REPO" --json name -q '.[].name'; gh secret list --repo "$REPO" --env "$DEPLOY_ENV" --json name -q '.[].name')"
 
 MISSING=()
 for s in "${EXPECTED[@]}"; do

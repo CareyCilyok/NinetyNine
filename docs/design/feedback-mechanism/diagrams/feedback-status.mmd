@@ -1,0 +1,20 @@
+stateDiagram-v2
+  [*] --> New: submit (player)
+  New --> NeedsInfo: ask (triager)
+  NeedsInfo --> New: player replies
+  New --> Accepted: accept (triager only)
+  NeedsInfo --> Accepted: accept (triager only)
+  New --> Held: hold (triager)
+  NeedsInfo --> Held: hold (triager)
+  Accepted --> Held: hold (triager)
+  Accepted --> NeedsInfo: ask (triager)
+  Held --> New: release (triager)
+  New --> Resolved: answered, duplicate, wont do, cannot reproduce (triager)
+  NeedsInfo --> Resolved: same (triager)
+  Accepted --> Resolved: fixed (post-deploy, system) or other (triager)
+  Held --> Resolved: triager
+  Resolved --> New: reopen within 14 days (player)
+  Resolved --> Closed: after 14 days (system) or triager
+  NeedsInfo --> Closed: 30 days silent (system)
+  Held --> Closed: triager
+  Closed --> [*]

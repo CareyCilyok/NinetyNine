@@ -401,6 +401,13 @@ Production runs on an Azure Linux VM: Docker container built from [Dockerfile](D
 ([infra/main.bicep](infra/main.bicep)) with `scripts/provision-azure.sh`,
 `bootstrap-secrets.sh`, and `teardown-azure.sh`.
 
+A push to `master` runs the whole test suite first (`deploy.yml`'s `test` job); the image is
+built and deployed only if it passes. The image is stamped with its commit
+(`SOURCE_REVISION` build argument → `BuildInfo`), `GET /version` reports it, and the deploy's
+smoke test fails unless the site is running the commit it just built. The product version is
+`VersionPrefix` in `NinetyNine.Web.csproj`; bump it with each tag. Deploy secrets live on the
+GitHub `production` environment, which is limited to `master`.
+
 - Runbook: [docs/deployment.md](docs/deployment.md)
 - System blueprint: [docs/architecture.md](docs/architecture.md)
 - Local setup: [docs/local-dev.md](docs/local-dev.md)

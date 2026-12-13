@@ -1,0 +1,30 @@
+flowchart TD
+  subgraph PLAYER["Player (browser, HTTP)"]
+    P1["Submit feedback<br/>POST /feedback<br/>route, version, viewport, frame context"]
+    P9["In-app notification<br/>Feedback #N is fixed in version X"]
+  end
+  subgraph APP["App on Azure VM"]
+    A1["FeedbackService<br/>allocate number, store item<br/>diagnostic with TTL, images in GridFS"]
+    A2[("MongoDB Atlas<br/>feedback_items, notes,<br/>diagnostics, counters")]
+    A8["CLI --feedback-fixed<br/>Accepted to Resolved(Fixed)<br/>set FixedInVersion, notify"]
+  end
+  subgraph OWNER["Owner (human gates)"]
+    G1{{"G1 Triage<br/>Accept, ask, hold, resolve<br/>approve work order text"}}
+    G2{{"G2 Review and merge PR"}}
+    F["Filing script on workstation<br/>gh issue create, locked,<br/>label agent-ready"]
+  end
+  subgraph GH["GitHub (public repo)"]
+    I["Issue: Feedback #N<br/>owner-approved text only"]
+    AG["Claude Code Action<br/>branch, tests, PR<br/>trailer Feedback: #N"]
+    CI["CI: build, 4 test projects<br/>no secrets"]
+    D["Deploy workflow<br/>build image, SSH, compose up<br/>environment production"]
+    V["Verify GET /version equals sha<br/>extract trailers"]
+  end
+  P1 --> A1 --> A2
+  A2 -->|"notify triager"| G1
+  G1 -->|"export accepted via ssh docker exec"| F
+  F --> I --> AG --> CI --> G2
+  G2 -->|"merge to master"| D --> V --> A8
+  A8 --> A2
+  A8 --> P9
+  G1 -.->|"no code needed: reply, resolve"| P9

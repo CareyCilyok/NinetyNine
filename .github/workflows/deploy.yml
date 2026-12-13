@@ -1,11 +1,14 @@
 # Deploy workflow for NinetyNine
 #
-# Builds and pushes the production image to GHCR on every push to master, then
-# SSH-deploys to the Azure Linux VM using docker compose. A smoke test against
-# /healthz gates success.
+# On every push to master: runs the full test suite, and only if it passes
+# builds and pushes the production image to GHCR, then SSH-deploys to the Azure
+# Linux VM using docker compose. A smoke test gates success: /healthz must
+# answer and /version must report the commit that was just deployed.
 #
 # -----------------------------------------------------------------------------
-# Required repository secrets (Settings -> Secrets and variables -> Actions):
+# Required secrets, on the `production` ENVIRONMENT (Settings -> Environments ->
+# production), not the repository, so only the jobs that name that environment
+# can read them. scripts/bootstrap-secrets.sh sets them there.
 #   AZURE_VM_HOST           Hostname or IP of the Azure VM
 #   AZURE_VM_USER           SSH login user (e.g. azureuser)
 #   AZURE_VM_SSH_KEY        Private SSH key (PEM) matching an authorized_key on the VM
@@ -59,8 +62,52 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
 
 jobs:
+  # Nothing reaches production untested. ci.yml covers pull requests and other
+  # branches; a direct push to master used to deploy with no tests at all.
+  # Docker is preinstalled on ubuntu-latest; the Repository and Services tests
+  # use it through Testcontainers.
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restore
+        run: dotnet restore NinetyNine.sln
+
+      - name: Build (Release, warnings as errors)
+        run: dotnet build NinetyNine.sln --no-restore --configuration Release -warnaserror
+
+      - name: Test
+        run: dotnet test NinetyNine.sln --no-build --configuration Release --logger "trx;LogFileName=test-results.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/TestResults/**/*.trx'
+          if-no-files-found: ignore
+          retention-days: 14
+
   build-and-push:
     name: Build and push image to GHCR
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -103,6 +150,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Stamps the assembly so the running app can say which commit it is
+          # (GET /version). The smoke test below checks it.
+          build-args: |
+            SOURCE_REVISION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: false
@@ -223,14 +274,18 @@ jobs:
         run: rm -f .env.deploy
 
   smoke-test:
-    name: Smoke test /healthz
+    name: Smoke test /healthz and /version
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Reads AZURE_VM_HOST, which lives on the environment.
+    environment:
+      name: production
     steps:
       - name: Curl /healthz with retry
         env:
           VM_HOST: ${{ secrets.AZURE_VM_HOST }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           URL="http://$VM_HOST/healthz"
@@ -239,8 +294,14 @@ jobs:
           for i in $(seq 1 "$attempts"); do
             echo "Attempt $i/$attempts: GET $URL"
             if curl -fsS -m 10 -o /dev/null -w 'HTTP %{http_code}\n' "$URL"; then
-              echo "Smoke test passed."
-              exit 0
+              # Healthy is not enough: an old container can be healthy. The
+              # site must be running the commit this workflow just built.
+              running="$(curl -fsS -m 10 "http://$VM_HOST/version" | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p')"
+              if [ "$running" = "$EXPECTED_COMMIT" ]; then
+                echo "Smoke test passed: running $running."
+                exit 0
+              fi
+              echo "Healthy, but running '${running:-unknown}', expected $EXPECTED_COMMIT."
             fi
             if [ "$i" -lt "$attempts" ]; then
               echo "Not ready yet; sleeping ${delay}s..."

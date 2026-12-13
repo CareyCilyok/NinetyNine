@@ -378,6 +378,15 @@ app.UseAntiforgery();
 // ── Health check ──────────────────────────────────────────────────────────────
 app.MapHealthChecks("/healthz");
 
+// Which build is this? The deploy smoke test compares "commit" with the commit
+// it just built; "fixed in the version you're running" needs the same fact.
+// Anonymous on purpose: the repository is public, so the commit is not a secret.
+app.MapGet("/version", () => Results.Json(new
+{
+    version = NinetyNine.Web.BuildInfo.Version,
+    commit = NinetyNine.Web.BuildInfo.Commit,
+})).AllowAnonymous();
+
 // ── Auth endpoints ────────────────────────────────────────────────────────────
 AuthEndpoints.Map(app);
 // Mock auth is independent of seed mode — gating it requires both
