@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NinetyNine.Model;
 using NinetyNine.Repository.Repositories;
+using NinetyNine.Repository.Storage;
 
 namespace NinetyNine.Services.Feedback;
 
@@ -11,6 +12,10 @@ namespace NinetyNine.Services.Feedback;
 public sealed partial class FeedbackService(
     IFeedbackRepository items,
     IFeedbackNoteRepository notes,
+    IFeedbackDiagnosticRepository diagnostics,
+    IFeedbackFileStore files,
+    IGameRepository games,
+    IMatchRepository matches,
     IPlayerRepository players,
     IFriendshipRepository friendships,
     INotificationService notifications,
@@ -77,7 +82,26 @@ public sealed partial class FeedbackService(
             },
         };
 
+        // A snapshot of the moment, for the two kinds of report it helps with.
+        var diagnostic = request.Category is FeedbackCategory.ScoreWrong or FeedbackCategory.Broken
+            ? await BuildDiagnosticAsync(playerId, item, request, ct)
+            : null;
+        item.HasDiagnostic = diagnostic is not null;
+
         await items.CreateAsync(item, ct);
+        if (diagnostic is not null)
+        {
+            try
+            {
+                await diagnostics.SaveAsync(diagnostic, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The flag itself is saved; losing the snapshot must not lose the flag.
+                logger.LogWarning(ex, "Could not save the diagnostic snapshot for feedback {Number}", item.Number);
+            }
+        }
+
         logger.LogInformation(
             "Feedback {Number} submitted by {PlayerId} ({Category}, quarantined: {Quarantined})",
             item.Number, playerId, item.Category, item.Quarantined);
@@ -135,7 +159,187 @@ public sealed partial class FeedbackService(
         return ServiceResult<FeedbackView>.Ok(new FeedbackView(
             item, visible, submitter?.DisplayName,
             ReaderIsTriager: kind == FeedbackActorKind.Triager,
-            ReaderIsSubmitter: actor.PlayerId is { } id && id == item.SubmitterId));
+            ReaderIsSubmitter: actor.PlayerId is { } id && id == item.SubmitterId)
+        {
+            // The snapshot is the triager's alone: it is not part of what a player sees.
+            Diagnostic = kind == FeedbackActorKind.Triager && item.HasDiagnostic
+                ? await diagnostics.GetAsync(item.FeedbackId, ct)
+                : null,
+        });
+    }
+
+    // ── Diagnostic snapshot ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Builds the snapshot from what the server can verify plus a few
+    /// allowlisted things the browser reported. Game facts are read from the
+    /// database, and only for a game the submitter owns or a match they are in.
+    /// </summary>
+    private async Task<FeedbackDiagnostic?> BuildDiagnosticAsync(
+        Guid playerId, FeedbackItem item, SubmitFeedback request, CancellationToken ct)
+    {
+        var diagnostic = new FeedbackDiagnostic
+        {
+            FeedbackId = item.FeedbackId,
+            CircuitState = request.CircuitState is "Connected" or "Reconnecting" or "Failed" or "Rejected"
+                ? request.CircuitState
+                : "Unknown",
+            Entry = CleanEntry(request.Entry),
+            ClientErrors = (request.ClientErrors ?? [])
+                .Select(Scrub)
+                .Where(e => e.Length > 0)
+                .TakeLast(FeedbackDiagnostic.MaxClientErrors)
+                .ToList(),
+        };
+
+        try
+        {
+            Game? game = null;
+            Guid? matchId = null;
+
+            if (item.Context.MatchId is { } mid && await matches.GetByIdAsync(mid, ct) is { } match)
+            {
+                var seat = match.PlayerIds.IndexOf(playerId);
+                if (seat >= 0 && seat < match.GameIds.Count)
+                {
+                    matchId = match.MatchId;
+                    game = await games.GetByIdAsync(match.GameIds[seat], ct);
+                }
+            }
+            else if (item.Context.GameId is { } gid && await games.GetByIdAsync(gid, ct) is { } own && own.PlayerId == playerId)
+            {
+                game = own;
+            }
+
+            if (game is not null && game.PlayerId == playerId)
+            {
+                diagnostic.Play = new FeedbackPlayContext
+                {
+                    GameId = game.GameId,
+                    MatchId = matchId,
+                    ActiveFrameNumber = game.IsInProgress ? game.CurrentFrameNumber : null,
+                    IsEfren = game.IsEfrenVariant,
+                    RunningTotal = game.RunningTotal,
+                    CompletedFrames = game.CompletedFrames,
+                };
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not read the game for feedback from {PlayerId}", playerId);
+        }
+
+        var empty = diagnostic.Play is null && diagnostic.Entry is null
+                    && diagnostic.ClientErrors.Count == 0 && diagnostic.CircuitState == "Unknown";
+        return empty ? null : diagnostic;
+    }
+
+    private static FeedbackHalfFrame? CleanEntry(FeedbackHalfFrame? entry)
+    {
+        if (entry is null) return null;
+
+        var balls = entry.Balls.Where(b => b is >= 1 and <= 9).Distinct().Order().ToList();
+        if (!entry.BreakBonus && !entry.BreakScratch && balls.Count == 0) return null;
+        return new FeedbackHalfFrame { BreakBonus = entry.BreakBonus, BreakScratch = entry.BreakScratch, Balls = balls };
+    }
+
+    /// <summary>One client error line: single line, no email addresses or long tokens, 300 characters at most.</summary>
+    public static string Scrub(string? line)
+    {
+        var text = Clean(line).ReplaceLineEndings(" ");
+        text = EmailPattern().Replace(text, "[email]");
+        text = TokenPattern().Replace(text, "[token]");
+        return text.Length <= 300 ? text : text[..300];
+    }
+
+    // ── Attachments ───────────────────────────────────────────────────────────
+
+    /// <summary>Largest upload accepted for a feedback image.</summary>
+    public const long MaxAttachmentBytes = 8 * 1024 * 1024;
+
+    /// <summary>Longest side of a stored feedback image; larger uploads are scaled down.</summary>
+    public const int MaxAttachmentSidePx = 1600;
+
+    public async Task<ServiceResult> AddAttachmentAsync(
+        FeedbackActor actor, int number, Stream image, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+
+        var (item, kind) = await LoadForAsync(actor, number, ct);
+        if (item is null || kind is null) return NotFound();
+        if (item.Status == FeedbackStatus.Closed)
+            return ServiceResult.Fail("FeedbackClosed", "This item is closed.");
+        if (item.Attachments.Count >= FeedbackItem.MaxAttachments)
+            return ServiceResult.Fail("FeedbackAttachmentLimit", $"An item carries at most {FeedbackItem.MaxAttachments} images.");
+
+        if (kind == FeedbackActorKind.Submitter)
+        {
+            var since = DateTime.UtcNow.AddDays(-1);
+            var recent = (await items.ListBySubmitterAsync(item.SubmitterId, ct))
+                .SelectMany(i => i.Attachments).Count(a => a.UploadedAt >= since);
+            if (recent >= _options.MaxAttachmentsPerDay)
+                return ServiceResult.Fail("FeedbackRateLimited", "That's a lot of images in one day. Try again tomorrow.");
+        }
+
+        // Read with a hard cap: never trust a declared length.
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await image.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + read > MaxAttachmentBytes)
+                return ServiceResult.Fail("FeedbackAttachmentTooLarge", "That image is too large. Send a smaller one.");
+            buffer.Write(chunk, 0, read);
+        }
+
+        // Decode and re-encode. What is stored is this output, not the upload:
+        // metadata, trailing data and anything that is not a picture are gone.
+        var processed = AvatarService.Process(buffer.ToArray(), MaxAttachmentSidePx);
+        if (!processed.Success)
+            return ServiceResult.Fail("FeedbackAttachmentRejected", "That file isn't a PNG, JPEG or WebP picture we can read.");
+
+        var picture = processed.Value!;
+        await using var stored = new MemoryStream(picture.Encoded, writable: false);
+        var fileId = await files.UploadAsync(
+            stored, picture.ContentType, $"feedback_{item.Number:000}_{Guid.NewGuid():N}{picture.Extension}", ct);
+
+        item.Attachments.Add(new FeedbackAttachment
+        {
+            FileId = fileId,
+            ContentType = picture.ContentType,
+            Bytes = picture.Encoded.Length,
+            Width = picture.Width,
+            Height = picture.Height,
+        });
+
+        if (!await items.TryUpdateAsync(item, item.RowVersion, ct))
+        {
+            await files.DeleteAsync(fileId, ct);
+            return ServiceResult.Fail("FeedbackStaleVersion", "This item changed while the image was uploading. Try again.");
+        }
+
+        if (kind == FeedbackActorKind.Submitter && !item.Quarantined)
+        {
+            await NotifyTriagersAsync(item, exceptPlayerId: actor.PlayerId,
+                $"{FeedbackLabels.Name(item.Number)} has a new image from the player.", ct);
+        }
+
+        return ServiceResult.Ok();
+    }
+
+    public async Task<FeedbackFile?> OpenAttachmentAsync(
+        FeedbackActor actor, int number, string fileId, CancellationToken ct = default)
+    {
+        var (item, kind) = await LoadForAsync(actor, number, ct);
+        if (item is null || kind is null) return null;
+
+        // The id must belong to this item: an id alone opens nothing.
+        var attachment = item.Attachments.FirstOrDefault(a => string.Equals(a.FileId, fileId, StringComparison.Ordinal));
+        if (attachment is null) return null;
+
+        var file = await files.DownloadAsync(attachment.FileId, ct);
+        // Serve the type recorded when the image was re-encoded, never one from the request.
+        return file is null ? null : new FeedbackFile(file.Value.Content, attachment.ContentType);
     }
 
     // ── Notes ─────────────────────────────────────────────────────────────────
@@ -419,6 +623,13 @@ public sealed partial class FeedbackService(
 
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex BlankRuns();
+
+    [GeneratedRegex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")]
+    private static partial Regex EmailPattern();
+
+    // Long runs of hex or base64-url characters: ids, tokens, hashes.
+    [GeneratedRegex(@"[A-Za-z0-9_\-]{24,}")]
+    private static partial Regex TokenPattern();
 }
 
 /// <summary>

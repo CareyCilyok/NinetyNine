@@ -32,6 +32,18 @@ public interface IFeedbackRepository
     Task<long> CountOpenBySubmitterAsync(Guid submitterId, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Persistence for <see cref="FeedbackDiagnostic"/> (collection <c>feedback_diagnostics</c>).
+/// Written once with the item; never part of the list or item read path.
+/// </summary>
+public interface IFeedbackDiagnosticRepository
+{
+    Task SaveAsync(FeedbackDiagnostic diagnostic, CancellationToken ct = default);
+
+    /// <summary>The snapshot for an item, or null when none was taken or it has expired.</summary>
+    Task<FeedbackDiagnostic?> GetAsync(Guid feedbackId, CancellationToken ct = default);
+}
+
 /// <summary>Persistence for <see cref="FeedbackNote"/> (collection <c>feedback_notes</c>). Append only.</summary>
 public interface IFeedbackNoteRepository
 {

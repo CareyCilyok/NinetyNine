@@ -49,6 +49,9 @@ public interface INinetyNineDbContext
     /// <summary>The notes on feedback items (collection <c>feedback_notes</c>).</summary>
     IMongoCollection<FeedbackNote> FeedbackNotes { get; }
 
+    /// <summary>Purgeable diagnostic snapshots (collection <c>feedback_diagnostics</c>), keyed by item id.</summary>
+    IMongoCollection<FeedbackDiagnostic> FeedbackDiagnostics { get; }
+
     /// <summary>
     /// Named sequences (collection <c>counters</c>): one document per sequence,
     /// <c>{ _id: name, seq: n }</c>. Feedback numbers come from here.

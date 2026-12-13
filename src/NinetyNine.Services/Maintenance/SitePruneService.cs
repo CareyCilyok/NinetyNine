@@ -81,7 +81,7 @@ public sealed class PrunePlan
 /// holding only real people. <see cref="PlanAsync"/> reads; only
 /// <see cref="ApplyAsync"/> writes, and it does exactly what the plan lists.
 /// </summary>
-public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avatars)
+public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avatars, IFeedbackFileStore feedbackFiles)
 {
     public async Task<PrunePlan> PlanAsync(PruneRequest request, CancellationToken ct = default)
     {
@@ -348,8 +348,11 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
         await db.Polls.DeleteManyAsync(p => pollIds.Contains(p.PollId), ct);
         await db.Notifications.DeleteManyAsync(n => ids.Contains(n.PlayerId), ct);
 
-        var feedbackIds = await db.FeedbackItems.Find(f => ids.Contains(f.SubmitterId))
-            .Project(f => f.FeedbackId).ToListAsync(ct);
+        var feedback = await db.FeedbackItems.Find(f => ids.Contains(f.SubmitterId)).ToListAsync(ct);
+        var feedbackIds = feedback.Select(f => f.FeedbackId).ToList();
+        foreach (var attachment in feedback.SelectMany(f => f.Attachments))
+            await feedbackFiles.DeleteAsync(attachment.FileId, ct);
+        await db.FeedbackDiagnostics.DeleteManyAsync(d => feedbackIds.Contains(d.FeedbackId), ct);
         await db.FeedbackNotes.DeleteManyAsync(n => feedbackIds.Contains(n.FeedbackId), ct);
         await db.FeedbackItems.DeleteManyAsync(f => feedbackIds.Contains(f.FeedbackId), ct);
         await db.PlayerBlocks.DeleteManyAsync(

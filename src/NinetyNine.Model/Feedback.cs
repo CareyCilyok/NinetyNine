@@ -130,6 +130,19 @@ public sealed class FeedbackItem
 
     public FeedbackContext Context { get; set; } = new();
 
+    /// <summary>
+    /// True when a <see cref="FeedbackDiagnostic"/> was captured for this item.
+    /// The snapshot itself is a separate, purgeable document that only a
+    /// triager reads; it may already have expired.
+    /// </summary>
+    public bool HasDiagnostic { get; set; }
+
+    /// <summary>Images attached to the item, at most <see cref="MaxAttachments"/>.</summary>
+    public List<FeedbackAttachment> Attachments { get; set; } = [];
+
+    /// <summary>Most images one item may carry.</summary>
+    public const int MaxAttachments = 3;
+
     /// <summary>True while the item is open and the submitter has written nothing yet.</summary>
     public bool NeedsWords => string.IsNullOrWhiteSpace(Body) && IsOpen;
 
@@ -151,8 +164,83 @@ public sealed class FeedbackItem
             return "DuplicateOfNumber is set exactly when the resolution is Duplicate.";
         if (DuplicateOfNumber == Number) return "An item cannot duplicate itself.";
         if (Status == FeedbackStatus.Accepted && Quarantined) return "A quarantined item cannot be accepted.";
+        if (Attachments.Count > MaxAttachments) return $"An item carries at most {MaxAttachments} images.";
         return null;
     }
+}
+
+/// <summary>
+/// An image attached to a feedback item. The stored bytes are always the
+/// server's re-encoding of what was uploaded, never the upload itself.
+/// </summary>
+public sealed class FeedbackAttachment
+{
+    /// <summary>The file's id in the <c>feedback_files</c> GridFS bucket.</summary>
+    public string FileId { get; set; } = "";
+
+    /// <summary>The re-encoded type: image/png, image/jpeg or image/webp.</summary>
+    public string ContentType { get; set; } = "";
+
+    public long Bytes { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>
+/// What the app knew about the moment a problem was flagged: the frame being
+/// scored and what had been entered but not saved. One per item at most, in
+/// its own collection (<c>feedback_diagnostics</c>), keyed by the item's id.
+/// Read only by a triager and deleted by a TTL index after
+/// <see cref="RetentionDays"/> days.
+/// </summary>
+public sealed class FeedbackDiagnostic
+{
+    /// <summary>Days a snapshot is kept. Changing this means recreating the TTL index.</summary>
+    public const int RetentionDays = 30;
+
+    /// <summary>Most client error lines kept.</summary>
+    public const int MaxClientErrors = 10;
+
+    public Guid FeedbackId { get; set; }
+    public int SchemaVersion { get; set; } = 1;
+    public DateTime CapturedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Connected, Reconnecting, Failed, Rejected or Unknown, as the browser reported it.</summary>
+    public string CircuitState { get; set; } = "Unknown";
+
+    /// <summary>The submitter's own game at that moment, read from the database.</summary>
+    public FeedbackPlayContext? Play { get; set; }
+
+    /// <summary>What was entered for the frame but not yet saved, as the browser held it.</summary>
+    public FeedbackHalfFrame? Entry { get; set; }
+
+    /// <summary>Recent script errors in the page, scrubbed and truncated.</summary>
+    public List<string> ClientErrors { get; set; } = [];
+}
+
+/// <summary>The submitter's game when they flagged a problem. Server-read, never client-claimed.</summary>
+public sealed class FeedbackPlayContext
+{
+    public Guid GameId { get; set; }
+    public Guid? MatchId { get; set; }
+
+    /// <summary>The frame being scored, or null when the game is finished.</summary>
+    public int? ActiveFrameNumber { get; set; }
+
+    public bool IsEfren { get; set; }
+    public int RunningTotal { get; set; }
+    public int CompletedFrames { get; set; }
+}
+
+/// <summary>A frame entry that had not been saved: break bonus, break scratch, balls pocketed.</summary>
+public sealed class FeedbackHalfFrame
+{
+    public bool BreakBonus { get; set; }
+    public bool BreakScratch { get; set; }
+
+    /// <summary>Distinct balls, each 1 to 9.</summary>
+    public List<int> Balls { get; set; } = [];
 }
 
 /// <summary>

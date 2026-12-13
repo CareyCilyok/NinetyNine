@@ -144,3 +144,20 @@ public sealed class FeedbackNoteRepository(INinetyNineDbContext context) : IFeed
             n => n.AuthorPlayerId == authorPlayerId && n.CreatedAt >= sinceUtc,
             cancellationToken: ct);
 }
+
+/// <inheritdoc cref="IFeedbackDiagnosticRepository"/>
+public sealed class FeedbackDiagnosticRepository(INinetyNineDbContext context) : IFeedbackDiagnosticRepository
+{
+    private readonly IMongoCollection<FeedbackDiagnostic> _diagnostics = context.FeedbackDiagnostics;
+
+    public Task SaveAsync(FeedbackDiagnostic diagnostic, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostic);
+        return _diagnostics.ReplaceOneAsync(
+            d => d.FeedbackId == diagnostic.FeedbackId, diagnostic,
+            new ReplaceOptions { IsUpsert = true }, ct);
+    }
+
+    public async Task<FeedbackDiagnostic?> GetAsync(Guid feedbackId, CancellationToken ct = default) =>
+        await _diagnostics.Find(d => d.FeedbackId == feedbackId).FirstOrDefaultAsync(ct);
+}

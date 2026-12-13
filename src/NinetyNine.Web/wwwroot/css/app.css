@@ -1567,3 +1567,32 @@ h1[tabindex="-1"]:focus {
 .nn-fb__dup { width: 5.5rem; }
 
 .nn-fb__triage { margin-top: var(--nn-space-6); padding-top: var(--nn-space-2); border-top: 1px solid var(--nn-border-subtle); }
+
+.nn-feedback__label--file { margin-top: var(--nn-space-3); }
+.nn-feedback__file { display: block; width: 100%; font: inherit; }
+
+.nn-fb__pictures { display: flex; flex-wrap: wrap; gap: var(--nn-space-3); margin-bottom: var(--nn-space-5); }
+
+.nn-fb__picture img {
+  display: block;
+  width: auto;
+  max-width: min(100%, 16rem);
+  height: auto;
+  max-height: 16rem;
+  border: 1px solid var(--nn-border-strong);
+  border-radius: var(--nn-radius-md);
+}
+
+.nn-fb__snapshot {
+  margin-bottom: var(--nn-space-5);
+  padding: var(--nn-space-3);
+  border: 1px dashed var(--nn-border-strong);
+  border-radius: var(--nn-radius-md);
+}
+
+.nn-fb__snapshot .nn-fb__heading { margin-top: 0; }
+.nn-fb__snapshot .nn-fb__facts { margin-bottom: 0; }
+
+.nn-fb__errors { margin: 0; padding-left: var(--nn-space-4); font-family: var(--nn-font-mono); font-size: 0.8125rem; }
+
+.nn-fb__attach { margin-top: var(--nn-space-4); }

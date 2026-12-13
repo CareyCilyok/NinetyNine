@@ -361,7 +361,7 @@ lives in one place. Frames recorded through it store `Frame.BallsPocketed` (null
 frame) and `Frame.BreakScratch`. `Game.EditCompletedFrame` rewrites a finished frame and
 recomputes running totals, on in-progress and completed games alike.
 
-### Feedback (phase 1 of `docs/design/feedback-mechanism/`)
+### Feedback (phases 1 and 2 of `docs/design/feedback-mechanism/`)
 
 Players flag things; triagers reply and decide. Design and threat model are in
 `docs/design/feedback-mechanism/` (start with `00-recommendation.md`).
@@ -388,8 +388,21 @@ Players flag things; triagers reply and decide. Design and threat model are in
   counter that is behind the data (a restore from backup).
 - Owner commands: `--feedback-whoami`, `--feedback-list`, `--feedback-show`,
   `--feedback-reply`, `--feedback-status` (see `docs/deployment.md`).
-- Not built yet: image attachments, the diagnostic snapshot (half-entered frame), export for a
-  coding session, "fixed in version X", mock feedback data.
+- **The diagnostic snapshot** (`FeedbackDiagnostic`, collection `feedback_diagnostics`) is taken
+  for "Score is wrong" and "Something broke" only: the submitter's own game read from the
+  database, the unsaved frame entry the browser held (`data-nn-play-key` on the scoring
+  screens tells `feedback-capture.js` which `localStorage` entry to read; it never writes it),
+  the connection state, and the last few script errors, scrubbed. Only a triager reads it, and a
+  TTL index deletes it after `FeedbackDiagnostic.RetentionDays` (30). The retention is a
+  constant because changing a TTL index's options makes startup fail; drop the index first.
+- **Pictures**: PNG, JPEG or WebP only, at most three per item. Every upload is decoded and
+  re-encoded through the avatar pipeline (`AvatarService.Process`), so stored bytes are never
+  the uploader's. They live in their own GridFS bucket, `feedback_files`, and are served by
+  `/api/feedback/{n}/files/{id}` only to someone who may see that item, with `nosniff`.
+- **Mock feedback** follows the triplet rule: templates in `MockDataTemplates.Feedback`,
+  `mock-feedback.json` + `.schema.json`, validated by `MockDataSchemaValidationTests`. Seeded in
+  Development only, attributed to mock players only, removed by `--prune` with them.
+- Not built yet: export for a coding session and "fixed in version X" (phase 3).
 
 ### The scoring screen (`Games/Play`)
 
@@ -503,7 +516,7 @@ Last tag is **v0.10.0**. Everything below has shipped. Deferred work — includi
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
 `ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`, `feedback_items`,
-`feedback_notes`, `counters`.
+`feedback_notes`, `feedback_diagnostics`, `counters`, and the GridFS bucket `feedback_files`.
 
 **Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
 venues plus the named friends-and-family accounts in `IDataSeeder.BetaTesterDisplayNames`, no

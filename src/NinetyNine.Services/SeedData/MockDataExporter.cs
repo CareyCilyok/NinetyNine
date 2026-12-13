@@ -29,6 +29,55 @@ public static class MockDataExporter
     private const string CommunitiesFileName = "mock-communities.json";
     private const string GamesFileName = "mock-games.json";
     private const string MatchesFileName = "mock-matches.json";
+    private const string FeedbackFileName = "mock-feedback.json";
+
+    /// <summary>
+    /// Writes <c>mock-feedback.json</c> under <paramref name="outputDir"/> from
+    /// <see cref="MockDataTemplates.Feedback"/> and returns its path. Kept
+    /// apart from <see cref="WriteSnapshot"/> so that method's four-file
+    /// contract does not change.
+    /// </summary>
+    public static string WriteFeedbackSnapshot(string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+
+        var file = new MockFeedbackFile(MockDataTemplates.Feedback
+            .Select((t, index) => new MockFeedbackRecord(
+                Ordinal: index + 1,
+                SubmitterDisplayName: MockDataTemplates.FeedbackSubmitter(t),
+                Category: t.Category,
+                Body: t.Body,
+                Status: t.Status,
+                Resolution: t.Resolution,
+                DuplicateOfOrdinal: t.DuplicateOfOrdinal,
+                DaysAgo: t.DaysAgo,
+                Route: t.Route,
+                Notes: t.Notes.Select(n => new MockFeedbackNoteRecord(
+                    From: n.FromSubmitter ? "submitter" : "triager",
+                    Visibility: n.Internal ? FeedbackNoteVisibility.Internal : FeedbackNoteVisibility.Published,
+                    Body: n.Body)).ToArray()))
+            .ToArray());
+
+        var path = Path.Combine(outputDir, FeedbackFileName);
+        File.WriteAllText(path, JsonSerializer.Serialize(file, MockDataSnapshot.JsonOptions));
+        return path;
+    }
+
+    private sealed record MockFeedbackFile(MockFeedbackRecord[] Feedback);
+
+    private sealed record MockFeedbackRecord(
+        int Ordinal,
+        string SubmitterDisplayName,
+        FeedbackCategory Category,
+        string Body,
+        FeedbackStatus Status,
+        FeedbackResolution? Resolution,
+        int? DuplicateOfOrdinal,
+        int DaysAgo,
+        string Route,
+        MockFeedbackNoteRecord[] Notes);
+
+    private sealed record MockFeedbackNoteRecord(string From, FeedbackNoteVisibility Visibility, string Body);
 
     /// <summary>
     /// Writes the four snapshot files under <paramref name="outputDir"/>.
@@ -248,6 +297,29 @@ internal sealed record MockCommunityTemplate(
     string[] MemberDisplayNames,
     string? ParentCommunityName = "Global");
 
+/// <summary>One note in a mock feedback conversation.</summary>
+internal sealed record MockFeedbackNote(bool FromSubmitter, string Body, bool Internal = false);
+
+/// <summary>
+/// One mock feedback item. The submitter is an index into
+/// <see cref="MockDataTemplates.Amateurs"/>, so mock feedback only ever
+/// belongs to mock players. <see cref="DuplicateOfOrdinal"/> is the 1-based
+/// position of an earlier template.
+/// </summary>
+internal sealed record MockFeedbackTemplate(
+    int SubmitterIndex,
+    FeedbackCategory Category,
+    string Body,
+    FeedbackStatus Status,
+    int DaysAgo,
+    string Route,
+    FeedbackResolution? Resolution = null,
+    int? DuplicateOfOrdinal = null,
+    MockFeedbackNote[]? NoteList = null)
+{
+    public MockFeedbackNote[] Notes => NoteList ?? [];
+}
+
 internal sealed record MockMatchTemplate(
     string[] PlayerDisplayNames,
     string VenueName,
@@ -359,6 +431,63 @@ internal static class MockDataTemplates
             "Players who specifically love the P&B 9-frame Ninety-Nine format. Discussion of break strategies, Efren-mode runouts, and scoresheet trivia.",
             ["b_doug", "b_marco", "ap_dom", "a_sarah", "bp_anh",
              "pro_efren", "pro_gorst", "pro_hohmann"]),
+    ];
+
+    /// <summary>The display name of the mock amateur a feedback template belongs to.</summary>
+    public static string FeedbackSubmitter(MockFeedbackTemplate template) =>
+        Amateurs[template.SubmitterIndex % Amateurs.Length].DisplayName;
+
+    /// <summary>
+    /// Mock feedback for the Development seed: at least one item in every
+    /// status, every category, and every resolution, with conversations. All
+    /// from mock players; nothing here is real feedback.
+    /// </summary>
+    public static readonly MockFeedbackTemplate[] Feedback =
+    [
+        new(0, FeedbackCategory.ScoreWrong, "Frame 4 showed 12 after I edited it. A frame can't be more than 11.",
+            FeedbackStatus.Accepted, DaysAgo: 2, Route: "/games/play",
+            NoteList:
+            [
+                new(false, "Probably the edit path not re-checking the break bonus.", Internal: true),
+                new(false, "Thanks. I can see how that could happen and I'm looking at it."),
+            ]),
+        new(1, FeedbackCategory.Broken, "", FeedbackStatus.New, DaysAgo: 0, Route: "/games/play"),
+        new(2, FeedbackCategory.Idea, "Let me see my best frame ever on the Progress page.",
+            FeedbackStatus.New, DaysAgo: 1, Route: "/stats/me"),
+        new(3, FeedbackCategory.Question, "Does a scratch on the break lose the balls I made?",
+            FeedbackStatus.Resolved, DaysAgo: 6, Route: "/games/play", Resolution: FeedbackResolution.Answered,
+            NoteList:
+            [
+                new(false, "No. In a standard game you keep the balls and lose only the break bonus. In an Efren game the frame is over at zero."),
+            ]),
+        new(4, FeedbackCategory.Broken, "The Finish button did nothing after my phone was locked for a while.",
+            FeedbackStatus.NeedsInfo, DaysAgo: 3, Route: "/matches/play",
+            NoteList:
+            [
+                new(false, "Did the page show a 'Connection lost' message before you tapped Finish?"),
+            ]),
+        new(5, FeedbackCategory.ScoreWrong, "My total said 12 for one frame after an edit.",
+            FeedbackStatus.Resolved, DaysAgo: 2, Route: "/games/play",
+            Resolution: FeedbackResolution.Duplicate, DuplicateOfOrdinal: 1),
+        new(6, FeedbackCategory.Idea, "Count a 9 on the break as the whole rack, like the league rules.",
+            FeedbackStatus.Closed, DaysAgo: 20, Route: "/about", Resolution: FeedbackResolution.WontDo,
+            NoteList:
+            [
+                new(false, "The app keeps its own rules on purpose: the 9 is worth 2 and a rack tops out at 11."),
+            ]),
+        new(7, FeedbackCategory.Broken, "History page was blank once. Fine after a reload.",
+            FeedbackStatus.Closed, DaysAgo: 30, Route: "/games", Resolution: FeedbackResolution.CannotReproduce),
+        new(8, FeedbackCategory.ScoreWrong, "Undo brought back the wrong balls in a match.",
+            FeedbackStatus.Resolved, DaysAgo: 9, Route: "/matches/play", Resolution: FeedbackResolution.Fixed,
+            NoteList:
+            [
+                new(true, "It was the second player's inning, frame 3."),
+                new(false, "Found it and fixed it. Undo now restores the inning it reopens."),
+            ]),
+        new(9, FeedbackCategory.Idea, "Dark felt colour option for the rack.",
+            FeedbackStatus.Held, DaysAgo: 12, Route: "/games/play"),
+        new(10, FeedbackCategory.Question, "Never mind, found it.",
+            FeedbackStatus.Closed, DaysAgo: 4, Route: "/menu", Resolution: FeedbackResolution.Withdrawn),
     ];
 
     public static readonly MockMatchTemplate[] Matches =

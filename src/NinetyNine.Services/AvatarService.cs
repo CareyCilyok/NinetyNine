@@ -119,10 +119,14 @@ public sealed class AvatarService(
 
     // ── Image pipeline ────────────────────────────────────────────────────────
 
-    private sealed record ProcessedImage(
+    internal sealed record ProcessedImage(
         byte[] Encoded, string ContentType, string Extension, int Width, int Height);
 
-    private static ServiceResult<ProcessedImage> Process(byte[] bytes)
+    /// <summary>
+    /// Decodes an upload and re-encodes it: the stored bytes are always this
+    /// method's output, never the uploader's. Also used for feedback images.
+    /// </summary>
+    internal static ServiceResult<ProcessedImage> Process(byte[] bytes, int maxDimensionPx = MaxDimensionPx)
     {
         using var data = SKData.CreateCopy(bytes);
         using var codec = SKCodec.Create(data);
@@ -151,7 +155,7 @@ public sealed class AvatarService(
         using var oriented = ApplyOrigin(decoded, codec.EncodedOrigin);
         var source = oriented ?? decoded;
 
-        var (targetW, targetH) = FitWithin(source.Width, source.Height, MaxDimensionPx);
+        var (targetW, targetH) = FitWithin(source.Width, source.Height, maxDimensionPx);
         using var resized = targetW == source.Width && targetH == source.Height
             ? null
             : source.Resize(

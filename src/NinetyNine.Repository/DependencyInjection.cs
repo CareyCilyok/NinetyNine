@@ -65,6 +65,8 @@ public static class DependencyInjection
         // Feedback mechanism
         services.AddScoped<IFeedbackRepository, FeedbackRepository>();
         services.AddScoped<IFeedbackNoteRepository, FeedbackNoteRepository>();
+        services.AddScoped<IFeedbackDiagnosticRepository, FeedbackDiagnosticRepository>();
+        services.AddScoped<IFeedbackFileStore, GridFsFeedbackFileStore>();
 
         // Sprint 9 S9.1
         services.AddScoped<IPollRepository, PollRepository>();

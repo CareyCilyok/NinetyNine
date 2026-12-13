@@ -38,6 +38,7 @@ public class MockDataSchemaValidationTests
     [InlineData("mock-communities")]
     [InlineData("mock-games")]
     [InlineData("mock-matches")]
+    [InlineData("mock-feedback")]
     public void DataFile_ValidatesAgainstSchema(string baseName)
     {
         var (dataPath, schemaPath) = LocateSeedDataPaths(baseName);
@@ -58,6 +59,66 @@ public class MockDataSchemaValidationTests
             Assert.Fail(
                 $"{baseName}.json failed schema validation against {baseName}.schema.json:\n  - {errors}");
         }
+    }
+
+    /// <summary>
+    /// Runtime-invariant pass on the feedback snapshot: each record, built
+    /// into a <see cref="FeedbackItem"/>, must satisfy the Model's own
+    /// invariants; duplicates must name an earlier item; every submitter must
+    /// be a mock player; and the set must cover every status and category.
+    /// </summary>
+    [Fact]
+    public void FeedbackSnapshot_RespectsModelInvariants_AndBelongsToMockPlayers()
+    {
+        var (dataPath, _) = LocateSeedDataPaths("mock-feedback");
+        using var doc = JsonDocument.Parse(File.ReadAllText(dataPath));
+        var records = doc.RootElement.GetProperty("feedback").EnumerateArray().ToList();
+
+        var (playersPath, _) = LocateSeedDataPaths("mock-players");
+        using var players = JsonDocument.Parse(File.ReadAllText(playersPath));
+        var mockNames = players.RootElement.GetProperty("amateurs").EnumerateArray()
+            .Concat(players.RootElement.GetProperty("pros").EnumerateArray())
+            .Select(p => p.GetProperty("displayName").GetString())
+            .ToHashSet();
+
+        var statuses = new HashSet<FeedbackStatus>();
+        var categories = new HashSet<FeedbackCategory>();
+
+        for (var i = 0; i < records.Count; i++)
+        {
+            var r = records[i];
+            var ordinal = r.GetProperty("ordinal").GetInt32();
+            ordinal.Should().Be(i + 1, "ordinals are positions");
+
+            var item = new FeedbackItem
+            {
+                Number = ordinal,
+                Category = Enum.Parse<FeedbackCategory>(r.GetProperty("category").GetString()!, ignoreCase: true),
+                Status = Enum.Parse<FeedbackStatus>(r.GetProperty("status").GetString()!, ignoreCase: true),
+                Body = r.GetProperty("body").GetString()!,
+                Resolution = r.TryGetProperty("resolution", out var res)
+                    ? Enum.Parse<FeedbackResolution>(res.GetString()!, ignoreCase: true) : null,
+                DuplicateOfNumber = r.TryGetProperty("duplicateOfOrdinal", out var dup) ? dup.GetInt32() : null,
+            };
+
+            item.Problem().Should().BeNull($"mock feedback {ordinal} must be a consistent item");
+            if (item.DuplicateOfNumber is { } of) of.Should().BeLessThan(ordinal, "a duplicate names an earlier item");
+            if (item.Status == FeedbackStatus.Closed) item.Resolution.Should().NotBeNull($"closed item {ordinal} says how it ended");
+            mockNames.Should().Contain(r.GetProperty("submitterDisplayName").GetString(),
+                "mock feedback belongs to mock players only");
+
+            foreach (var note in r.GetProperty("notes").EnumerateArray())
+            {
+                if (note.GetProperty("visibility").GetString() == "internal")
+                    note.GetProperty("from").GetString().Should().Be("triager", "only a triager writes internal notes");
+            }
+
+            statuses.Add(item.Status);
+            categories.Add(item.Category);
+        }
+
+        statuses.Should().BeEquivalentTo(Enum.GetValues<FeedbackStatus>());
+        categories.Should().BeEquivalentTo(Enum.GetValues<FeedbackCategory>());
     }
 
     /// <summary>

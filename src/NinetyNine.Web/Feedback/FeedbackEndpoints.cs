@@ -3,6 +3,7 @@ using NinetyNine.Model;
 using NinetyNine.Services;
 using NinetyNine.Services.Feedback;
 using NinetyNine.Web.Auth;
+using NinetyNine.Web.Services;
 
 namespace NinetyNine.Web.Feedback;
 
@@ -43,9 +44,24 @@ public static class FeedbackEndpoints
                 return Failed(context, "/feedback", "FeedbackInvalidCategory");
             }
 
+            // The half-entered frame, in the scoring screen's own storage form
+            // ("b|s|1,4,9"). Anything that does not parse is dropped.
+            FeedbackHalfFrame? entry = FrameEntryBuffer.TryParse(form["entry"], out var parsed)
+                ? new FeedbackHalfFrame
+                {
+                    BreakBonus = parsed.BreakBonus,
+                    BreakScratch = parsed.BreakScratch,
+                    Balls = [.. parsed.BallsPocketed],
+                }
+                : null;
+
             var result = await feedback.SubmitAsync(playerId, new SubmitFeedback(
-                category, form["body"], form["route"], form["viewport"], form["formFactor"]),
-                context.RequestAborted);
+                category, form["body"], form["route"], form["viewport"], form["formFactor"])
+            {
+                Entry = entry,
+                CircuitState = form["circuit"],
+                ClientErrors = form["clientError"].OfType<string>().Take(FeedbackDiagnostic.MaxClientErrors).ToList(),
+            }, context.RequestAborted);
 
             if (!result.Success) return Failed(context, "/feedback", result.ErrorCode);
 
@@ -90,6 +106,62 @@ public static class FeedbackEndpoints
                 context.RequestAborted);
 
             return Done(context, number, result, "Updated");
+        });
+
+        // Attach a picture. The form is read before the antiforgery check so an
+        // over-limit body is reported as too large, not as an expired page.
+        group.MapPost("/{number:int}/attachment", async (
+            int number, HttpContext context, IFeedbackService feedback, IAntiforgery antiforgery) =>
+        {
+            IFormCollection form;
+            try
+            {
+                form = await context.Request.ReadFormAsync(context.RequestAborted);
+            }
+            catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                return Failed(context, $"/feedback/{number}", "FeedbackAttachmentTooLarge");
+            }
+            catch (InvalidDataException)
+            {
+                return Failed(context, $"/feedback/{number}", "FeedbackAttachmentRejected");
+            }
+
+            if (!await antiforgery.IsRequestValidAsync(context)
+                || !Guid.TryParse(context.User.FindFirst(ClaimNames.PlayerId)?.Value, out var playerId))
+            {
+                return Rejected(context);
+            }
+
+            if (form.Files.GetFile("file") is not { Length: > 0 } file)
+                return Failed(context, $"/feedback/{number}", "FeedbackAttachmentRejected");
+            if (file.Length > FeedbackService.MaxAttachmentBytes)
+                return Failed(context, $"/feedback/{number}", "FeedbackAttachmentTooLarge");
+
+            await using var stream = file.OpenReadStream();
+            var result = await feedback.AddAttachmentAsync(
+                FeedbackActor.Player(playerId), number, stream, context.RequestAborted);
+
+            return Done(context, number, result, "Attached");
+        })
+        .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(FeedbackService.MaxAttachmentBytes + 64 * 1024));
+
+        // Read a picture. Only for someone who may see the item, and only a
+        // file that belongs to it. The bytes are the server's own re-encoding.
+        group.MapGet("/{number:int}/files/{fileId}", async (
+            int number, string fileId, HttpContext context, IFeedbackService feedback) =>
+        {
+            if (!Guid.TryParse(context.User.FindFirst(ClaimNames.PlayerId)?.Value, out var playerId))
+                return Results.NotFound();
+
+            var file = await feedback.OpenAttachmentAsync(
+                FeedbackActor.Player(playerId), number, fileId, context.RequestAborted);
+            if (file is null) return Results.NotFound();
+
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            context.Response.Headers.CacheControl = "private, max-age=3600";
+            context.Response.Headers.ContentDisposition = "inline";
+            return Results.Stream(file.Content, file.ContentType);
         });
 
         // Release a stranger's item from quarantine (triagers only).
@@ -166,6 +238,9 @@ public static class FeedbackEndpoints
         "FeedbackEmpty" => "Write something first.",
         "FeedbackClosed" => "This item is closed.",
         "FeedbackInvalidCategory" => "Choose what kind of feedback this is.",
+        "FeedbackAttachmentRejected" => "That file isn't a PNG, JPEG or WebP picture we can read.",
+        "FeedbackAttachmentTooLarge" => "That picture is too large. Send a smaller one.",
+        "FeedbackAttachmentLimit" => "This item already has as many pictures as it can carry.",
         "FeedbackRejected" => "That didn't go through. Reload the page and try again.",
         _ => null,
     };
@@ -176,6 +251,7 @@ public static class FeedbackEndpoints
         "Saved" => "Saved. Add words now, or come back to it later.",
         "Added" => "Added.",
         "Updated" => "Updated.",
+        "Attached" => "Picture added.",
         _ => null,
     };
 }

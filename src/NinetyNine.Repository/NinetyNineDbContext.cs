@@ -86,6 +86,9 @@ public sealed class NinetyNineDbContext : INinetyNineDbContext
     public IMongoCollection<FeedbackNote> FeedbackNotes =>
         _database.GetCollection<FeedbackNote>("feedback_notes");
 
+    public IMongoCollection<FeedbackDiagnostic> FeedbackDiagnostics =>
+        _database.GetCollection<FeedbackDiagnostic>("feedback_diagnostics");
+
     public IMongoCollection<MongoDB.Bson.BsonDocument> Counters =>
         _database.GetCollection<MongoDB.Bson.BsonDocument>("counters");
 

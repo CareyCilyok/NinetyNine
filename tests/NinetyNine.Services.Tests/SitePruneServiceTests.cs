@@ -39,6 +39,8 @@ public class SitePruneServiceTests(MongoFixture fixture)
         new CommunityJoinRequestRepository(ctx, NullLogger<CommunityJoinRequestRepository>.Instance),
         new OwnershipTransferRepository(ctx, NullLogger<OwnershipTransferRepository>.Instance),
         new MatchRepository(ctx, NullLogger<MatchRepository>.Instance),
+        new FeedbackRepository(ctx, NullLogger<FeedbackRepository>.Instance),
+        new FeedbackNoteRepository(ctx),
         NullLogger<DataSeeder>.Instance,
         new PasswordHasher<Player>());
 
@@ -80,10 +82,11 @@ public class SitePruneServiceTests(MongoFixture fixture)
         var before = (await Count(ctx.Players), await Count(ctx.Games), await Count(ctx.Matches),
                       await Count(ctx.Friendships), await Count(ctx.Communities), await Count(ctx.CommunityMembers));
 
-        var plan = await new SitePruneService(ctx, new NoAvatars()).PlanAsync(TheRequest);
+        var plan = await new SitePruneService(ctx, new NoAvatars(), new GridFsFeedbackFileStore(ctx, NullLogger<GridFsFeedbackFileStore>.Instance)).PlanAsync(TheRequest);
 
         plan.IsValid.Should().BeTrue(string.Join(" ", plan.Problems));
         plan.PlayersToRemove.Should().HaveCount(DataSeeder.MockPlayerDisplayNames.Count + 3);
+        plan.FeedbackToRemove.Should().Be(11, "the Development seed adds the mock feedback set");
         var after = (await Count(ctx.Players), await Count(ctx.Games), await Count(ctx.Matches),
                      await Count(ctx.Friendships), await Count(ctx.Communities), await Count(ctx.CommunityMembers));
         after.Should().Be(before, "a dry run only reads");
@@ -94,7 +97,7 @@ public class SitePruneServiceTests(MongoFixture fixture)
     public async Task Apply_LeavesOnlyRealPeople_AndHandsCareysRoleToTheSuccessor()
     {
         var ctx = await SeedLikeProduction(fixture);
-        var svc = new SitePruneService(ctx, new NoAvatars());
+        var svc = new SitePruneService(ctx, new NoAvatars(), new GridFsFeedbackFileStore(ctx, NullLogger<GridFsFeedbackFileStore>.Instance));
         var carey = await ctx.Players.Find(p => p.DisplayName == "carey").FirstAsync();
 
         await svc.ApplyAsync(await svc.PlanAsync(TheRequest));
@@ -106,6 +109,8 @@ public class SitePruneServiceTests(MongoFixture fixture)
         var keptIds = players.Select(p => p.PlayerId).ToHashSet();
 
         (await Count(ctx.Games)).Should().Be(0, "no real history existed, and george's and kyle's strays were cleared");
+        (await Count(ctx.FeedbackItems)).Should().Be(0, "mock feedback goes with the mock roster");
+        (await Count(ctx.FeedbackNotes)).Should().Be(0);
         (await Count(ctx.Matches)).Should().Be(0);
 
         // Communities: Global and Pocket Sports survive, owned by the successor.
@@ -134,7 +139,7 @@ public class SitePruneServiceTests(MongoFixture fixture)
     public async Task AfterThePrune_BetaSeed_BringsNothingBack()
     {
         var ctx = await SeedLikeProduction(fixture);
-        var svc = new SitePruneService(ctx, new NoAvatars());
+        var svc = new SitePruneService(ctx, new NoAvatars(), new GridFsFeedbackFileStore(ctx, NullLogger<GridFsFeedbackFileStore>.Instance));
         await svc.ApplyAsync(await svc.PlanAsync(TheRequest));
 
         // A deploy: the site starts in Beta mode. Twice, to prove it is stable.
@@ -169,7 +174,7 @@ public class SitePruneServiceTests(MongoFixture fixture)
     public async Task Plan_ReportsProblems_AndApplyRefusesThem()
     {
         var ctx = await SeedLikeProduction(fixture);
-        var svc = new SitePruneService(ctx, new NoAvatars());
+        var svc = new SitePruneService(ctx, new NoAvatars(), new GridFsFeedbackFileStore(ctx, NullLogger<GridFsFeedbackFileStore>.Instance));
 
         var plan = await svc.PlanAsync(TheRequest with
         {

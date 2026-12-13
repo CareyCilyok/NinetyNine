@@ -440,6 +440,35 @@ public static class BsonConfiguration
             cm.GetMemberMap(f => f.SubmitterId).SetSerializer(guid);
         });
 
+        BsonClassMap.RegisterClassMap<FeedbackAttachment>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIgnoreExtraElements(true);
+        });
+
+        BsonClassMap.RegisterClassMap<FeedbackPlayContext>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIgnoreExtraElements(true);
+            cm.GetMemberMap(p => p.GameId).SetSerializer(guid);
+            cm.GetMemberMap(p => p.MatchId).SetSerializer(nullableGuid);
+        });
+
+        BsonClassMap.RegisterClassMap<FeedbackHalfFrame>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIgnoreExtraElements(true);
+        });
+
+        BsonClassMap.RegisterClassMap<FeedbackDiagnostic>(cm =>
+        {
+            cm.AutoMap();
+            // The snapshot's shape will change; old and new builds must read each other's.
+            cm.SetIgnoreExtraElements(true);
+            cm.SetIdMember(cm.GetMemberMap(d => d.FeedbackId));
+            cm.GetMemberMap(d => d.FeedbackId).SetSerializer(guid);
+        });
+
         BsonClassMap.RegisterClassMap<FeedbackNote>(cm =>
         {
             cm.AutoMap();

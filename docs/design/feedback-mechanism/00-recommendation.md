@@ -145,6 +145,19 @@ Differences from the reviews, decided while building:
 - **Drafts, claims and linked changes are not modelled yet.** They belong to phase 3 and the
   class maps ignore unknown fields, so they can be added without a migration.
 
-Still to do in later phases: image attachments and the diagnostic snapshot with the
-half-entered frame (2), export for a coding session and "fixed in version X" (3), mock
-feedback data for the Development seed (2).
+**Phase 2** (2026-12-13): the diagnostic snapshot (the submitter's own game, the unsaved
+frame entry, connection state, scrubbed script errors; triager-only; deleted after 30 days by
+a TTL index), picture attachments (PNG, JPEG, WebP; re-encoded; own GridFS bucket; served only
+to those who may see the item), and the mock feedback triplet with a Development seed.
+
+Decided while building phase 2:
+
+- **The snapshot is taken only for "Score is wrong" and "Something broke".** An idea or a
+  question does not need to know what frame was being scored.
+- **In a match, the snapshot's game is the submitter's own card.** The unsaved entry is
+  whatever was on the rack, which on a shared device may be another player's inning; it
+  carries no name.
+- **Pictures are capped at 8 MB uploaded and 1600 px on the long side stored**, three per
+  item and twelve per player per day.
+
+Still to do: export for a coding session and "fixed in version X" (phase 3).

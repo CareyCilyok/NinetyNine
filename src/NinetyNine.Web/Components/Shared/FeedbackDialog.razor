@@ -22,6 +22,8 @@
         <input type="hidden" name="route" />
         <input type="hidden" name="viewport" />
         <input type="hidden" name="formFactor" />
+        <input type="hidden" name="entry" />
+        <input type="hidden" name="circuit" />
         <p class="nn-feedback__hint">One tap saves it with where you are. You can add words now or later.</p>
         <div class="nn-feedback__choices">
             @foreach (var category in Enum.GetValues<FeedbackCategory>())
@@ -37,13 +39,16 @@
         <p class="nn-feedback__saved-line" role="status">
             Saved as <strong data-nn-feedback-name></strong>.
         </p>
-        <form method="post" action="/api/feedback" data-nn-feedback-words>
+        <form method="post" action="/feedback" data-nn-feedback-words>
             <AntiforgeryToken />
             <label for="nn-feedback-body" class="nn-feedback__label">What happened? (optional)</label>
             <textarea id="nn-feedback-body" name="body" rows="4" maxlength="@FeedbackItem.MaxBodyLength"
                       class="nn-feedback__text"></textarea>
+            <label for="nn-feedback-file" class="nn-feedback__label nn-feedback__label--file">A picture (optional)</label>
+            <input id="nn-feedback-file" name="file" type="file" accept="image/png,image/jpeg,image/webp"
+                   class="nn-feedback__file" />
             <div class="nn-feedback__actions">
-                <button type="submit" class="btn btn-primary">Add words</button>
+                <button type="submit" class="btn btn-primary">Add</button>
                 <button type="button" class="btn btn-outline-secondary" data-nn-feedback-close>Later</button>
             </div>
         </form>

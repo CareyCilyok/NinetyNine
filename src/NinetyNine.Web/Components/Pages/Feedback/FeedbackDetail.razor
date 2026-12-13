@@ -114,6 +114,67 @@
             }
         </section>
 
+        @if (item.Attachments.Count > 0)
+        {
+            <section class="nn-fb__pictures" aria-label="Pictures">
+                @foreach (var picture in item.Attachments)
+                {
+                    <a href="/api/feedback/@item.Number/files/@picture.FileId" class="nn-fb__picture">
+                        <img src="/api/feedback/@item.Number/files/@picture.FileId"
+                             alt="Picture attached to @FeedbackLabels.Name(item.Number)"
+                             width="@picture.Width" height="@picture.Height" loading="lazy" />
+                    </a>
+                }
+            </section>
+        }
+
+        @if (_view.Diagnostic is { } diagnostic)
+        {
+            <section class="nn-fb__snapshot" aria-labelledby="nn-fb-snapshot-title" data-testid="feedback-snapshot">
+                <h2 id="nn-fb-snapshot-title" class="nn-fb__heading">At that moment</h2>
+                <p class="text-muted small">Only you see this. It is deleted @FeedbackDiagnostic.RetentionDays days after it was captured.</p>
+                <dl class="nn-fb__facts">
+                    @if (diagnostic.Play is { } play)
+                    {
+                        <dt>Game</dt>
+                        <dd>
+                            <a href="/games/@play.GameId">@(play.IsEfren ? "Efren" : "Standard") game</a>,
+                            @play.CompletedFrames frame@(play.CompletedFrames == 1 ? "" : "s") done, total @play.RunningTotal
+                            @if (play.ActiveFrameNumber is { } frame)
+                            {
+                                <text>, scoring frame @frame</text>
+                            }
+                        </dd>
+                    }
+                    @if (diagnostic.Entry is { } entry)
+                    {
+                        <dt>Not yet saved</dt>
+                        <dd data-testid="feedback-entry">
+                            @(entry.Balls.Count == 0 ? "no balls" : "balls " + string.Join(", ", entry.Balls))@(entry.BreakBonus ? ", break bonus" : "")@(entry.BreakScratch ? ", scratch on the break" : "")
+                        </dd>
+                    }
+                    <dt>Connection</dt>
+                    <dd>@diagnostic.CircuitState</dd>
+                    @if (diagnostic.ClientErrors.Count > 0)
+                    {
+                        <dt>Script errors</dt>
+                        <dd>
+                            <ul class="nn-fb__errors">
+                                @foreach (var line in diagnostic.ClientErrors)
+                                {
+                                    <li>@line</li>
+                                }
+                            </ul>
+                        </dd>
+                    }
+                </dl>
+            </section>
+        }
+        else if (_view.ReaderIsTriager && item.HasDiagnostic)
+        {
+            <p class="text-muted small">A snapshot of that moment was captured and has since expired.</p>
+        }
+
         @if (item.Status != FeedbackStatus.Closed)
         {
             <form method="post" action="/api/feedback/@item.Number/note" class="nn-fb__form">
@@ -130,6 +191,16 @@
                     </label>
                 }
                 <button type="submit" class="btn btn-primary">@(_view.ReaderIsTriager ? "Post" : "Send")</button>
+            </form>
+        }
+
+        @if (item.Status != FeedbackStatus.Closed && item.Attachments.Count < FeedbackItem.MaxAttachments)
+        {
+            <form method="post" action="/api/feedback/@item.Number/attachment" enctype="multipart/form-data" class="nn-fb__form nn-fb__attach">
+                <AntiforgeryToken />
+                <label for="nn-fb-file" class="nn-fb__label">Add a picture</label>
+                <input id="nn-fb-file" name="file" type="file" required accept="image/png,image/jpeg,image/webp" />
+                <button type="submit" class="btn btn-outline-secondary btn-sm">Attach</button>
             </form>
         }
 

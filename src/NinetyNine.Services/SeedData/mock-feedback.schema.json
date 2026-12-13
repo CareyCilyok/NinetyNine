@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mock-feedback.schema.json",
+  "title": "Mock Feedback",
+  "description": "Mock feedback items for the Development seed. Every item is submitted by a mock amateur (see mock-players.json); none is real feedback. Mirrors NinetyNine.Model.FeedbackItem and FeedbackNote. 'ordinal' is the item's 1-based position in this file; the permanent feedback number is assigned by the database when seeding. Invariants also enforced by the Model: a resolution is present exactly when the status is resolved or closed; duplicateOfOrdinal is present exactly when the resolution is duplicate, and names an earlier item.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["feedback"],
+  "properties": {
+    "feedback": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/item" }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordinal", "submitterDisplayName", "category", "body", "status", "daysAgo", "route", "notes"],
+      "properties": {
+        "ordinal": { "type": "integer", "minimum": 1 },
+        "submitterDisplayName": { "type": "string", "minLength": 1 },
+        "category": { "enum": ["scoreWrong", "broken", "idea", "question"] },
+        "body": { "type": "string", "maxLength": 4000, "description": "Plain text. Empty for an item flagged with one tap that has no words yet." },
+        "status": { "enum": ["new", "needsInfo", "accepted", "held", "resolved", "closed"] },
+        "resolution": { "enum": ["fixed", "answered", "duplicate", "wontDo", "cannotReproduce", "withdrawn"] },
+        "duplicateOfOrdinal": { "type": "integer", "minimum": 1 },
+        "daysAgo": { "type": "integer", "minimum": 0 },
+        "route": { "type": "string", "pattern": "^/[A-Za-z0-9/_\\-]*$" },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "visibility", "body"],
+            "properties": {
+              "from": { "enum": ["submitter", "triager"] },
+              "visibility": { "enum": ["internal", "published"] },
+              "body": { "type": "string", "minLength": 1, "maxLength": 2000 }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "enum": ["resolved"] } } },
+          "then": { "required": ["resolution"] }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["new", "needsInfo", "accepted", "held"] } } },
+          "then": { "not": { "required": ["resolution"] } }
+        },
+        {
+          "if": { "properties": { "resolution": { "const": "duplicate" } }, "required": ["resolution"] },
+          "then": { "required": ["duplicateOfOrdinal"] },
+          "else": { "not": { "required": ["duplicateOfOrdinal"] } }
+        }
+      ]
+    }
+  }
+}

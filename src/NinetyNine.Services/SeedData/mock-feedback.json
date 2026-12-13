@@ -1,0 +1,161 @@
+{
+  "feedback": [
+    {
+      "ordinal": 1,
+      "submitterDisplayName": "rookie_brad",
+      "category": "scoreWrong",
+      "body": "Frame 4 showed 12 after I edited it. A frame can't be more than 11.",
+      "status": "accepted",
+      "daysAgo": 2,
+      "route": "/games/play",
+      "notes": [
+        {
+          "from": "triager",
+          "visibility": "internal",
+          "body": "Probably the edit path not re-checking the break bonus."
+        },
+        {
+          "from": "triager",
+          "visibility": "published",
+          "body": "Thanks. I can see how that could happen and I'm looking at it."
+        }
+      ]
+    },
+    {
+      "ordinal": 2,
+      "submitterDisplayName": "learner_alice",
+      "category": "broken",
+      "body": "",
+      "status": "new",
+      "daysAgo": 0,
+      "route": "/games/play",
+      "notes": []
+    },
+    {
+      "ordinal": 3,
+      "submitterDisplayName": "newbie_marcus",
+      "category": "idea",
+      "body": "Let me see my best frame ever on the Progress page.",
+      "status": "new",
+      "daysAgo": 1,
+      "route": "/stats/me",
+      "notes": []
+    },
+    {
+      "ordinal": 4,
+      "submitterDisplayName": "jules_fresh",
+      "category": "question",
+      "body": "Does a scratch on the break lose the balls I made?",
+      "status": "resolved",
+      "resolution": "answered",
+      "daysAgo": 6,
+      "route": "/games/play",
+      "notes": [
+        {
+          "from": "triager",
+          "visibility": "published",
+          "body": "No. In a standard game you keep the balls and lose only the break bonus. In an Efren game the frame is over at zero."
+        }
+      ]
+    },
+    {
+      "ordinal": 5,
+      "submitterDisplayName": "danny_c",
+      "category": "broken",
+      "body": "The Finish button did nothing after my phone was locked for a while.",
+      "status": "needsInfo",
+      "daysAgo": 3,
+      "route": "/matches/play",
+      "notes": [
+        {
+          "from": "triager",
+          "visibility": "published",
+          "body": "Did the page show a 'Connection lost' message before you tapped Finish?"
+        }
+      ]
+    },
+    {
+      "ordinal": 6,
+      "submitterDisplayName": "c_marie",
+      "category": "scoreWrong",
+      "body": "My total said 12 for one frame after an edit.",
+      "status": "resolved",
+      "resolution": "duplicate",
+      "duplicateOfOrdinal": 1,
+      "daysAgo": 2,
+      "route": "/games/play",
+      "notes": []
+    },
+    {
+      "ordinal": 7,
+      "submitterDisplayName": "c_jason",
+      "category": "idea",
+      "body": "Count a 9 on the break as the whole rack, like the league rules.",
+      "status": "closed",
+      "resolution": "wontDo",
+      "daysAgo": 20,
+      "route": "/about",
+      "notes": [
+        {
+          "from": "triager",
+          "visibility": "published",
+          "body": "The app keeps its own rules on purpose: the 9 is worth 2 and a rack tops out at 11."
+        }
+      ]
+    },
+    {
+      "ordinal": 8,
+      "submitterDisplayName": "c_nina",
+      "category": "broken",
+      "body": "History page was blank once. Fine after a reload.",
+      "status": "closed",
+      "resolution": "cannotReproduce",
+      "daysAgo": 30,
+      "route": "/games",
+      "notes": []
+    },
+    {
+      "ordinal": 9,
+      "submitterDisplayName": "c_ricky",
+      "category": "scoreWrong",
+      "body": "Undo brought back the wrong balls in a match.",
+      "status": "resolved",
+      "resolution": "fixed",
+      "daysAgo": 9,
+      "route": "/matches/play",
+      "notes": [
+        {
+          "from": "submitter",
+          "visibility": "published",
+          "body": "It was the second player's inning, frame 3."
+        },
+        {
+          "from": "triager",
+          "visibility": "published",
+          "body": "Found it and fixed it. Undo now restores the inning it reopens."
+        }
+      ]
+    },
+    {
+      "ordinal": 10,
+      "submitterDisplayName": "b_chris",
+      "category": "idea",
+      "body": "Dark felt colour option for the rack.",
+      "status": "held",
+      "daysAgo": 12,
+      "route": "/games/play",
+      "notes": []
+    },
+    {
+      "ordinal": 11,
+      "submitterDisplayName": "b_kaitlyn",
+      "category": "question",
+      "body": "Never mind, found it.",
+      "status": "closed",
+      "resolution": "withdrawn",
+      "daysAgo": 4,
+      "route": "/menu",
+      "notes": []
+    }
+  ]
+}

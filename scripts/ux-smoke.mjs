@@ -296,6 +296,12 @@ async function main() {
   check("feedback: the item records the words as text, and the game it came from",
         flagPage.includes("smoke") && flagPage.includes("&lt;b&gt;not markup&lt;/b&gt;")
           && flagPage.includes(`/games/${gid}`) && flagPage.includes("Score is wrong"));
+  // The snapshot of the moment: the unsaved entry (balls 3, 5 and 9) and the
+  // frame being scored, shown to the triager only.
+  const entryShown = /data-testid="feedback-entry"[^>]*>\s*balls 3, 5, 9/.test(flagPage);
+  check("feedback: the unsaved frame entry is captured for the triager", entryShown,
+        (flagPage.match(/data-testid="feedback-entry"[^>]*>([^<]*)/) || [])[1]?.trim() || "no snapshot");
+  check("feedback: the snapshot names the frame being scored", /scoring frame \d/.test(flagPage));
 
   // ── Clear ────────────────────────────────────────────────────────────────
   await click(`document.querySelector('.nn-rack__action[data-nn-key="c"]')`);

@@ -24,6 +24,8 @@ public sealed partial class DataSeeder(
     ICommunityJoinRequestRepository communityJoinRequestRepository,
     IOwnershipTransferRepository ownershipTransferRepository,
     IMatchRepository matchRepository,
+    IFeedbackRepository feedbackRepository,
+    IFeedbackNoteRepository feedbackNoteRepository,
     ILogger<DataSeeder> logger,
     IPasswordHasher<Player> passwordHasher) : IDataSeeder
 {
@@ -179,6 +181,9 @@ public sealed partial class DataSeeder(
         var mockPlayersAdded = await ReconcileMockPlayerRosterAsync(ct);
         var mockGamesAdded = await ReconcileMockGameHistoriesAsync(ct);
         var (mockMatchesAdded, mockMatchGamesAdded) = await ReconcileMockMatchesAsync(ct);
+        var mockFeedbackAdded = await ReconcileMockFeedbackAsync(ct);
+        if (mockFeedbackAdded > 0)
+            logger.LogInformation("Seeded {Count} mock feedback item(s)", mockFeedbackAdded);
 
         // ── Original 3 test players + their demo games: create on first
         //    run only. tom (and any other beta-only entries with

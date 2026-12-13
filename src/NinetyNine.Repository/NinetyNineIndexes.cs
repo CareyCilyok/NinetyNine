@@ -74,6 +74,20 @@ public static class NinetyNineIndexes
                 new CreateIndexOptions { Name = "idx_feedback_items_status_createdAt" }),
         }, cancellationToken).ConfigureAwait(false);
 
+        // Snapshots delete themselves. MongoDB rejects a createIndexes whose
+        // options differ from an existing index of the same name, and startup
+        // fails fast on that, so the retention is a constant
+        // (FeedbackDiagnostic.RetentionDays). To change it, drop this index first.
+        await context.FeedbackDiagnostics.Indexes.CreateOneAsync(
+            new CreateIndexModel<FeedbackDiagnostic>(
+                Builders<FeedbackDiagnostic>.IndexKeys.Ascending(d => d.CapturedAt),
+                new CreateIndexOptions
+                {
+                    Name = "idx_feedback_diagnostics_ttl",
+                    ExpireAfter = TimeSpan.FromDays(FeedbackDiagnostic.RetentionDays),
+                }),
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
         await context.FeedbackNotes.Indexes.CreateOneAsync(
             new CreateIndexModel<FeedbackNote>(
                 Builders<FeedbackNote>.IndexKeys

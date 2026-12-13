@@ -49,6 +49,9 @@ public sealed class FeedbackOptions
 
     /// <summary>Most notes one player may write in an hour.</summary>
     public int MaxNotesPerHour { get; set; } = 20;
+
+    /// <summary>Most images one player may attach in a day, across all their items.</summary>
+    public int MaxAttachmentsPerDay { get; set; } = 12;
 }
 
 /// <summary>
@@ -75,7 +78,17 @@ public sealed record SubmitFeedback(
     string? Body,
     string? Route,
     string? Viewport,
-    string? FormFactor);
+    string? FormFactor)
+{
+    /// <summary>The frame entry the browser was holding, unsaved, if any.</summary>
+    public FeedbackHalfFrame? Entry { get; init; }
+
+    /// <summary>The connection state the browser reported.</summary>
+    public string? CircuitState { get; init; }
+
+    /// <summary>Recent script errors the browser collected.</summary>
+    public IReadOnlyList<string>? ClientErrors { get; init; }
+}
 
 /// <summary>One item as a particular reader may see it.</summary>
 /// <param name="Item">The item.</param>
@@ -88,7 +101,14 @@ public sealed record FeedbackView(
     IReadOnlyList<FeedbackNote> Notes,
     string? SubmitterName,
     bool ReaderIsTriager,
-    bool ReaderIsSubmitter);
+    bool ReaderIsSubmitter)
+{
+    /// <summary>The diagnostic snapshot. Only ever set for a triager, and null once it has expired.</summary>
+    public FeedbackDiagnostic? Diagnostic { get; init; }
+}
+
+/// <summary>A stored feedback image, opened for reading.</summary>
+public sealed record FeedbackFile(Stream Content, string ContentType);
 
 /// <summary>
 /// The feedback mechanism: players flag things, triagers reply and decide.
@@ -130,6 +150,17 @@ public interface IFeedbackService
     Task<ServiceResult> TransitionAsync(FeedbackActor actor, int number, FeedbackStatus to,
         FeedbackResolution? resolution = null, int? duplicateOf = null, long? rowVersion = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Attaches an image to an item the caller submitted (or any item, for a
+    /// triager). The upload is decoded and re-encoded; what is stored is never
+    /// the uploaded bytes. Error codes: <c>FeedbackAttachmentRejected</c>,
+    /// <c>FeedbackAttachmentTooLarge</c>, <c>FeedbackAttachmentLimit</c>.
+    /// </summary>
+    Task<ServiceResult> AddAttachmentAsync(FeedbackActor actor, int number, Stream image, CancellationToken ct = default);
+
+    /// <summary>Opens an attached image for a caller who may see the item; null otherwise.</summary>
+    Task<FeedbackFile?> OpenAttachmentAsync(FeedbackActor actor, int number, string fileId, CancellationToken ct = default);
 
     /// <summary>Marks a quarantined item as from someone known. Triagers only.</summary>
     Task<ServiceResult> ReleaseQuarantineAsync(FeedbackActor actor, int number, CancellationToken ct = default);
