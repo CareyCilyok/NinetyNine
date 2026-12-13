@@ -439,6 +439,13 @@ The discipline is: **don't change the model in isolation**. The downstream surfa
 
 ## Feature state
 
+**The live site holds real data as of 2026-12-13.** The mock dataset was pruned from production
+(33 mock players, 300 games, 21 matches, 5 communities; also the `carey`, `carey_b` and
+`Weatherby` accounts). What remains: the owner's account `Weatherby66` (owns Global, Pocket
+Sports and "Carey's Home Table"), the five friends' accounts, and 17 venues. The full mock set
+lives only on the local Development stack. Backups from before the prune are on the VM under
+`/opt/ninetynine/backups/`.
+
 Last tag is **v0.10.0**. Everything below has shipped. Deferred work — including the 2026-12-12 triage — is in the
 [v2 roadmap backlog](docs/plans/v2-roadmap.md#deferred--unscheduled-backlog).
 
@@ -500,11 +507,13 @@ The seeder stops re-asserting the dev password on a seeded tester once
 (`Auth/PasswordStamp.cs`); a password change ends every other session. Anything that signs a
 player in must go through `AuthEndpoints.SignInPlayerAsync` (or add the claim) or the cookie is
 rejected once that player has changed their password. Before a public launch:
-supply `Email__*` SMTP settings and set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — production seeds the beta with the public dev password — is an
-accepted risk while the app is a closed pre-alpha beta: production deliberately runs
-`Seed:Mode=Development`, because that is how beta testers are created and added. Don't
-"fix" it by switching production to `Production` mode; that freezes the tester roster
-(see DEF-015 for what a fix must preserve).
+supply `Email__*` SMTP settings and set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — the seeded
+accounts use the public dev password — is an accepted risk, narrowed on 2026-12-13: production
+now runs `Seed:Mode=Beta`, which seeds only george, tom, jeri, eli and kyle
+(`IDataSeeder.BetaTesterDisplayNames`); the owner chose to leave their password as it is. To add
+a friend's account, add a name to that list (and a template row in
+`ReconcileSeededPlayersAsync`) and deploy. Don't switch production to `Production` mode: it
+seeds no accounts at all.
 DEF-010, DEF-013 and DEF-017 were NuGet advisories escalated to build errors by
 `TreatWarningsAsErrors` — expect that class of break again whenever a new advisory publishes.
 The Docker build caches its `dotnet restore` layer, so a deploy can go green against a new

@@ -588,7 +588,14 @@ self and another player, every rejection path, remove, and `ux-smoke.mjs` 13/13.
 
 ## DEF-015 — Seeded accounts use the published dev password on production
 
-**Discovered:** 2026-12-05 · **Status:** Accepted risk for the beta (decision 2026-12-05) · **Severity:** High once real players join
+**Discovered:** 2026-12-05 · **Status:** Accepted risk, narrowed 2026-12-13 (see the note below) · **Severity:** High once real players join
+
+> **2026-12-13:** production moved to `Seed:Mode=Beta` and the mock dataset was pruned. Only
+> five named friends' accounts (george, tom, jeri, eli, kyle) are still seeded with the
+> published password; `carey` and `carey_b` are gone, and the owner's own account is
+> self-registered. Asked directly, the owner chose to leave the five on the published password
+> for now. Each can change it under Menu → Change password, after which the seeder leaves it
+> alone (`Player.PasswordChangedAt`).
 
 Production runs `Seed:Mode=Development` (the `docker-compose.yml` default), so
 the beta testers and mock players are seeded with `DataSeeder.DevPassword`,
