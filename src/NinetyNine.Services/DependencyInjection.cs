@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<AvatarService>();
         services.AddScoped<IDataSeeder, DataSeeder>();
         services.AddScoped<Maintenance.SiteMaintenanceService>();
+        services.AddScoped<Maintenance.SitePruneService>();
         services.AddScoped<IAuthService, AuthService>();
 
         // Friends + Communities (Sprint 1+) — plan docs/plans/friends-communities-v1.md

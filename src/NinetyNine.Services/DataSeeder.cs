@@ -156,6 +156,20 @@ public sealed partial class DataSeeder(
             return;
         }
 
+        // Beta mode: a live site for real people. Public venues and the named
+        // friends-and-family accounts only. Nothing here depends on "carey"
+        // or on the mock roster, and nothing a prune removed comes back.
+        if (mode == SeedMode.Beta)
+        {
+            var betaVenues = await ReconcileSeededVenuesAsync(ct, includeDevOnly: false);
+            var betaPlayers = await ReconcileSeededPlayersAsync(
+                ct, only: IDataSeeder.BetaTesterDisplayNames, createMissing: true);
+            logger.LogInformation(
+                "Beta seed: {Venues} venue(s) added, {Players} account(s) created or healed.",
+                betaVenues, betaPlayers);
+            return;
+        }
+
         // ── Development mode: full mock seed. ────────────────────────
         // Pre-creation reconciles (no dependency on canonical test players
         // or the Global community — safe to run before either exists).
@@ -587,7 +601,10 @@ public sealed partial class DataSeeder(
     /// Returns the number of players that were updated.
     /// <para>See <c>docs/plans/v2-roadmap.md</c> Sprint 6 S6.1.</para>
     /// </summary>
-    private async Task<int> ReconcileSeededPlayersAsync(CancellationToken ct)
+    private async Task<int> ReconcileSeededPlayersAsync(
+        CancellationToken ct,
+        IReadOnlyList<string>? only = null,
+        bool createMissing = false)
     {
         // CreateOnReconcile=false: seeded by the firstRun branch alongside
         //   demo games, so reconcile must not race ahead and create a bare
@@ -621,6 +638,9 @@ public sealed partial class DataSeeder(
         int touched = 0;
         foreach (var (displayName, firstName, lastName, fargoRating, createOnReconcile) in templates)
         {
+            // Beta mode passes the subset of names it keeps.
+            if (only is not null && !only.Contains(displayName, StringComparer.Ordinal)) continue;
+
             var player = await playerRepository.GetByDisplayNameAsync(displayName, ct);
 
             if (player is null)
@@ -629,7 +649,7 @@ public sealed partial class DataSeeder(
                 // (CreateOnReconcile=false) only when firstRun has already
                 // fired — gap-fill for partially-completed seeds, without
                 // racing firstRun on a truly fresh DB.
-                if (!createOnReconcile && !careyExistsNow) continue;
+                if (!createMissing && !createOnReconcile && !careyExistsNow) continue;
 
                 player = CreateTestPlayer(displayName, firstName, lastName, fargoRating);
                 await playerRepository.CreateAsync(player, ct);

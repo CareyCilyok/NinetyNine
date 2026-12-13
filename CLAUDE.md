@@ -460,6 +460,12 @@ Last tag is **v0.10.0**. Everything below has shipped. Deferred work — includi
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
 `ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`.
 
+**Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
+venues plus the named friends-and-family accounts in `IDataSeeder.BetaTesterDisplayNames`, no
+mock data; for a live site used by real people) and `Production` (venues only). Owner commands
+`--inventory`, `--backup <dir>` and `--prune` (dry run unless `--apply`) are documented in
+`docs/deployment.md`; they live in `Services/Maintenance/`.
+
 **DataSeeder** — reconcile-based (Sprint 6 S6.1). `CurrentPlayerSchemaVersion = 3`. Seeded
 players converge to the template on every startup, including a password-drift heal pass.
 Expiration sweep runs for stale pending items.

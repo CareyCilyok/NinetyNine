@@ -462,6 +462,31 @@ docker cp ninetynine-web-1:/tmp/nn-backup /opt/ninetynine/backups/$(date -u +%Y%
 
 A backup holds password hashes and email addresses. Keep it off shared machines.
 
+### Removing accounts (`--prune`)
+
+Removes accounts and everything hanging off them: games, matches, friendships, community
+memberships, the communities they own, polls, votes, notifications. It is a **dry run
+unless `--apply` is given**: without it the command prints exactly what would be removed
+and handed over, and changes nothing. Take a `--backup` first.
+
+```bash
+docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --prune --remove carey,carey_b --successor Weatherby66 --inherit-from carey
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--prune` | Remove the Development mock roster (`--keep-mock` leaves it). |
+| `--remove a,b` | Further accounts to remove. Display names are case-sensitive. |
+| `--successor X` | The account that takes over from `--inherit-from`. Must be staying. |
+| `--inherit-from Y` | A removed account whose communities, memberships, friendships and venues pass to X. |
+| `--clear-games a,b` | Delete the games (and matches) of accounts that stay. |
+| `--own-venue "Name"` | Hand a venue to X, whoever owns it now. Repeatable. |
+| `--apply` | Make the changes. |
+
+A match is removed whole when any of its players is removed or cleared, with every card in
+it. Run it with `Seed__Mode=Beta` on the site, or the Development seed re-creates the mock
+roster at the next start.
+
 ### Resetting a player's password
 
 The beta has no mail provider, so the "forgot password" page cannot send a link. A

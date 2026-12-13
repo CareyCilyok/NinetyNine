@@ -233,10 +233,66 @@ if (args.Contains("--inventory") || args.Contains("--backup"))
     return;
 }
 
+// ── Owner tool: --prune ─────────────────────────────────────────────────────
+// Removes accounts and everything hanging off them. A DRY RUN unless --apply
+// is given: it prints exactly what would be removed and handed over, and
+// changes nothing. Take a --backup first.
+//
+//   --prune                      the mock roster (add --keep-mock to leave it)
+//   --remove a,b                 further accounts to remove
+//   --successor X                account that takes over from --inherit-from
+//   --inherit-from Y             a removed account whose communities,
+//                                memberships, friendships and venues pass to X
+//   --clear-games a,b            delete the games of accounts that stay
+//   --own-venue "Name"           hand a venue to X (repeatable)
+//   --apply                      do it
+if (args.Contains("--prune"))
+{
+    static string? Value(string[] a, string name)
+    {
+        var i = Array.IndexOf(a, name);
+        return i >= 0 && i + 1 < a.Length && !a[i + 1].StartsWith("--", StringComparison.Ordinal) ? a[i + 1] : null;
+    }
+    static IReadOnlyList<string> List(string[] a, string name) =>
+        (Value(a, name) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    var ownVenues = new List<string>();
+    for (int i = 0; i < args.Length - 1; i++)
+        if (args[i] == "--own-venue") ownVenues.Add(args[i + 1]);
+
+    var pruneRequest = new NinetyNine.Services.Maintenance.PruneRequest(
+        RemoveMock: !args.Contains("--keep-mock"),
+        RemoveAccounts: List(args, "--remove"),
+        Successor: Value(args, "--successor"),
+        InheritFrom: Value(args, "--inherit-from"),
+        ClearGamesOf: List(args, "--clear-games"),
+        OwnVenues: ownVenues);
+
+    using var scope = app.Services.CreateScope();
+    var prune = scope.ServiceProvider.GetRequiredService<NinetyNine.Services.Maintenance.SitePruneService>();
+    var prunePlan = await prune.PlanAsync(pruneRequest);
+    var apply = args.Contains("--apply");
+
+    if (apply && !prunePlan.IsValid)
+    {
+        Console.WriteLine(NinetyNine.Services.Maintenance.SitePruneService.Render(prunePlan, applied: false));
+        Console.Error.WriteLine("Not applied: the plan has problems.");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    if (apply) await prune.ApplyAsync(prunePlan);
+
+    Console.WriteLine(NinetyNine.Services.Maintenance.SitePruneService.Render(prunePlan, applied: apply));
+    if (!apply) Console.WriteLine("Dry run only. Re-run with --apply to make these changes.");
+    return;
+}
+
 // ── Startup seeding ─────────────────────────────────────────────────────────
 // Seed:Mode controls what gets written:
 //   "Production"  — real venues only (default for prod deployments).
 //   "Development" — full mock dataset (default in appsettings.Development.json).
+//   "Beta"        — public venues + the named friends-and-family accounts; no mock data.
 // The Auth:Mock:Enabled flag is independent — it gates the mock auth endpoints,
 // not the seeder. They were coupled before v0.7.0; now they're separate
 // concerns. Setting Seed:Mode=None (or any unknown value) is treated as None

@@ -53,6 +53,21 @@ public interface IDataSeeder
     /// </summary>
     public const string MockProvider = "Mock";
 
+    /// <summary>
+    /// The accounts <see cref="SeedMode.Beta"/> keeps present: real friends
+    /// and family who are given an account without registering. A subset of
+    /// <see cref="TestPlayerDisplayNames"/>. The owner's own account is
+    /// self-registered and is not seeded.
+    /// </summary>
+    public static readonly IReadOnlyList<string> BetaTesterDisplayNames = new[]
+    {
+        "george",
+        "tom",
+        "jeri",
+        "eli",
+        "kyle",
+    };
+
     Task SeedAsync(SeedMode mode, CancellationToken ct = default);
 }
 
@@ -67,4 +82,11 @@ public enum SeedMode
 
     /// <summary>Dev / integration testing — full mock dataset.</summary>
     Development = 1,
+
+    /// <summary>
+    /// A live site used by real people: the public venues and the named
+    /// friends-and-family accounts in <see cref="IDataSeeder.BetaTesterDisplayNames"/>,
+    /// and nothing invented — no mock players, games, matches or communities.
+    /// </summary>
+    Beta = 2,
 }
