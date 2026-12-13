@@ -34,13 +34,13 @@ services:
       # ASP.NET Core's convention of mapping __ → : in env var names.
       Auth__Google__ClientId: ${GOOGLE_CLIENT_ID}
       Auth__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET}
-      # Pre-production beta phase: seed the full mock dataset (venues + the
-      # 5 dev beta-test players + mock players/games/matches/communities) so
-      # beta testers can exercise every integration path against realistic
-      # data. SET TO Production BEFORE THE FIRST REAL LAUNCH so mock data
-      # stops being written to the live Atlas DB. Override at deploy time
-      # with SEED_MODE=Production in the GitHub Actions environment / VM env.
-      Seed__Mode: ${SEED_MODE:-Development}
+      # Beta seed mode: the public venues plus the named friends-and-family
+      # accounts (IDataSeeder.BetaTesterDisplayNames) and no mock data. The
+      # site holds real people's games now; the Development seed would
+      # re-create the 33 mock players and their histories at every start.
+      # The local stack (docker-compose.dev.yml) stays on Development.
+      # Override with SEED_MODE in the VM's .env if ever needed.
+      Seed__Mode: ${SEED_MODE:-Beta}
       # Closed beta: no SMTP provider is configured, so a verification email
       # can never arrive. With verification required, self-registration could
       # never produce an account that signs in (DEF-018). SET TO true ONCE
