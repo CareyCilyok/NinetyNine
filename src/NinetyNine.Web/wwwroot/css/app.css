@@ -514,6 +514,11 @@ h1[tabindex="-1"]:focus {
   overflow: hidden !important;
 }
 
+/* ...except the match result screen, which is taller than a phone. */
+.nn-layout__content:has(.nn-play--scroll) {
+  overflow-y: auto !important;
+}
+
 .nn-layout__main:has(.nn-play) .nn-layout__footer {
   display: none;
 }

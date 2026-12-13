@@ -1,0 +1,768 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@using Microsoft.JSInterop
+@using NinetyNine.Web.Services
+@inject IMatchService MatchService
+@inject IPlayerRepository PlayerRepository
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ILogger<MatchPlay> Logger
+
+@*
+    MatchPlay — score an alternating-innings match (2–4 players, one device).
+
+    The solo scoring screen (Games/Play) with one region swapped: a MatchBoard
+    of every player's card replaces the single ScoreStrip. The rack, the
+    commit bar, the keyboard, the wake lock and the localStorage mirror are the
+    same components and the same stylesheet (wwwroot/css/play.css).
+
+    The shooter is derived from the games (MatchService.ActiveSeat), and one
+    call — RecordInningAsync — records the frame and moves the match on, so a
+    double tap or a stale page cannot charge the wrong player. Any player in
+    the match can undo the last inning or correct any finished frame: in
+    practice one person keeps score for the table.
+
+    Hosted by Matches/Play.razor, which has already checked that the viewer is
+    one of the players.
+*@
+
+@if (_loading)
+{
+    <div class="nn-page nn-play-state" aria-live="polite" aria-busy="true">Loading match&hellip;</div>
+}
+else if (_detail is null)
+{
+    <div class="nn-page nn-play-state">
+        <h1 class="nn-play-state__title">Match not found</h1>
+        <a href="/play" class="btn btn-outline-secondary">Back to Play</a>
+    </div>
+}
+else
+{
+    var done = Match.Status == MatchStatus.Completed;
+    var editing = _edit is not null;
+    var shooter = ShooterGame;
+
+    <div class="@RootClass(done, editing)" data-nn-play>
+
+        @* ── Top bar: who is shooting ────────────────────────────────── *@
+        <header class="nn-play__top">
+            <div class="nn-play__where">
+                <h1 class="nn-play__frame">
+                    @if (done) { <text>Match complete</text> }
+                    else if (shooter is not null) { <text>@Name(shooter)</text> }
+                </h1>
+                <p class="nn-play__meta">
+                    @if (!done && shooter is not null)
+                    {
+                        @if (shooter.IsEfrenVariant) { <span class="nn-play__efren">Efren</span> }
+                        <text>Frame @shooter.CurrentFrameNumber of 9 &middot; @Match.PlayerIds.Count players</text>
+                    }
+                    else
+                    {
+                        <text>@Match.PlayerIds.Count players &middot; alternating innings</text>
+                    }
+                </p>
+            </div>
+
+            @if (!done && shooter is not null)
+            {
+                <p class="nn-play__total" aria-live="polite" aria-atomic="true">
+                    <span class="visually-hidden">@Name(shooter) total </span>
+                    <span class="nn-play__total-value">@shooter.TotalScore</span><span class="nn-play__total-max">/99</span>
+                </p>
+            }
+
+            <details class="nn-play__more">
+                <summary aria-label="Match options">&#8943;</summary>
+                <div class="nn-play__menu">
+                    <a href="/matches/@MatchId">Match details</a>
+                    <a href="/play">Exit to Play</a>
+                    @if (!done)
+                    {
+                        @if (_confirmAbandon)
+                        {
+                            <button type="button" class="nn-play__menu-danger" @onclick="HandleAbandon">
+                                Yes, abandon this match
+                            </button>
+                            <button type="button" @onclick="() => _confirmAbandon = false">Keep playing</button>
+                        }
+                        else
+                        {
+                            <button type="button" @onclick="() => _confirmAbandon = true">Abandon match&hellip;</button>
+                        }
+                    }
+                </div>
+            </details>
+        </header>
+
+        @* ── Match board ─────────────────────────────────────────────── *@
+        <div class="nn-play__strip">
+            <MatchBoard Rows="Rows(done)"
+                        ShooterGameId="@(done ? null : shooter?.GameId)"
+                        ExpandedGameId="@(_edit?.GameId ?? _expandedGameId ?? shooter?.GameId)"
+                        AllExpanded="done"
+                        PendingPoints="@(editing ? 0 : _entry.Entry.Points)"
+                        EditingGameId="_edit?.GameId"
+                        EditingFrame="_edit?.Frame"
+                        WinnerGameId="@(done ? WinnerGame?.GameId : null)"
+                        Disabled="_committing"
+                        OnRowSelected="HandleRowSelected"
+                        OnFrameSelected="HandleFrameSelected" />
+        </div>
+
+        @* ── One status line ─────────────────────────────────────────── *@
+        <div class="nn-play__notice" role="status" aria-live="polite">
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <p class="nn-play__msg nn-play__msg--error">@_errorMessage</p>
+            }
+            else if (editing)
+            {
+                <p class="nn-play__msg nn-play__msg--edit">
+                    Editing @Name(EditGame!) &middot; frame @_edit!.Frame
+                    @if (_editLegacy) { <span> &middot; was @_editOriginalScore; re-enter the balls</span> }
+                </p>
+            }
+            else if (_toast is not null)
+            {
+                <p class="nn-play__msg nn-play__msg--saved">@_toast</p>
+            }
+            else if (done)
+            {
+                <p class="nn-play__msg">Tap a frame on any card to correct it.</p>
+            }
+        </div>
+
+        @if (done && !editing)
+        {
+            @* ── Result ──────────────────────────────────────────────── *@
+            <section class="nn-play__summary" aria-label="Match result">
+                <p class="nn-play__result">@ResultHeadline()</p>
+                @if (ResultTieBreak() is { } tieBreak)
+                {
+                    <p class="nn-play__result-note">@tieBreak</p>
+                }
+
+                <div class="nn-play__summary-actions">
+                    <button type="button" class="btn btn-primary nn-play__finish" disabled="@_committing" @onclick="HandleRematch">
+                        Rematch
+                    </button>
+                    <a href="/matches/@MatchId" class="btn btn-outline-secondary">Details</a>
+                </div>
+                <p class="form-text">Rematch keeps the same players and moves the first shooter to the back.</p>
+            </section>
+        }
+        else if (EntryGame is { } entryGame)
+        {
+            @* ── Rack ────────────────────────────────────────────────── *@
+            <section class="nn-play__entry"
+                     aria-label="@(editing ? $"Edit {Name(entryGame)}, frame {_edit!.Frame}" : $"Score {Name(entryGame)}, frame {entryGame.CurrentFrameNumber}")">
+                <FrameRack BreakBonus="_entry.BreakBonus"
+                           BallsPocketed="_entry.Balls"
+                           BreakScratch="_entry.BreakScratch"
+                           ScratchEndsFrame="entryGame.IsEfrenVariant"
+                           Disabled="_committing"
+                           OnBreakToggle="HandleBreakToggle"
+                           OnBallToggle="HandleBallToggle"
+                           OnBallsClear="HandleClear"
+                           OnBreakAndRun="HandleAllNine"
+                           OnBreakScratch="HandleBreakScratch" />
+            </section>
+
+            @* ── Commit bar ──────────────────────────────────────────── *@
+            <div class="nn-play__commit">
+                @if (editing)
+                {
+                    <button type="button" class="nn-play__secondary" disabled="@_committing" @onclick="CancelEdit">
+                        Cancel
+                    </button>
+                    <button type="button" class="btn btn-primary nn-play__finish"
+                            data-nn-key="enter"
+                            disabled="@(_committing || EntryProblem is not null)"
+                            @onclick="HandleSaveEdit">
+                        @(EntryProblem is null ? $"Save {Name(entryGame)} · frame {_edit!.Frame} · {_entry.Entry.Points}" : BlockedLabel)
+                    </button>
+                }
+                else
+                {
+                    @if (LastInning is { } last)
+                    {
+                        <button type="button" class="nn-play__secondary" disabled="@_committing"
+                                aria-label="@($"Undo {Name(last.Game)}'s frame {last.Frame} and score it again")"
+                                @onclick="HandleUndo">
+                            Undo @Name(last.Game)
+                        </button>
+                    }
+                    <button type="button" class="btn btn-primary nn-play__finish"
+                            data-nn-key="enter"
+                            disabled="@(_committing || EntryProblem is not null)"
+                            aria-label="@FinishAriaLabel(entryGame)"
+                            @onclick="HandleFinish">
+                        @if (EntryProblem is not null)
+                        {
+                            @BlockedLabel
+                        }
+                        else
+                        {
+                            <span>Finish @Name(entryGame) &middot; @entryGame.CurrentFrameNumber</span>
+                            <span class="nn-play__delta">@(_entry.Entry.Points == 0 ? "no score" : $"+{_entry.Entry.Points}") &rarr; @(entryGame.RunningTotal + _entry.Entry.Points)</span>
+                        }
+                    </button>
+                }
+            </div>
+        }
+
+        @* ── Laptop side notes ───────────────────────────────────────── *@
+        <aside class="nn-play__side" aria-label="Match info">
+            <dl class="nn-play__facts">
+                @if (Leader() is { } lead)
+                {
+                    <div><dt>Leader</dt><dd>@lead.Name</dd></div>
+                    <div><dt>Lead</dt><dd>@lead.Margin</dd></div>
+                }
+                <div><dt>Innings left</dt><dd>@Games.Sum(g => 9 - g.CompletedFrames)</dd></div>
+            </dl>
+            <p class="nn-play__keys">
+                Keys: <kbd>1</kbd>&ndash;<kbd>9</kbd> balls &middot; <kbd>B</kbd> break &middot; <kbd>S</kbd> scratch &middot;
+                <kbd>A</kbd> all nine &middot; <kbd>C</kbd> clear &middot; <kbd>Enter</kbd> finish
+            </p>
+        </aside>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid MatchId { get; set; }
+
+    /// <summary>The signed-in player, already confirmed by the host page to be in the match.</summary>
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    private MatchDetail? _detail;
+    private Dictionary<Guid, string> _names = new();
+    private bool _loading = true;
+    private string _errorMessage = "";
+
+    private readonly FrameEntryBuffer _entry = new();
+
+    // Correcting a finished frame on some player's card.
+    private sealed record EditTarget(Guid GameId, int Frame);
+    private EditTarget? _edit;
+    private bool _editLegacy;
+    private int _editOriginalScore;
+    private FrameEntry? _stashedEntry;   // the live entry, parked while editing
+
+    private Guid? _expandedGameId;       // a row opened to read or correct (phone)
+    private bool _committing;
+    private bool _confirmAbandon;
+    private bool _restored;
+
+    // A bounced tap must not land on the next player. See Games/Play.
+    private static readonly TimeSpan CommitCooldown = TimeSpan.FromMilliseconds(800);
+    private DateTime _commitLockedUntil = DateTime.MinValue;
+    private DateTime _undoLockedUntil = DateTime.MinValue;
+    private bool CommitLocked => DateTime.UtcNow < _commitLockedUntil;
+    private bool UndoLocked => DateTime.UtcNow < _undoLockedUntil;
+
+    private string? _toast;
+    private CancellationTokenSource? _toastCts;
+
+    // ── Load ─────────────────────────────────────────────────────────────────
+
+    protected override async Task OnInitializedAsync()
+    {
+        _detail = await MatchService.GetMatchDetailAsync(MatchId);
+        if (_detail is not null)
+        {
+            foreach (var pid in _detail.Match.PlayerIds)
+            {
+                var player = await PlayerRepository.GetByIdAsync(pid);
+                _names[pid] = player?.DisplayName ?? "Player";
+            }
+        }
+        _loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Restore a half-entered frame once the circuit is live. The key names
+        // the card and the frame, so it can only ever refill the right player.
+        if (_restored || _detail is null || ShooterGame is null || !RendererInfo.IsInteractive) return;
+        _restored = true;
+
+        try
+        {
+            var saved = await JS.InvokeAsync<string?>("nnPlay.load", StorageKey);
+            if (FrameEntryBuffer.TryParse(saved, out var entry)
+                && (entry.BreakBonus || entry.BreakScratch || entry.BallsPocketed.Count > 0))
+            {
+                _entry.Apply(entry);
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            Logger.LogDebug(ex, "Could not restore a saved entry for match {MatchId}.", MatchId);
+        }
+    }
+
+    // ── Derived ──────────────────────────────────────────────────────────────
+
+    private Match Match => _detail!.Match;
+    private IReadOnlyList<Game> Games => _detail!.Games;
+
+    private Game? GameAt(int seat) =>
+        seat >= 0 && seat < Match.PlayerIds.Count
+            ? Games.FirstOrDefault(g => g.PlayerId == Match.PlayerIds[seat])
+            : null;
+
+    private int SeatOf(Game game) => Match.PlayerIds.IndexOf(game.PlayerId);
+
+    private string Name(Game game) => _names.GetValueOrDefault(game.PlayerId, "Player");
+
+    /// <summary>Whose turn it is — derived from the cards, never from a stored seat.</summary>
+    private Game? ShooterGame =>
+        NinetyNine.Services.MatchService.ActiveSeat(Match, Games) is { } seat ? GameAt(seat) : null;
+
+    private Game? EditGame => _edit is null ? null : Games.FirstOrDefault(g => g.GameId == _edit.GameId);
+
+    /// <summary>The card the rack is entering for: the one being corrected, else the shooter's.</summary>
+    private Game? EntryGame => EditGame ?? ShooterGame;
+
+    private Game? WinnerGame => Games.FirstOrDefault(g => g.PlayerId == Match.WinnerPlayerId);
+
+    private bool IsEfren => EntryGame?.IsEfrenVariant == true;
+
+    private string? EntryProblem => _entry.Entry.ProblemFor(IsEfren);
+
+    private string BlockedLabel => _entry.BreakBonus && _entry.Balls.Count == 0
+        ? "Tap the ball made on the break"
+        : EntryProblem ?? "";
+
+    private string FinishAriaLabel(Game game) => EntryProblem is not null
+        ? BlockedLabel
+        : $"Finish {Name(game)}'s frame {game.CurrentFrameNumber}: {_entry.Entry.Points} points, running total {game.RunningTotal + _entry.Entry.Points}";
+
+    private string StorageKey =>
+        ShooterGame is { } g ? $"m:{MatchId:N}:{g.GameId:N}:{g.CurrentFrameNumber}" : $"m:{MatchId:N}:none";
+
+    /// <summary>The inning Undo would reopen: the finished frame with the highest (frame, seat).</summary>
+    private (Game Game, int Frame)? LastInning
+    {
+        get
+        {
+            (Game Game, int Frame)? best = null;
+            for (int seat = 0; seat < Match.PlayerIds.Count; seat++)
+            {
+                if (GameAt(seat) is not { } game) continue;
+                var last = game.Frames.Where(f => f.IsCompleted).Select(f => f.FrameNumber).DefaultIfEmpty(0).Max();
+                if (last > 0 && (best is null || last >= best.Value.Frame))
+                    best = (game, last);
+            }
+            return best;
+        }
+    }
+
+    private static string RootClass(bool done, bool editing)
+    {
+        var c = "nn-play nn-play--match";
+        if (done && !editing) c += " nn-play--done nn-play--scroll";
+        return c;
+    }
+
+    private IReadOnlyList<MatchBoard.Row> Rows(bool done)
+    {
+        var rows = new List<MatchBoard.Row>(Match.PlayerIds.Count);
+        var ranked = done
+            ? Games.OrderByDescending(g => g.TotalScore).Select(g => g.GameId).ToList()
+            : null;
+
+        for (int seat = 0; seat < Match.PlayerIds.Count; seat++)
+        {
+            if (GameAt(seat) is not { } game) continue;
+
+            string? badge = null;
+            if (done)
+            {
+                badge = game.PlayerId == Match.WinnerPlayerId
+                    ? "won"
+                    : Ordinal(ranked!.IndexOf(game.GameId) + 1);
+            }
+            rows.Add(new MatchBoard.Row(seat, Name(game), game, badge));
+        }
+        return rows;
+    }
+
+    private static string Ordinal(int n) => n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{n}th" };
+
+    private (string Name, string Margin)? Leader()
+    {
+        if (Games.Count < 2 || Games.All(g => g.CompletedFrames == 0)) return null;
+        var ordered = Games.OrderByDescending(g => g.TotalScore).ToList();
+        var margin = ordered[0].TotalScore - ordered[1].TotalScore;
+        return margin == 0 ? ("Level", "0") : (Name(ordered[0]), $"+{margin}");
+    }
+
+    private string ResultHeadline()
+    {
+        var winner = WinnerGame;
+        if (winner is null) return "Match complete";
+        if (Games.Count == 1) return $"{Name(winner)} finished on {winner.TotalScore}";
+
+        var runnerUp = Games.Where(g => g.GameId != winner.GameId).Max(g => g.TotalScore);
+        var margin = winner.TotalScore - runnerUp;
+        return margin > 0
+            ? $"{Name(winner)} wins by {margin}: {winner.TotalScore} to {runnerUp}"
+            : $"Tied at {winner.TotalScore}. {Name(winner)} takes it on the tie-break";
+    }
+
+    /// <summary>How a tie on total was broken, in the order MatchService applies it.</summary>
+    private string? ResultTieBreak()
+    {
+        var winner = WinnerGame;
+        if (winner is null) return null;
+        var tied = Games.Where(g => g.GameId != winner.GameId && g.TotalScore == winner.TotalScore).ToList();
+        if (tied.Count == 0) return null;
+
+        var bestOther = tied.Max(g => g.PerfectFrames);
+        return winner.PerfectFrames > bestOther
+            ? $"More perfect frames: {winner.PerfectFrames} to {bestOther}."
+            : "Level on perfect frames too, so the player who finished first takes it.";
+    }
+
+    // ── Entry handlers ───────────────────────────────────────────────────────
+
+    private async Task HandleBallToggle(int ball) { _entry.ToggleBall(ball, IsEfren); await PersistEntryAsync(); }
+    private async Task HandleBreakToggle() { _entry.ToggleBreak(IsEfren); await PersistEntryAsync(); }
+    private async Task HandleClear() { _entry.Clear(); await PersistEntryAsync(); }
+    private async Task HandleAllNine() { _entry.AllNine(IsEfren); await PersistEntryAsync(); }
+
+    private async Task HandleBreakScratch()
+    {
+        if (_detail is null || _committing) return;
+        if (IsEfren && !_entry.BreakScratch && CommitLocked) return;
+
+        var commitNow = _entry.ToggleScratch(IsEfren);
+
+        if (commitNow && _edit is null)
+            await HandleFinish();
+        else
+            await PersistEntryAsync();
+    }
+
+    // ── Commit ───────────────────────────────────────────────────────────────
+
+    private async Task HandleFinish()
+    {
+        if (_detail is null || _committing || CommitLocked || _edit is not null) return;
+        if (ShooterGame is not { } game) return;
+
+        var entry = _entry.Entry;
+        if (entry.ProblemFor(game.IsEfrenVariant) is not null) return;
+
+        _errorMessage = "";
+        _committing = true;
+        var frame = game.CurrentFrameNumber;
+        var key = StorageKey;
+        var who = Name(game);
+
+        try
+        {
+            var result = await MatchService.RecordInningAsync(MatchId, game.GameId, frame, entry, ViewerId);
+
+            if (!result.Success)
+            {
+                if (result.ErrorCode == "StaleTurn")
+                {
+                    // Scored from another tab or device. Show what is true now.
+                    await ReloadAsync();
+                    _entry.Clear();
+                    _errorMessage = "This match was scored somewhere else. It has been refreshed; check whose turn it is.";
+                }
+                else
+                {
+                    _errorMessage = result.ErrorMessage ?? "Could not save the frame.";
+                }
+                return;
+            }
+
+            _detail = result.Value!;
+            _commitLockedUntil = DateTime.UtcNow + CommitCooldown;
+            _entry.Clear();
+            _expandedGameId = null;
+            await ClearSavedAsync(key);
+
+            var total = Games.First(g => g.GameId == game.GameId).TotalScore;
+            ShowToast($"{who}: {(entry.Points == 0 ? "no score" : $"+{entry.Points}")} → {total}");
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Could not save the frame. Check your connection and try again.";
+            Logger.LogWarning(ex, "Failed to record an inning for match {MatchId}.", MatchId);
+        }
+        finally
+        {
+            _committing = false;
+        }
+    }
+
+    /// <summary>Reopens the last inning — whoever shot it — with what was entered.</summary>
+    private async Task HandleUndo()
+    {
+        if (_detail is null || _committing || UndoLocked || _edit is not null) return;
+
+        _errorMessage = "";
+        _committing = true;
+        var staleKey = StorageKey;
+
+        try
+        {
+            var result = await MatchService.UndoInningAsync(MatchId, ViewerId);
+            if (!result.Success)
+            {
+                _errorMessage = result.ErrorMessage ?? "Could not undo the last inning.";
+                return;
+            }
+
+            _detail = result.Value!.Detail;
+            _undoLockedUntil = DateTime.UtcNow + CommitCooldown;
+            _expandedGameId = null;
+            DismissToast();
+            await ClearSavedAsync(staleKey);
+
+            if (result.Value.Entry is { } entry) _entry.Apply(entry); else _entry.Clear();
+            await PersistEntryAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Could not undo the last inning. Please try again.";
+            Logger.LogWarning(ex, "Failed to undo an inning for match {MatchId}.", MatchId);
+        }
+        finally
+        {
+            _committing = false;
+        }
+    }
+
+    // ── Reading and correcting other cards ───────────────────────────────────
+
+    private void HandleRowSelected(Guid gameId)
+    {
+        if (_edit is not null) return;
+        _expandedGameId = _expandedGameId == gameId || gameId == ShooterGame?.GameId ? null : gameId;
+    }
+
+    private void HandleFrameSelected((Guid GameId, int Frame) target)
+    {
+        if (_detail is null || _committing) return;
+
+        if (_edit is { } current && current.GameId == target.GameId && current.Frame == target.Frame)
+        {
+            CancelEdit();
+            return;
+        }
+
+        var game = Games.FirstOrDefault(g => g.GameId == target.GameId);
+        var frame = game?.Frames.FirstOrDefault(f => f.FrameNumber == target.Frame);
+        if (frame is null || !frame.IsCompleted) return;
+
+        _stashedEntry ??= _entry.Entry;
+        DismissToast();
+        _errorMessage = "";
+
+        _edit = new EditTarget(target.GameId, target.Frame);
+        _editOriginalScore = frame.FrameScore;
+        _editLegacy = _entry.ApplyFrame(frame);
+    }
+
+    private void CancelEdit()
+    {
+        _edit = null;
+        _editLegacy = false;
+        if (_stashedEntry is not null) _entry.Apply(_stashedEntry); else _entry.Clear();
+        _stashedEntry = null;
+    }
+
+    private async Task HandleSaveEdit()
+    {
+        if (_detail is null || _committing || _edit is not { } target || EditGame is not { } game) return;
+
+        var entry = _entry.Entry;
+        if (entry.ProblemFor(game.IsEfrenVariant) is not null) return;
+
+        _errorMessage = "";
+        _committing = true;
+        var who = Name(game);
+
+        try
+        {
+            var result = await MatchService.EditInningAsync(MatchId, target.GameId, target.Frame, entry, ViewerId);
+            if (!result.Success)
+            {
+                _errorMessage = result.ErrorMessage ?? "Could not save the change.";
+                return;
+            }
+
+            _detail = result.Value!;
+            _commitLockedUntil = DateTime.UtcNow + CommitCooldown;
+            CancelEdit();
+            ShowToast($"{who}, frame {target.Frame} changed to {entry.Points}");
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Could not save the change. Please try again.";
+            Logger.LogWarning(ex, "Failed to edit an inning for match {MatchId}.", MatchId);
+        }
+        finally
+        {
+            _committing = false;
+        }
+    }
+
+    // ── Match-level actions ──────────────────────────────────────────────────
+
+    private async Task HandleAbandon()
+    {
+        if (_detail is null || _committing) return;
+
+        _committing = true;
+        try
+        {
+            var result = await MatchService.AbandonMatchAsync(MatchId, ViewerId);
+            if (!result.Success)
+            {
+                _errorMessage = result.ErrorMessage ?? "Could not abandon the match.";
+                _confirmAbandon = false;
+                return;
+            }
+            await ClearSavedAsync(StorageKey);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Could not abandon the match. Please try again.";
+            Logger.LogWarning(ex, "Failed to abandon match {MatchId}.", MatchId);
+            return;
+        }
+        finally
+        {
+            _committing = false;
+        }
+
+        Navigation.NavigateTo("/play");
+    }
+
+    /// <summary>
+    /// Same players and variants, with the first shooter moved to the back:
+    /// shooting last in frame nine is the edge, so it rotates.
+    /// </summary>
+    private async Task HandleRematch()
+    {
+        if (_detail is null || _committing) return;
+
+        _committing = true;
+        Guid? next = null;
+        try
+        {
+            var setups = Enumerable.Range(0, Match.PlayerIds.Count)
+                .Select(seat => GameAt(seat))
+                .Where(g => g is not null)
+                .Select(g => new ConcurrentMatchPlayerSetup(g!.PlayerId, g.IsEfrenVariant))
+                .ToList();
+            if (setups.Count > 1)
+                setups = setups.Skip(1).Append(setups[0]).ToList();
+
+            var result = await MatchService.CreateConcurrentMatchAsync(
+                creatorPlayerId: ViewerId,
+                players: setups,
+                venueId: Match.VenueId,
+                tableSize: Games[0].TableSize,
+                breakMethod: Match.BreakMethod,
+                tableNumber: Match.TableNumber,
+                stakes: Match.Stakes);
+
+            if (!result.Success)
+            {
+                _errorMessage = result.ErrorMessage ?? "Could not start a rematch.";
+                return;
+            }
+            next = result.Value!.MatchId;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Could not start a rematch. Please try again.";
+            Logger.LogWarning(ex, "Failed to start a rematch of {MatchId}.", MatchId);
+            return;
+        }
+        finally
+        {
+            _committing = false;
+        }
+
+        // forceLoad: same route and component, different match.
+        Navigation.NavigateTo($"/matches/{next}/play", forceLoad: true);
+    }
+
+    private async Task ReloadAsync()
+    {
+        _detail = await MatchService.GetMatchDetailAsync(MatchId) ?? _detail;
+    }
+
+    // ── Plumbing ─────────────────────────────────────────────────────────────
+
+    private async Task PersistEntryAsync()
+    {
+        // Only the live inning is mirrored; an edit is short-lived.
+        if (_detail is null || _edit is not null || ShooterGame is null) return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("nnPlay.save", StorageKey, _entry.Serialize());
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            Logger.LogDebug(ex, "Could not mirror the entry for match {MatchId}.", MatchId);
+        }
+    }
+
+    private async Task ClearSavedAsync(string key)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("nnPlay.clear", key);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            Logger.LogDebug(ex, "Could not clear the saved entry for match {MatchId}.", MatchId);
+        }
+    }
+
+    private void ShowToast(string message)
+    {
+        DismissToast();
+        _toast = message;
+        var cts = _toastCts = new CancellationTokenSource();
+
+        _ = Task.Delay(TimeSpan.FromSeconds(8), cts.Token).ContinueWith(async t =>
+        {
+            if (t.IsCanceled) return;
+            await InvokeAsync(() =>
+            {
+                if (ReferenceEquals(_toast, message)) _toast = null;
+                StateHasChanged();
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private void DismissToast()
+    {
+        _toastCts?.Cancel();
+        _toastCts?.Dispose();
+        _toastCts = null;
+        _toast = null;
+    }
+
+    public void Dispose()
+    {
+        _toastCts?.Cancel();
+        _toastCts?.Dispose();
+    }
+}

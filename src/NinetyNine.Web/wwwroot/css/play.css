@@ -1,5 +1,6 @@
 /* =====================================================================
-   Games/Play.razor.css — the scoring screen.
+   play.css — the scoring screens (Games/Play and Matches/MatchPlay).
+   Global, not component-scoped, so both pages share one layout.
 
    Phone (default): one column that exactly fills the content pane, so
    nothing scrolls and Finish is always at the bottom:
@@ -501,4 +502,44 @@
 
 @media (prefers-reduced-motion: reduce) {
     .nn-play * { transition: none !important; }
+}
+
+/* ── Match play (Matches/MatchPlay) ────────────────────────────────── */
+
+/* The board holds up to four rows, so the expanded strip is a little
+   shorter than on the solo screen. */
+.nn-play--match {
+    --nn-strip-height: 3rem;
+    --nn-strip-compact-height: 1.75rem;
+}
+
+.nn-play__result {
+    margin: 0;
+    font-family: var(--nn-font-display);
+    font-size: var(--nn-text-xl);
+    font-weight: 700;
+    line-height: var(--nn-leading-snug);
+    color: var(--nn-text-primary);
+    text-align: center;
+}
+
+.nn-play__result-note {
+    margin: 0;
+    color: var(--nn-text-secondary);
+    text-align: center;
+}
+
+/* The result screen shows every card in full, which does not fit one phone
+   screen with four players: let this state scroll. */
+.nn-play--scroll {
+    height: auto;
+    min-height: 100%;
+}
+
+@media (min-width: 1024px) and (min-height: 30.01rem) {
+    .nn-play--match {
+        --nn-strip-height: 4.5rem;
+        --nn-strip-compact-height: 2.25rem;
+        --nn-strip-score-size: var(--nn-text-lg);
+    }
 }

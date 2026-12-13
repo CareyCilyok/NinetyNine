@@ -345,6 +345,203 @@ public sealed class MatchService(
             "This indicates a corrupted Match/Game state.");
     }
 
+    // ── Alternating innings: record / undo / edit ───────────────────────────
+
+    /// <summary>
+    /// The seat that shoots next in an alternating-innings match, or
+    /// <c>null</c> when every card is complete. In strict rotation this is a
+    /// pure function of the games — the unfinished card with the lowest
+    /// (current frame, seat) — so it is derived, never trusted from
+    /// <see cref="Match.CurrentPlayerSeat"/>, which is kept only as a cache.
+    /// </summary>
+    public static int? ActiveSeat(Match match, IReadOnlyList<Game> games)
+    {
+        int? best = null;
+        var bestFrame = int.MaxValue;
+
+        for (int seat = 0; seat < match.PlayerIds.Count; seat++)
+        {
+            var game = GameForSeat(match, games, seat);
+            if (game is null || game.IsCompleted) continue;
+            if (game.CurrentFrameNumber < bestFrame)
+            {
+                bestFrame = game.CurrentFrameNumber;
+                best = seat;
+            }
+        }
+
+        return best;
+    }
+
+    private static Game? GameForSeat(Match match, IReadOnlyList<Game> games, int seat) =>
+        seat >= 0 && seat < match.PlayerIds.Count
+            ? games.FirstOrDefault(g => g.PlayerId == match.PlayerIds[seat])
+            : null;
+
+    /// <summary>Loads a concurrent match and its games for a caller who must be one of its players.</summary>
+    private async Task<(Match? Match, List<Game> Games, ServiceResult? Error)> LoadForPlayerAsync(
+        Guid matchId, Guid byPlayerId, CancellationToken ct)
+    {
+        var match = await matches.GetByIdAsync(matchId, ct);
+        if (match is null)
+            return (null, [], ServiceResult.Fail("MatchNotFound", "Match not found."));
+        if (!match.PlayerIds.Contains(byPlayerId))
+            return (null, [], ServiceResult.Fail("NotAuthorized", "Only a player in this match can score it."));
+        if (match.Rotation != MatchRotation.Concurrent)
+            return (null, [], ServiceResult.Fail("WrongMatchRotation", "This is not an alternating-innings match."));
+
+        var all = new List<Game>(match.GameIds.Count);
+        foreach (var gameId in match.GameIds)
+        {
+            var game = await games.GetByIdAsync(gameId, ct);
+            if (game is null)
+                return (null, [], ServiceResult.Fail("GameNotFound", $"Constituent game {gameId} not found."));
+            all.Add(game);
+        }
+
+        return (match, all, null);
+    }
+
+    /// <summary>Brings the match's status, winner and cached seat into line with its games.</summary>
+    private static void SyncMatchToGames(Match match, IReadOnlyList<Game> all)
+    {
+        if (all.Count > 0 && all.All(g => g.IsCompleted))
+        {
+            match.Status = MatchStatus.Completed;
+            match.WinnerPlayerId = SelectConcurrentWinner(all);
+            match.CompletedAt ??= DateTime.UtcNow;
+            return;
+        }
+
+        match.Status = MatchStatus.InProgress;
+        match.WinnerPlayerId = null;
+        match.CompletedAt = null;
+        match.CurrentPlayerSeat = ActiveSeat(match, all) ?? 0;
+    }
+
+    public async Task<ServiceResult<MatchDetail>> RecordInningAsync(
+        Guid matchId, Guid gameId, int frameNumber, FrameEntry entry, Guid byPlayerId,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        var (match, all, error) = await LoadForPlayerAsync(matchId, byPlayerId, ct);
+        if (error is not null)
+            return ServiceResult<MatchDetail>.Fail(error.ErrorCode!, error.ErrorMessage!);
+
+        if (match!.Status != MatchStatus.InProgress)
+            return ServiceResult<MatchDetail>.Fail("MatchNotInProgress", "This match is not in progress.");
+
+        var seat = ActiveSeat(match, all);
+        var game = seat is null ? null : GameForSeat(match, all, seat.Value);
+        if (game is null || game.GameId != gameId || game.CurrentFrameNumber != frameNumber)
+            return ServiceResult<MatchDetail>.Fail(
+                "StaleTurn", "The match has moved on. Reload to see whose turn it is.");
+
+        if (entry.ProblemFor(game.IsEfrenVariant) is { } problem)
+            return ServiceResult<MatchDetail>.Fail("InvalidEntry", problem);
+
+        game.CompleteCurrentFrame(entry);
+        await games.UpdateAsync(game, ct);
+
+        // The game write is the source of truth. If the match write below
+        // fails, the next load still derives the right shooter from the games.
+        SyncMatchToGames(match, all);
+        await matches.UpdateAsync(match, ct);
+
+        logger.LogDebug(
+            "Match {MatchId}: player {PlayerId} frame {Frame} recorded ({Points}) by {By}",
+            matchId, game.PlayerId, frameNumber, entry.Points, byPlayerId);
+
+        if (match.Status == MatchStatus.Completed)
+        {
+            logger.LogInformation(
+                "Concurrent match {MatchId} completed: winner {WinnerId}", matchId, match.WinnerPlayerId);
+        }
+
+        return ServiceResult<MatchDetail>.Ok(new MatchDetail(match, all.AsReadOnly()));
+    }
+
+    public async Task<ServiceResult<InningUndo>> UndoInningAsync(
+        Guid matchId, Guid byPlayerId, CancellationToken ct = default)
+    {
+        var (match, all, error) = await LoadForPlayerAsync(matchId, byPlayerId, ct);
+        if (error is not null)
+            return ServiceResult<InningUndo>.Fail(error.ErrorCode!, error.ErrorMessage!);
+
+        if (match!.Status is not (MatchStatus.InProgress or MatchStatus.Completed))
+            return ServiceResult<InningUndo>.Fail("MatchNotActive", "This match can no longer be changed.");
+
+        // The last inning recorded is the completed frame with the highest
+        // (frame number, seat): rotation fills frames in exactly that order.
+        Game? target = null;
+        var targetFrame = 0;
+        for (int seat = 0; seat < match.PlayerIds.Count; seat++)
+        {
+            var game = GameForSeat(match, all, seat);
+            var last = game?.Frames.Where(f => f.IsCompleted).Select(f => f.FrameNumber).DefaultIfEmpty(0).Max() ?? 0;
+            if (last > 0 && last >= targetFrame)
+            {
+                target = game;
+                targetFrame = last;
+            }
+        }
+
+        if (target is null)
+            return ServiceResult<InningUndo>.Fail("NothingToUndo", "No inning has been recorded yet.");
+
+        var entry = target.ReopenLastCompletedFrame();
+        await games.UpdateAsync(target, ct);
+
+        SyncMatchToGames(match, all);
+        await matches.UpdateAsync(match, ct);
+
+        logger.LogInformation(
+            "Match {MatchId}: player {PlayerId} frame {Frame} reopened by {By}",
+            matchId, target.PlayerId, targetFrame, byPlayerId);
+
+        return ServiceResult<InningUndo>.Ok(
+            new InningUndo(new MatchDetail(match, all.AsReadOnly()), target.GameId, targetFrame, entry));
+    }
+
+    public async Task<ServiceResult<MatchDetail>> EditInningAsync(
+        Guid matchId, Guid gameId, int frameNumber, FrameEntry entry, Guid byPlayerId,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        var (match, all, error) = await LoadForPlayerAsync(matchId, byPlayerId, ct);
+        if (error is not null)
+            return ServiceResult<MatchDetail>.Fail(error.ErrorCode!, error.ErrorMessage!);
+
+        if (match!.Status is not (MatchStatus.InProgress or MatchStatus.Completed))
+            return ServiceResult<MatchDetail>.Fail("MatchNotActive", "This match can no longer be changed.");
+
+        var game = all.FirstOrDefault(g => g.GameId == gameId);
+        if (game is null)
+            return ServiceResult<MatchDetail>.Fail("GameNotInMatch", "That card is not part of this match.");
+
+        var frame = game.Frames.FirstOrDefault(f => f.FrameNumber == frameNumber);
+        if (frame is null || !frame.IsCompleted)
+            return ServiceResult<MatchDetail>.Fail("FrameNotCompleted", "Only a finished frame can be edited.");
+
+        if (entry.ProblemFor(game.IsEfrenVariant) is { } problem)
+            return ServiceResult<MatchDetail>.Fail("InvalidEntry", problem);
+
+        game.EditCompletedFrame(frameNumber, entry);
+        await games.UpdateAsync(game, ct);
+
+        // A changed total can change the result of a finished match.
+        SyncMatchToGames(match, all);
+        await matches.UpdateAsync(match, ct);
+
+        logger.LogInformation(
+            "Match {MatchId}: player {PlayerId} frame {Frame} edited to {Points} by {By}",
+            matchId, game.PlayerId, frameNumber, entry.Points, byPlayerId);
+
+        return ServiceResult<MatchDetail>.Ok(new MatchDetail(match, all.AsReadOnly()));
+    }
+
     /// <summary>
     /// Selects the winner of a completed concurrent match.
     /// Primary: highest <see cref="Game.TotalScore"/>.

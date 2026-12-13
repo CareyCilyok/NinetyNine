@@ -1,5 +1,6 @@
 @page "/games/{GameId:guid}/play"
 @using Microsoft.JSInterop
+@using NinetyNine.Web.Services
 @using NinetyNine.Services.Models
 @attribute [Authorize]
 @rendermode InteractiveServer
@@ -276,11 +277,12 @@ else
     private Match? _match;   // set when this game is part of a match
 
     // ── The entry being built for a frame ────────────────────────────────────
-    private bool _breakBonus;
-    private bool _breakScratch;
-    private HashSet<int> _balls = new();
+    private readonly FrameEntryBuffer _entry = new();
+    private bool _breakBonus => _entry.BreakBonus;
+    private bool _breakScratch => _entry.BreakScratch;
+    private IReadOnlySet<int> _balls => _entry.Balls;
 
-    private FrameEntry Entry => new(_breakBonus, _balls.ToArray(), _breakScratch);
+    private FrameEntry Entry => _entry.Entry;
 
     // ── Editing a finished frame ─────────────────────────────────────────────
     private int? _editFrame;
@@ -450,79 +452,52 @@ else
     private static string DeltaClass(double d) => d >= 0 ? "nn-play__up" : "nn-play__down";
 
     // ── Entry handlers ───────────────────────────────────────────────────────
+    // The rules (what a scratch does in each variant, what "All nine" sets)
+    // live in FrameEntryBuffer, shared with the match screen.
+
+    private bool IsEfren => _game?.IsEfrenVariant == true;
 
     private async Task HandleBallToggle(int ball)
     {
-        // An Efren scratch frame is 0/0/0. Tapping a ball on one (reopened by
-        // Undo or an edit) means "it was not a scratch after all".
-        if (_game?.IsEfrenVariant == true) _breakScratch = false;
-
-        if (!_balls.Add(ball)) _balls.Remove(ball);
+        _entry.ToggleBall(ball, IsEfren);
         await PersistEntryAsync();
     }
 
     private async Task HandleBreakToggle()
     {
-        if (_breakScratch)
-        {
-            if (_game?.IsEfrenVariant != true) return; // standard: a scratch forfeits the bonus
-            _breakScratch = false;                      // Efren: see HandleBallToggle
-        }
-        _breakBonus = !_breakBonus;
+        _entry.ToggleBreak(IsEfren);
         await PersistEntryAsync();
     }
 
     private async Task HandleClear()
     {
-        _balls.Clear();
-        _breakBonus = false;
-        _breakScratch = false;
+        _entry.Clear();
         await PersistEntryAsync();
     }
 
-    /// <summary>All nine balls. The break bonus stays whatever it was: it is a
-    /// separate fact about the break, and this is not always a break-and-run.</summary>
     private async Task HandleAllNine()
     {
-        if (_game?.IsEfrenVariant == true) _breakScratch = false;
-        _balls = new HashSet<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+        _entry.AllNine(IsEfren);
         await PersistEntryAsync();
     }
 
     /// <summary>
-    /// Scratch on the break. Standard game: a toggle — the bonus is forfeited,
-    /// balls pocketed are kept, and the inning continues, so nothing is
-    /// committed. Efren game: the frame is over at 0/0/0.
+    /// Scratch on the break. Standard game: a toggle, nothing is committed.
+    /// Efren game: the frame is over at 0/0/0, so a fresh scratch commits.
     /// </summary>
     private async Task HandleBreakScratch()
     {
         if (_game is null || _committing) return;
 
-        if (!_game.IsEfrenVariant)
-        {
-            _breakScratch = !_breakScratch;
-            if (_breakScratch) _breakBonus = false;
-            await PersistEntryAsync();
-            return;
-        }
+        // A fresh Efren scratch commits the frame, so it obeys the tap cooldown.
+        if (IsEfren && !_entry.BreakScratch && CommitLocked) return;
 
-        // Efren. A scratch already showing (the frame was reopened by Undo or
-        // an edit) is switched off by a second tap; it must not commit again.
-        if (_breakScratch)
-        {
-            _breakScratch = false;
-            await PersistEntryAsync();
-            return;
-        }
+        var commitNow = _entry.ToggleScratch(IsEfren);
 
-        if (CommitLocked) return;
-
-        _breakBonus = false;
-        _balls = new();
-        _breakScratch = true;
-
-        if (_editFrame is null)
+        if (commitNow && _editFrame is null)
             await HandleFinishFrame();
+        else
+            await PersistEntryAsync();
     }
 
     // ── Commit ───────────────────────────────────────────────────────────────
@@ -622,15 +597,8 @@ else
         _editFrame = frameNumber;
         _editOriginalScore = frame.FrameScore;
 
-        var stored = EntryOf(frame);
-        _editLegacy = stored is null;
-        if (stored is not null) ApplyEntry(stored);
-        else
-        {
-            // No ball set on record: keep the bonus, ask for the balls again.
-            ResetEntry();
-            _breakBonus = frame.BreakBonus == 1;
-        }
+        // No ball set on record (a bare count): keep the bonus, ask for the balls again.
+        _editLegacy = _entry.ApplyFrame(frame);
     }
 
     private void CancelEdit()
@@ -715,47 +683,10 @@ else
 
     // ── Entry plumbing ───────────────────────────────────────────────────────
 
-    /// <summary>The entry a finished frame was recorded with, or null when it
-    /// predates stored ball sets.</summary>
-    private static FrameEntry? EntryOf(Frame frame) =>
-        frame.BallsPocketed is null
-            ? null
-            : new FrameEntry(frame.BreakBonus == 1, frame.BallsPocketed.ToArray(), frame.BreakScratch);
-
-    private void ApplyEntry(FrameEntry entry)
-    {
-        _breakBonus = entry.BreakBonus;
-        _breakScratch = entry.BreakScratch;
-        _balls = new HashSet<int>(entry.BallsPocketed);
-    }
-
-    private void ResetEntry()
-    {
-        _breakBonus = false;
-        _breakScratch = false;
-        _balls = new();
-    }
-
-    // "b|s|1,4,9" — break bonus, break scratch, balls.
-    private static string Serialize(FrameEntry e) =>
-        $"{(e.BreakBonus ? 1 : 0)}|{(e.BreakScratch ? 1 : 0)}|{string.Join(',', e.BallsPocketed.Order())}";
-
-    private static bool TryParseEntry(string? value, out FrameEntry entry)
-    {
-        entry = FrameEntry.Empty;
-        var parts = value?.Split('|');
-        if (parts is not { Length: 3 }) return false;
-
-        var balls = new List<int>();
-        foreach (var token in parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (!int.TryParse(token, out var b) || b is < 1 or > 9 || balls.Contains(b)) return false;
-            balls.Add(b);
-        }
-
-        entry = new FrameEntry(parts[0] == "1", balls, parts[1] == "1");
-        return true;
-    }
+    private static FrameEntry? EntryOf(Frame frame) => FrameEntryBuffer.Of(frame);
+    private void ApplyEntry(FrameEntry entry) => _entry.Apply(entry);
+    private void ResetEntry() => _entry.Clear();
+    private static bool TryParseEntry(string? value, out FrameEntry entry) => FrameEntryBuffer.TryParse(value, out entry);
 
     private async Task PersistEntryAsync()
     {
@@ -765,7 +696,7 @@ else
 
         try
         {
-            await JS.InvokeVoidAsync("nnPlay.save", StorageKey, Serialize(Entry));
+            await JS.InvokeVoidAsync("nnPlay.save", StorageKey, _entry.Serialize());
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
         {

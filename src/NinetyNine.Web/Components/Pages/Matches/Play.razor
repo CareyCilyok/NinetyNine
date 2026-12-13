@@ -9,12 +9,9 @@
 
 @if (_detail is not null && _detail.Match.Rotation == MatchRotation.Concurrent)
 {
-    @* Concurrent matches render the full 9-column ScoreCardGrid which needs
-       ~72rem of horizontal room. The Sequential page wrapper below caps at
-       40rem (sized for the small "Continue game N" CTA card), so Concurrent
-       has to bail out of that wrapper and use its own .nn-concurrent-match
-       container's max-width: 72rem layout. *@
-    <ConcurrentMatchPlay MatchId="@MatchId" />
+    @* Alternating innings: the shared scoring screen with a match board.
+       It owns the whole content pane, so it sits outside the wrapper below. *@
+    <MatchPlay MatchId="@MatchId" ViewerId="@_viewerId" />
 }
 else
 {

@@ -88,13 +88,14 @@ dotnet run --project src/NinetyNine.Web    # terminal 1
 node scripts/ux-smoke.mjs                  # drives a real browser, asserts behaviour
 ```
 
-`ux-smoke.mjs` signs in and drives the scoring screen: ball taps and the 9 scoring 2,
-the break bonus, scratch-on-the-break (bonus forfeited, frame stays open), a keyboard
-key, restore after a reload, Finish, editing a finished frame from the score strip,
-Undo, and that the rack and Finish fit a phone viewport and are clickable at 1280 wide
-(23 checks). It needs only Node (global `WebSocket`) and chromium. **Run it after any
-change to a `.razor` or `.razor.css` file** — a screenshot proves layout, this proves the
-thing works.
+`ux-smoke.mjs` signs in, starts its own practice game and drives the scoring screen: ball
+taps and the 9 scoring 2, the break bonus, scratch-on-the-break, a keyboard key, restore
+after a reload, Finish, editing a finished frame, Undo, phone and laptop fit. It then
+starts a two-player match and checks the hand-off, restore for the right player, Undo
+across players and editing another player's frame (36 checks), and abandons what it
+started. It needs only Node (global `WebSocket`) and chromium. **Run it after any change to
+a `.razor` or `.razor.css` file** — a screenshot proves layout, this proves the thing
+works.
 
 ### Historical note
 
@@ -317,7 +318,7 @@ renumber.**
 ### Blazor render modes
 
 Static SSR is the default. Add `@rendermode InteractiveServer` only where the page genuinely
-needs it — currently four pages (`Games/Play`, `Matches/NewMatch`, `Matches/ConcurrentMatchPlay`,
+needs it — currently four pages (`Games/Play`, `Matches/NewMatch`, `Matches/MatchPlay`,
 and the sidebar host). See the `blazor_form_patterns` memory file: `[SupplyParameterFromForm]`
 is for flat-scalar models in static SSR; a model with nested `List<T>` properties binds to `null`
 on the initial GET and needs `InteractiveServer` with a plain field instead.
@@ -369,7 +370,13 @@ no control moves between frames. From 1024px the rack is a fixed right-hand pane
 keyboard works (`wwwroot/js/play-session.js`: 1-9, B, S, A, C, Enter via `data-nn-key`).
 The half-entered frame is mirrored to `localStorage` on every tap and restored on load,
 because a locked phone drops the circuit; `reconnect-ui.js` reloads on an expired circuit.
-`Matches/ConcurrentMatchPlay` still uses the older `TurnCalloutCard` + `ScoreCardGrid`.
+`Matches/MatchPlay` (alternating-innings matches) is the same screen with a `MatchBoard` of every
+player's card in place of the single strip; both pages share `wwwroot/css/play.css` and the entry
+rules in `Web/Services/FrameEntryBuffer.cs`. A match is scored through
+`IMatchService.RecordInningAsync` / `UndoInningAsync` / `EditInningAsync`: the shooter is derived
+from the games (`MatchService.ActiveSeat`), never trusted from `Match.CurrentPlayerSeat`, and the
+caller must be a player in the match. `TurnCalloutCard`, `ScoreCardGrid`, `FrameCell` and
+`BallPicker` survive only on the read-only detail pages.
 
 `Game` has no match id. Use `IGameService.GetMatchForGameAsync` to tell a match game from a
 solo one: match games are kept out of the solo resume list, are redirected from `Games/Play`
@@ -468,8 +475,8 @@ backlog entry are still current.
 
 [docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-034. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`) and **DEF-021** (player emails in production logs), **DEF-030** (race-to / best-of matches cannot be
-played on one device; the formats are hidden) and the unfixed half of **DEF-029** (`MatchService`
-does not verify the caller). The UX review backlog is in
+played on one device; the formats are hidden) and the open part of **DEF-029** (the match detail page
+is readable by any signed-in player). The UX review backlog is in
 `docs/design/ux-review-2026-12/00-ux-improvement-plan.md` ("Second pass"). DEF-020 (indexes created on
 every DI scope) is fixed: indexes are created once at startup.
 The Web tests are on **bUnit 2.x** (`BunitContext`, `Render<T>`); DEF-016 closed with that

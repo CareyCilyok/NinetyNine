@@ -12,9 +12,10 @@
         EditingFrame    : frame number being edited, or null
         Disabled        : true while the parent is persisting
         OnFrameSelected : a finished frame was tapped (argument: frame number)
+        Compact / Live / Label : match-board variants, see the parameters below
 *@
 
-<ol class="nn-strip" aria-label="Frames">
+<ol class="@(Compact ? "nn-strip nn-strip--compact" : "nn-strip")" aria-label="@Label">
     @foreach (var frame in Game.Frames.OrderBy(f => f.FrameNumber))
     {
         var n = frame.FrameNumber;
@@ -22,7 +23,16 @@
         var isEditing = EditingFrame == n;
 
         <li class="nn-strip__item">
-            @if (frame.IsCompleted)
+            @if (frame.IsCompleted && Compact)
+            {
+                @* Compact: a read-only summary row. Not focusable; expanding the
+                   row gives the full strip with its edit buttons. *@
+                <div class="@CellClass(done: true, isActive: false, isEditing)"
+                     aria-label="@($"Frame {n}: {frame.FrameScore}")">
+                    <span class="nn-strip__score" aria-hidden="true">@frame.FrameScore</span>
+                </div>
+            }
+            else if (frame.IsCompleted)
             {
                 <button type="button"
                         class="@CellClass(done: true, isActive: false, isEditing)"
@@ -35,7 +45,7 @@
                     <span class="nn-strip__total" aria-hidden="true">@frame.RunningTotal</span>
                 </button>
             }
-            else if (isActive)
+            else if (isActive && Live)
             {
                 <div class="@CellClass(done: false, isActive: true, isEditing: false)"
                      aria-current="step"
@@ -47,6 +57,8 @@
             }
             else
             {
+                @* A waiting player's next frame is not highlighted: only the
+                   shooter's cell is gold, so the eye finds one live cell. *@
                 <div class="@CellClass(done: false, isActive: false, isEditing: false)"
                      aria-label="@($"Frame {n}, not played yet")">
                     <span class="nn-strip__num" aria-hidden="true">@n</span>
@@ -64,6 +76,21 @@
     [Parameter] public int? EditingFrame { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<int> OnFrameSelected { get; set; }
+
+    /// <summary>
+    /// A short summary row: frame scores only, no numbers or running totals,
+    /// nothing focusable. Used for the players who are not shooting in a match.
+    /// </summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>
+    /// Whether this card is the one being scored right now. When false the next
+    /// frame is marked but shows no pending points (it is someone else's turn).
+    /// </summary>
+    [Parameter] public bool Live { get; set; } = true;
+
+    /// <summary>Accessible name for the list, e.g. "carey's frames" in a match.</summary>
+    [Parameter] public string Label { get; set; } = "Frames";
 
     private static string CellClass(bool done, bool isActive, bool isEditing)
     {

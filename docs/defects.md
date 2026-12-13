@@ -976,13 +976,15 @@ match" instead of "Play again".
 
 ## DEF-029 — The match scoring page did not check the viewer was a player
 
-**Discovered:** 2026-12-12 (pass 2, match play) · **Status:** Fixed for the scoring page · **Severity:** High (authorization)
+**Discovered:** 2026-12-12 (pass 2, match play) · **Status:** Fixed for scoring (page 2026-12-12, service 2026-12-13); match detail still open · **Severity:** High (authorization)
 
 Any signed-in player who had a match's URL got its live scoring screen with Finish
 enabled. **Fix:** `Matches/Play` (which hosts `ConcurrentMatchPlay`) shows "Match not
-found" unless the viewer is in `Match.PlayerIds`. **Still open:** `MatchService`'s
-record/rotate methods do not themselves verify the caller, and `/matches/{id}` (detail)
-is readable by any signed-in player.
+found" unless the viewer is in `Match.PlayerIds`. **2026-12-13:** the match screen now scores through `RecordInningAsync` /
+`UndoInningAsync` / `EditInningAsync`, which refuse a caller who is not in
+`Match.PlayerIds` (`NotAuthorized`). **Still open:** `/matches/{id}` (detail) is readable by
+any signed-in player, and the legacy `FinishInningAsync` (no longer called by the UI) takes
+no caller.
 
 ## DEF-030 — Race-to and best-of matches cannot be played on one device
 
@@ -1070,3 +1072,28 @@ only a path on this site. `LoginReturnUrlTests`.
 
 **Limit:** an already-open Blazor circuit is authenticated when it connects, so it ends at
 its next reconnect or page load, not instantly.
+
+---
+
+## Match play moved to the shared scoring screen (2026-12-13)
+
+Not a defect entry; recorded here because it closes several findings from
+`docs/design/ux-review-2026-12/07-match-play-and-history.md`.
+
+`Matches/MatchPlay.razor` replaces `ConcurrentMatchPlay.razor`: the solo screen's rack,
+commit bar, keyboard, wake lock and localStorage mirror, with a `MatchBoard` of every
+player's card in place of the single score strip.
+
+| Finding | What changed |
+| --- | --- |
+| F-3 bonus with no ball | Frames go through `FrameEntry`; Finish is blocked and the service refuses it. |
+| F-4 inning lost on reload | Mirrored to localStorage under `m:{match}:{game}:{frame}`, so it can only refill the right player. |
+| F-5 no undo, no edit | `UndoInningAsync` reopens the last inning, whoever shot it, with its balls; `EditInningAsync` corrects any finished frame on any card. |
+| F-6 stale winner after an edit | The winner is recomputed whenever a card changes, including after the match is complete. |
+| F-7 record and rotate were two calls | One call. The shooter is derived from the games (`MatchService.ActiveSeat`); `Match.CurrentPlayerSeat` is only a cache. A double submit or stale page gets `StaleTurn`. |
+| F-10 silent tie-break | The result screen says how a tie was broken. The rule itself is unchanged and still favours whoever shot first: an owner decision. |
+| Match frames stored no ball set | They do now, so Progress stats cover match play. |
+
+Not done: sequential (race-to / best-of) matches are still hidden (DEF-030); the match
+detail page and `Games/Details` still use the old `ScoreCardGrid` components; on a laptop
+the board shows one expanded card at a time, not all of them.

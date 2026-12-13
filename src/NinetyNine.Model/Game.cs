@@ -267,6 +267,32 @@ public class Game
         }
     }
 
+    /// <summary>
+    /// Reopens the most recently completed frame so it can be scored again:
+    /// the frame is cleared and made active, the game goes back to that frame,
+    /// and a completed game becomes in-progress again. Returns what was
+    /// entered for the frame (null when it predates stored ball sets), or
+    /// throws when no frame has been completed.
+    /// </summary>
+    public FrameEntry? ReopenLastCompletedFrame()
+    {
+        var frame = Frames.Where(f => f.IsCompleted).OrderByDescending(f => f.FrameNumber).FirstOrDefault()
+            ?? throw new InvalidOperationException("No completed frame to reopen.");
+
+        var entry = frame.BallsPocketed is null
+            ? null
+            : new FrameEntry(frame.BreakBonus == 1, frame.BallsPocketed.ToArray(), frame.BreakScratch);
+
+        foreach (var f in Frames) f.IsActive = false;
+        frame.ResetFrame();
+        frame.IsActive = true;
+
+        CurrentFrameNumber = frame.FrameNumber;
+        GameState = GameState.InProgress;
+        CompletedAt = null;
+        return entry;
+    }
+
     public bool ValidateGame()
     {
         if (Frames.Count != 9)

@@ -1,0 +1,138 @@
+using NinetyNine.Model;
+
+namespace NinetyNine.Web.Services;
+
+/// <summary>
+/// The frame a player is entering on a scoring screen: break bonus, break
+/// scratch, and the balls tapped so far. One implementation of the entry rules
+/// for every screen that scores a frame — the solo screen and the match screen
+/// once had separate copies, and they drifted (a match frame could score the
+/// break bonus with no ball; the solo one could not).
+/// </summary>
+public sealed class FrameEntryBuffer
+{
+    private HashSet<int> _balls = new();
+
+    public bool BreakBonus { get; private set; }
+    public bool BreakScratch { get; private set; }
+    public IReadOnlySet<int> Balls => _balls;
+
+    /// <summary>The entry as it stands.</summary>
+    public FrameEntry Entry => new(BreakBonus, _balls.ToArray(), BreakScratch);
+
+    public bool HasInput => BreakBonus || BreakScratch || _balls.Count > 0;
+
+    public void ToggleBall(int ball, bool isEfren)
+    {
+        // An Efren scratch frame is 0/0/0. Tapping a ball on one (reopened by
+        // Undo or an edit) means "it was not a scratch after all".
+        if (isEfren) BreakScratch = false;
+        if (!_balls.Add(ball)) _balls.Remove(ball);
+    }
+
+    public void ToggleBreak(bool isEfren)
+    {
+        if (BreakScratch)
+        {
+            if (!isEfren) return;   // standard: a scratch forfeits the bonus
+            BreakScratch = false;   // Efren: see ToggleBall
+        }
+        BreakBonus = !BreakBonus;
+    }
+
+    /// <summary>All nine balls. The break bonus is a separate fact and is left as it is.</summary>
+    public void AllNine(bool isEfren)
+    {
+        if (isEfren) BreakScratch = false;
+        _balls = new HashSet<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+    }
+
+    public void Clear()
+    {
+        _balls = new();
+        BreakBonus = false;
+        BreakScratch = false;
+    }
+
+    /// <summary>
+    /// Scratch on the break. Standard game: a toggle — the bonus is forfeited,
+    /// the balls are kept, the inning continues. Efren game: the frame is over
+    /// at 0/0/0; a scratch already showing is switched off instead.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> when the frame is now a fresh Efren scratch, which the
+    /// caller should commit at once (unless it is editing a finished frame).
+    /// </returns>
+    public bool ToggleScratch(bool isEfren)
+    {
+        if (!isEfren)
+        {
+            BreakScratch = !BreakScratch;
+            if (BreakScratch) BreakBonus = false;
+            return false;
+        }
+
+        if (BreakScratch)
+        {
+            BreakScratch = false;
+            return false;
+        }
+
+        BreakBonus = false;
+        _balls = new();
+        BreakScratch = true;
+        return true;
+    }
+
+    public void Apply(FrameEntry entry)
+    {
+        BreakBonus = entry.BreakBonus;
+        BreakScratch = entry.BreakScratch;
+        _balls = new HashSet<int>(entry.BallsPocketed);
+    }
+
+    /// <summary>
+    /// Loads a finished frame for editing. A frame recorded as a bare count has
+    /// no ball set: the bonus is kept and the balls must be entered again.
+    /// </summary>
+    /// <returns><c>true</c> when the frame had no ball set on record.</returns>
+    public bool ApplyFrame(Frame frame)
+    {
+        if (Of(frame) is { } stored)
+        {
+            Apply(stored);
+            return false;
+        }
+
+        Clear();
+        BreakBonus = frame.BreakBonus == 1;
+        return true;
+    }
+
+    /// <summary>The entry a finished frame was recorded with, or null when it predates stored ball sets.</summary>
+    public static FrameEntry? Of(Frame frame) =>
+        frame.BallsPocketed is null
+            ? null
+            : new FrameEntry(frame.BreakBonus == 1, frame.BallsPocketed.ToArray(), frame.BreakScratch);
+
+    // Storage form "b|s|1,4,9": break bonus, break scratch, balls.
+    public string Serialize() =>
+        $"{(BreakBonus ? 1 : 0)}|{(BreakScratch ? 1 : 0)}|{string.Join(',', _balls.Order())}";
+
+    public static bool TryParse(string? value, out FrameEntry entry)
+    {
+        entry = FrameEntry.Empty;
+        var parts = value?.Split('|');
+        if (parts is not { Length: 3 }) return false;
+
+        var balls = new List<int>();
+        foreach (var token in parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!int.TryParse(token, out var b) || b is < 1 or > 9 || balls.Contains(b)) return false;
+            balls.Add(b);
+        }
+
+        entry = new FrameEntry(parts[0] == "1", balls, parts[1] == "1");
+        return true;
+    }
+}

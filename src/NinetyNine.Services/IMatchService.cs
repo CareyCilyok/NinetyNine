@@ -82,6 +82,41 @@ public interface IMatchService
     Task<MatchDetail?> GetMatchDetailAsync(Guid matchId, CancellationToken ct = default);
 
     /// <summary>
+    /// Records the shooter's frame in an alternating-innings match and moves
+    /// the match on, in one call. The shooter is derived from the games (see
+    /// <see cref="MatchService.ActiveSeat"/>), so a second tab, a double tap
+    /// or a stale page cannot charge the wrong player: the call must name the
+    /// active seat's game and its current frame. Error codes:
+    /// <c>MatchNotFound</c>, <c>NotAuthorized</c> (caller is not a player in
+    /// the match), <c>WrongMatchRotation</c>, <c>MatchNotInProgress</c>,
+    /// <c>StaleTurn</c>, <c>InvalidEntry</c>.
+    /// </summary>
+    Task<ServiceResult<MatchDetail>> RecordInningAsync(
+        Guid matchId, Guid gameId, int frameNumber, FrameEntry entry, Guid byPlayerId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Reopens the most recently recorded inning — whoever it belonged to —
+    /// and returns what was entered for it. Works on a completed match too,
+    /// which becomes in-progress again. Error codes: <c>MatchNotFound</c>,
+    /// <c>NotAuthorized</c>, <c>WrongMatchRotation</c>, <c>MatchNotActive</c>,
+    /// <c>NothingToUndo</c>.
+    /// </summary>
+    Task<ServiceResult<InningUndo>> UndoInningAsync(
+        Guid matchId, Guid byPlayerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Rewrites a finished frame on any card in the match. Any player in the
+    /// match may do it (one phone, one scorekeeper). On a completed match the
+    /// winner is recomputed. Error codes: <c>MatchNotFound</c>,
+    /// <c>NotAuthorized</c>, <c>WrongMatchRotation</c>, <c>MatchNotActive</c>,
+    /// <c>GameNotInMatch</c>, <c>FrameNotCompleted</c>, <c>InvalidEntry</c>.
+    /// </summary>
+    Task<ServiceResult<MatchDetail>> EditInningAsync(
+        Guid matchId, Guid gameId, int frameNumber, FrameEntry entry, Guid byPlayerId,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Called by the match-scoring UI when a game within the match
     /// completes. Detects win conditions and either creates the next
     /// game (if the match continues) or marks the match Completed.
@@ -116,6 +151,13 @@ public interface IMatchService
 /// projection for UI that needs both in one shot.
 /// </summary>
 public sealed record MatchDetail(Match Match, IReadOnlyList<Game> Games);
+
+/// <summary>
+/// Result of <see cref="IMatchService.UndoInningAsync"/>: the match after the
+/// undo, which frame was reopened, and what had been entered for it
+/// (<c>null</c> when that frame was recorded as a bare count).
+/// </summary>
+public sealed record InningUndo(MatchDetail Detail, Guid GameId, int FrameNumber, FrameEntry? Entry);
 
 /// <summary>
 /// Per-player setup for <see cref="IMatchService.CreateConcurrentMatchAsync"/>.

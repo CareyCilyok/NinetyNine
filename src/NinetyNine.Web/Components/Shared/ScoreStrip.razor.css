@@ -77,3 +77,14 @@
     outline: 2px solid var(--nn-accent-teal);
     outline-offset: 2px;
 }
+
+/* Compact: one short row of frame scores, for a waiting player in a match. */
+.nn-strip--compact .nn-strip__cell {
+    height: var(--nn-strip-compact-height, 1.75rem);
+    cursor: default;
+}
+
+.nn-strip--compact .nn-strip__score { font-size: var(--nn-text-xs); }
+
+.nn-strip--compact .nn-strip__num,
+.nn-strip--compact .nn-strip__total { display: none; }

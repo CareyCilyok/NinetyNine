@@ -1,0 +1,112 @@
+/* MatchBoard — player rows for an alternating-innings match.
+
+   Phone: a collapsed row is one 2rem line (name | compact strip | total);
+   the expanded row puts the header above a full ScoreStrip.
+   .nn-board--all (laptop, result screen): every row is expanded. */
+
+.nn-board {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    --nn-seat-0: var(--nn-accent-teal);
+    --nn-seat-1: var(--nn-accent-gold);
+    --nn-seat-2: var(--nn-info);
+    --nn-seat-3: var(--nn-danger);
+}
+
+.nn-board__row {
+    display: grid;
+    grid-template-columns: 6.75rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--nn-space-2);
+    min-height: 2rem;
+    padding-left: var(--nn-space-2);
+    border-left: 4px solid var(--nn-seat);
+    border-radius: var(--nn-radius-sm);
+}
+
+.nn-board__row--shooter { background-color: var(--nn-bg-secondary); }
+
+.nn-board__row--winner { outline: 2px solid var(--nn-accent-gold); outline-offset: 1px; }
+
+.nn-board__head {
+    display: flex;
+    align-items: center;
+    gap: var(--nn-space-1);
+    min-width: 0;
+    min-height: 2rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--nn-text-primary);
+    font: inherit;
+    font-size: var(--nn-text-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+.nn-board__head:focus-visible {
+    outline: 2px solid var(--nn-accent-teal);
+    outline-offset: 2px;
+}
+
+.nn-board__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+.nn-board__efren {
+    flex: 0 0 auto;
+    padding: 0 0.3rem;
+    border: 1px solid var(--nn-accent-gold);
+    border-radius: var(--nn-radius-full);
+    color: var(--nn-accent-gold);
+    font-size: var(--nn-text-2xs);
+    font-weight: 700;
+}
+
+.nn-board__tag {
+    flex: 0 0 auto;
+    padding: 0 0.35rem;
+    background-color: var(--nn-seat);
+    border-radius: var(--nn-radius-full);
+    color: var(--nn-text-on-accent);
+    font-size: var(--nn-text-2xs);
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.nn-board__tag--badge { background-color: var(--nn-accent-gold); }
+
+.nn-board__total {
+    flex: 0 0 auto;
+    min-width: 1.75rem;
+    font-family: var(--nn-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    text-align: right;
+}
+
+/* A collapsed row keeps name and total in the first column and hides the
+   "up" tag there is no room for; the strip takes the rest. */
+.nn-board__row:not(.nn-board__row--expanded) .nn-board__tag:not(.nn-board__tag--badge) { display: none; }
+
+/* Expanded: header on its own line, full strip beneath. */
+.nn-board__row--expanded {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    padding: var(--nn-space-1) var(--nn-space-1) var(--nn-space-1) var(--nn-space-2);
+}
+
+.nn-board__row--expanded .nn-board__head { font-size: var(--nn-text-base); }
+.nn-board__row--expanded .nn-board__total { font-size: var(--nn-text-lg); color: var(--nn-accent-gold); }
+
+.nn-board--all .nn-board__row { gap: var(--nn-space-1); }

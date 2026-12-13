@@ -1,0 +1,91 @@
+@*
+    MatchBoard — every player's card in an alternating-innings match.
+
+    One row per player, in seat order; rows never reorder. One row is
+    expanded to the full ScoreStrip (the shooter by default, or a row the
+    scorekeeper tapped to read or correct), the rest are a compact line of
+    frame scores. With AllExpanded (laptop, and the result screen) every row
+    is a full strip.
+
+    Parameters
+        Rows            : the players, in seat order
+        ShooterGameId   : whose turn it is (null when the match is over)
+        ExpandedGameId  : the row shown in full on a phone
+        PendingPoints   : what the entry in progress would add for the shooter
+        EditingGameId / EditingFrame : the frame being corrected, if any
+        WinnerGameId    : outlined on the result screen
+        Disabled        : true while the parent is saving
+        OnRowSelected   : a row header was tapped (argument: game id)
+        OnFrameSelected : a finished frame was tapped (argument: game id, frame)
+*@
+
+<ol class="@(AllExpanded ? "nn-board nn-board--all" : "nn-board")" aria-label="Players">
+    @foreach (var row in Rows)
+    {
+        var gameId = row.Game.GameId;
+        var isShooter = gameId == ShooterGameId;
+        var expanded = AllExpanded || gameId == ExpandedGameId;
+        var editingFrame = gameId == EditingGameId ? EditingFrame : null;
+
+        <li class="@RowClass(isShooter, expanded, gameId == WinnerGameId)"
+            style="--nn-seat: var(--nn-seat-@(row.Seat % 4))">
+            <button type="button" class="nn-board__head"
+                    disabled="@Disabled"
+                    aria-expanded="@(expanded ? "true" : "false")"
+                    aria-label="@HeadLabel(row, isShooter)"
+                    @onclick="() => OnRowSelected.InvokeAsync(gameId)">
+                <span class="nn-board__name">@row.Name</span>
+                @if (row.Game.IsEfrenVariant) { <span class="nn-board__efren" aria-hidden="true">E</span> }
+                @if (isShooter) { <span class="nn-board__tag" aria-hidden="true">up</span> }
+                @if (row.Badge is not null) { <span class="nn-board__tag nn-board__tag--badge" aria-hidden="true">@row.Badge</span> }
+                <span class="nn-board__total" aria-hidden="true">@(row.Game.TotalScore + (isShooter ? PendingPoints : 0))</span>
+            </button>
+
+            <div class="nn-board__strip">
+                <ScoreStrip Game="row.Game"
+                            Compact="@(!expanded)"
+                            Live="isShooter"
+                            Label="@($"{row.Name}'s frames")"
+                            PendingPoints="@(isShooter ? PendingPoints : 0)"
+                            EditingFrame="editingFrame"
+                            Disabled="Disabled"
+                            OnFrameSelected="n => OnFrameSelected.InvokeAsync((gameId, n))" />
+            </div>
+        </li>
+    }
+</ol>
+
+@code {
+    /// <summary>One player's row: seat index, display name, their card, and an optional badge ("1st", "won").</summary>
+    public sealed record Row(int Seat, string Name, Game Game, string? Badge = null);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Row> Rows { get; set; } = [];
+    [Parameter] public Guid? ShooterGameId { get; set; }
+    [Parameter] public Guid? ExpandedGameId { get; set; }
+    [Parameter] public bool AllExpanded { get; set; }
+    [Parameter] public int PendingPoints { get; set; }
+    [Parameter] public Guid? EditingGameId { get; set; }
+    [Parameter] public int? EditingFrame { get; set; }
+    [Parameter] public Guid? WinnerGameId { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<Guid> OnRowSelected { get; set; }
+    [Parameter] public EventCallback<(Guid GameId, int Frame)> OnFrameSelected { get; set; }
+
+    private static string RowClass(bool isShooter, bool expanded, bool isWinner)
+    {
+        var c = "nn-board__row";
+        if (isShooter) c += " nn-board__row--shooter";
+        if (expanded) c += " nn-board__row--expanded";
+        if (isWinner) c += " nn-board__row--winner";
+        return c;
+    }
+
+    private static string HeadLabel(Row row, bool isShooter)
+    {
+        var parts = $"{row.Name}, total {row.Game.TotalScore}";
+        if (row.Game.IsEfrenVariant) parts += ", Efren rules";
+        if (isShooter) parts += ", shooting now";
+        if (row.Badge is not null) parts += $", {row.Badge}";
+        return parts + ". Show this card.";
+    }
+}

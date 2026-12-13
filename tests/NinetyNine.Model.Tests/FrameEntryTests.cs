@@ -155,6 +155,46 @@ public class FrameEntryTests
     }
 
     [Fact]
+    public void ReopenLastCompletedFrame_GivesBackTheEntry_AndRewindsTheGame()
+    {
+        var g = NewGame();
+        g.CompleteCurrentFrame(new FrameEntry(false, [1]));
+        g.CompleteCurrentFrame(new FrameEntry(true, [2, 1], BreakScratch: false));
+
+        var entry = g.ReopenLastCompletedFrame();
+
+        entry!.BallsPocketed.Should().Equal(1, 2);
+        entry.BreakBonus.Should().BeTrue();
+        g.CurrentFrameNumber.Should().Be(2);
+        g.Frames[1].IsActive.Should().BeTrue();
+        g.Frames[1].IsCompleted.Should().BeFalse();
+        g.Frames.Count(f => f.IsActive).Should().Be(1);
+        g.TotalScore.Should().Be(1);
+        g.ValidateGame().Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReopenLastCompletedFrame_OnACompletedGame_MakesItInProgressAgain()
+    {
+        var g = NewGame();
+        for (int i = 0; i < 9; i++) g.CompleteCurrentFrame(new FrameEntry(false, [1]));
+
+        g.ReopenLastCompletedFrame();
+
+        g.IsInProgress.Should().BeTrue();
+        g.CompletedAt.Should().BeNull();
+        g.CurrentFrameNumber.Should().Be(9);
+        g.ValidateGame().Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReopenLastCompletedFrame_NothingCompleted_Throws()
+    {
+        var act = () => NewGame().ReopenLastCompletedFrame();
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
     public void ResetFrame_ClearsBallSetAndScratch()
     {
         var f = new Frame { FrameNumber = 1, BallCount = 1, BallsPocketed = [1], BreakScratch = true };

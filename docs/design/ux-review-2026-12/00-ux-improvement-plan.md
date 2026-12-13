@@ -72,7 +72,10 @@ Five reviewers covered what the first pass skipped and re-checked the rebuilt sc
 6. Sign a new player in after registering and land on `/play`.
 7. Edit profile is ~3,200 px on a phone; privacy controls sit far from their fields.
 
-**B. Match play (07, 09)** — migrate `ConcurrentMatchPlay` to `ScoreStrip` + `FrameRack` +
+**B. Match play (07, 09)** — DONE 2026-12-13 for alternating-innings matches (steps 2–6 of
+the plan in 07; see the note at the end of `docs/defects.md`). Left: sequential matches
+(DEF-030), the detail pages, the tie rule (question 1), and making "who goes first" a real
+choice. Original item: migrate `ConcurrentMatchPlay` to `ScoreStrip` + `FrameRack` +
 commit bar with a "match board" (nine-step plan in 07). That brings ball sets, undo, edit,
 restore-after-lock and the keyboard, and closes eight accessibility findings. With it:
 `RecordInningAsync` in `MatchService` that derives the seat and checks the caller

@@ -338,6 +338,95 @@ async function main() {
   const abandoned = await cdp.waitFor(() => cdp.eval(`location.pathname === '/play'`), 10000);
   check("Abandon deletes the game and returns to the start page", abandoned);
 
+  // ── Match play: two players alternating innings on one device ────────────
+  // Same rack and commit bar as the solo screen, with a match board. Needs a
+  // seeded friend to play against (the dev roster has them).
+  await cdp.waitFor(
+    () => cdp.eval(`!!document.querySelector('.nn-start__others') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await cdp.eval(`document.querySelector('.nn-start__others').open = true`);
+  const opponent = await cdp.eval(`
+    (() => {
+      const s = document.querySelector('.nn-new-match-page__roster-select');
+      if (!s || s.options.length < 2) return null;
+      s.value = s.options[1].value;
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+      return s.options[1].textContent.trim();
+    })()`);
+  check("match: a friend can be picked as an opponent", !!opponent, opponent || "no friends seeded");
+
+  if (opponent) {
+    await sleep(700);
+    await click(`document.querySelector('.nn-new-match-page__actions button[type=submit]')`);
+    await cdp.waitFor(
+      () => cdp.eval(`/\\/matches\\/[0-9a-f-]{36}\\/play/.test(location.pathname)`), 15000);
+    await cdp.waitFor(() => cdp.eval(`document.querySelectorAll('.nn-rack__ball').length === 9`), 20000);
+    await sleep(1500);
+    const matchPath = await cdp.eval(`location.pathname`);
+    const me = await readFrame();
+
+    check("match: the board shows a row for each player",
+          (await cdp.eval(`document.querySelectorAll('.nn-board__row').length`)) === 2);
+    check("match: rack and Finish fit the phone viewport", await fits());
+
+    await click(ball(1));
+    await until(/\+1/);
+    await click(ball(2));
+    await until(/\+2/);
+    await click(`document.querySelector('.nn-play__finish')`);
+    const handedOff = await cdp.waitFor(async () => (await readFrame()) === opponent, 12000);
+    check("match: Finish hands the rack to the next player", handedOff,
+          `${me} -> ${await readFrame()} (wanted ${opponent})`);
+    const savedFor = await text('.nn-play__msg--saved');
+    check("match: the saved line names who scored", savedFor.startsWith(`${me}: +2`), savedFor);
+
+    // A half-entered inning survives a reload and comes back for the same player.
+    await sleep(900);
+    await click(ball(9));
+    await until(/\+2/);
+    await cdp.goto(`${BASE}${matchPath}`);
+    await cdp.waitFor(() => cdp.eval(`document.querySelectorAll('.nn-rack__ball').length === 9`), 20000);
+    const matchRestored = await until(/\+2/);
+    check("match: a half-entered inning is restored for the right player",
+          /\+2/.test(matchRestored) && (await readFrame()) === opponent, `${await readFrame()} | ${matchRestored}`);
+
+    // Undo reopens the previous player's inning with what was entered.
+    await click(`document.querySelector('.nn-play__secondary')`);
+    const undone = await cdp.waitFor(async () => (await readFrame()) === me, 12000);
+    check("match: Undo reopens the previous player's inning", undone, await readFrame());
+    const undoneEntry = await until(/\+2/);
+    check("match: ...with the balls that were entered",
+          /\+2/.test(undoneEntry) && (await pressed(ball(2))) === "true", undoneEntry);
+
+    // Correct the first player's frame while it is the second player's turn.
+    await sleep(900);
+    await click(`document.querySelector('.nn-play__finish')`);
+    await cdp.waitFor(async () => (await readFrame()) === opponent, 12000);
+    await sleep(900);
+    await click(`document.querySelectorAll('.nn-board__head')[0]`);
+    await sleep(600);
+    await click(`document.querySelector('.nn-board__row--expanded .nn-strip__cell--done')`);
+    const matchEditing = await until(/^Save .* · frame 1 · 2$/);
+    check("match: another player's finished frame can be opened for editing",
+          /^Save .* · frame 1 · 2$/.test(matchEditing), matchEditing);
+    await click(ball(3));
+    await until(/· 3$/);
+    await click(`document.querySelector('.nn-play__finish')`);
+    const matchChanged = await until(/changed to 3/, () => text('.nn-play__msg--saved'));
+    check("match: the edit is saved and the turn does not move",
+          /changed to 3/.test(matchChanged) && (await readFrame()) === opponent,
+          `${matchChanged} | ${await readFrame()}`);
+
+    // Clean up: abandon the match this run started.
+    await cdp.eval(`document.querySelector('.nn-play__more').open = true`);
+    await sleep(300);
+    await cdp.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => /Abandon/.test(b.textContent)).click()`);
+    await sleep(600);
+    await cdp.eval(`document.querySelector('.nn-play__menu-danger').click()`);
+    const matchAbandoned = await cdp.waitFor(() => cdp.eval(`location.pathname === '/play'`), 10000);
+    check("match: Abandon ends the match and returns to the start page", matchAbandoned);
+  }
+
   ws.close();
 }
 
