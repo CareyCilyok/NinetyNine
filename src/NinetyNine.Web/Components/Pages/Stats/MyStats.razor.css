@@ -443,3 +443,98 @@
         transition: none;
     }
 }
+
+/* ── Progress ──────────────────────────────────────────────────────── */
+
+.nn-progress__top {
+    display: grid;
+    gap: var(--nn-space-4);
+}
+
+@media (min-width: 768px) {
+    .nn-progress__top { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+
+.nn-progress__chart { margin: 0; }
+
+.nn-progress__chart figcaption,
+.nn-progress__stops-title {
+    margin: 0 0 var(--nn-space-2);
+    font-size: var(--nn-text-sm);
+    font-weight: 500;
+    color: var(--nn-text-secondary);
+}
+
+.nn-progress__bars,
+.nn-progress__stop-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--nn-space-1);
+    height: 9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-progress__bars > li,
+.nn-progress__stop-row > li {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--nn-space-1);
+}
+
+.nn-progress__bar {
+    display: block;
+    width: 100%;
+    max-width: 2.5rem;
+    height: var(--h);
+    min-height: 2px;
+    background-color: var(--nn-accent-teal);
+    border-radius: var(--nn-radius-sm) var(--nn-radius-sm) 0 0;
+}
+
+.nn-progress__bars > li { flex-direction: column-reverse; justify-content: flex-start; }
+
+.nn-progress__bar-value,
+.nn-progress__stop-count {
+    font-family: var(--nn-font-mono);
+    font-size: var(--nn-text-xs);
+    color: var(--nn-text-primary);
+}
+
+.nn-progress__stop-row .nn-progress__bar { background-color: var(--nn-accent-gold); flex: 0 0 auto; height: calc(var(--h) * 0.6); }
+
+.nn-progress__facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--nn-space-2);
+    margin: 0;
+}
+
+.nn-progress__facts > div {
+    padding: var(--nn-space-3);
+    background-color: var(--nn-bg-secondary);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-md);
+}
+
+.nn-progress__facts dt { font-size: var(--nn-text-xs); color: var(--nn-text-secondary); }
+
+.nn-progress__facts dd {
+    margin: 0;
+    font-family: var(--nn-font-mono);
+    font-size: var(--nn-text-xl);
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-progress__facts dd.nn-progress__delta { font-size: var(--nn-text-xs); font-weight: 500; }
+.nn-progress__delta--up   { color: var(--nn-success) !important; }
+.nn-progress__delta--down { color: var(--nn-danger) !important; }
+
+.nn-progress__stops { margin-top: var(--nn-space-5); }

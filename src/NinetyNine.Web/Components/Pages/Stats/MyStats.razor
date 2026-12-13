@@ -1,4 +1,5 @@
 @page "/stats/me"
+@using NinetyNine.Services.Models
 @attribute [Authorize]
 @inject IStatisticsService StatisticsService
 @inject IGameRepository GameRepository
@@ -77,6 +78,100 @@
                 <button type="submit" class="btn btn-ghost btn-sm">Apply</button>
             </EditForm>
         </header>
+
+        @* ── Practice progress: is it moving, and where do runs stop? ───── *@
+        @if (_progress is { RecentTotals.Count: > 0 } pr)
+        {
+            <section class="nn-mystats__section nn-progress" aria-labelledby="nn-progress-title">
+                <h2 id="nn-progress-title" class="nn-mystats__section-title">Progress</h2>
+
+                <div class="nn-progress__top">
+                    <figure class="nn-progress__chart">
+                        <figcaption>Last @pr.RecentTotals.Count completed game@(pr.RecentTotals.Count == 1 ? "" : "s"), oldest first</figcaption>
+                        <ol class="nn-progress__bars" aria-label="Totals of recent games">
+                            @foreach (var total in pr.RecentTotals)
+                            {
+                                <li style="--h: @((total / 99.0 * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%">
+                                    <span class="nn-progress__bar" aria-hidden="true"></span>
+                                    <span class="nn-progress__bar-value">@total</span>
+                                </li>
+                            }
+                        </ol>
+                    </figure>
+
+                    <dl class="nn-progress__facts">
+                        <div>
+                            <dt>Last @Math.Min(PracticeProgress.WindowSize, pr.RecentTotals.Count) average</dt>
+                            <dd>@pr.RecentAverage?.ToString("0.0")</dd>
+                            @if (pr.Trend is { } trend)
+                            {
+                                <dd class="@(trend >= 0 ? "nn-progress__delta nn-progress__delta--up" : "nn-progress__delta nn-progress__delta--down")">
+                                    @(trend >= 0 ? "+" : "")@trend.ToString("0.0") vs the 5 before
+                                </dd>
+                            }
+                        </div>
+                        <div>
+                            <dt>Average per frame</dt>
+                            <dd>@pr.AveragePerFrame.ToString("0.0")</dd>
+                        </div>
+                        <div>
+                            <dt>Ball on the break</dt>
+                            <dd>@pr.BreakBallRate.ToString("P0")</dd>
+                        </div>
+                        @if (pr.NineBallRate is { } nine)
+                        {
+                            <div>
+                                <dt>9-ball made</dt>
+                                <dd>@nine.ToString("P0")</dd>
+                            </div>
+                        }
+                        @if (pr.ScratchBreakRate is { } scratch)
+                        {
+                            <div>
+                                <dt>Scratch on the break</dt>
+                                <dd>@scratch.ToString("P0")</dd>
+                            </div>
+                        }
+                        @if (pr.MostOftenStoppedOn is { } ball)
+                        {
+                            <div>
+                                <dt>Runs stop most on</dt>
+                                <dd>the @ball ball</dd>
+                            </div>
+                        }
+                    </dl>
+                </div>
+
+                @if (pr.MostOftenStoppedOn is not null)
+                {
+                    <div class="nn-progress__stops">
+                        <h3 class="nn-progress__stops-title">Ball left on the table when the run ended</h3>
+                        <ol class="nn-progress__stop-row">
+                            @{ var max = Math.Max(1, pr.StoppedOn.Values.Max()); }
+                            @foreach (var (b, count) in pr.StoppedOn.OrderBy(kv => kv.Key))
+                            {
+                                <li style="--h: @((count * 100.0 / max).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"
+                                    aria-label="@($"Ball {b}: {count} frame{(count == 1 ? "" : "s")}")">
+                                    <span class="nn-progress__stop-count" aria-hidden="true">@count</span>
+                                    <span class="nn-progress__bar" aria-hidden="true"></span>
+                                    <PoolBall Number="@b" Size="28" />
+                                </li>
+                            }
+                        </ol>
+                        <p class="form-text">
+                            From the @pr.FramesWithBallSet frame@(pr.FramesWithBallSet == 1 ? "" : "s") recorded ball by ball.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <p class="form-text">
+                        Where your runs stop and your 9-ball rate appear once you finish a game on the new scoring screen,
+                        which records which balls went in.
+                    </p>
+                }
+            </section>
+        }
 
         @* ── Summary cards grid ─────────────────────────────────────────── *@
         <section class="nn-mystats__section" aria-label="Statistics summary">
@@ -366,6 +461,7 @@
     private FilterModel _filterModel { get; set; } = new();
 
     private PlayerStats? _stats;
+    private PracticeProgress? _progress;
     private List<Game> _bestGames = [];
     private List<Game> _recentGames = [];
     private Dictionary<Guid, string> _venueNames = new();
@@ -410,6 +506,10 @@
 
             _stats       = await statsTask;
             _bestGames   = (await bestGamesTask).ToList();
+
+            var completed = await GameRepository.GetCompletedByPlayerAsync(_playerId.Value);
+            _progress = PracticeProgress.From(
+                efrenOnly ? completed.Where(g => g.IsEfrenVariant) : completed);
 
             // Sort recent games descending by WhenPlayed (repository may not guarantee order)
             _recentGames = (await recentTask)
