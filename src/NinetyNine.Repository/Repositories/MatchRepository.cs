@@ -51,4 +51,14 @@ public sealed class MatchRepository(
         var filter = Builders<Match>.Filter.Eq(m => m.MatchId, match.MatchId);
         await _collection.ReplaceOneAsync(filter, match, cancellationToken: ct);
     }
+
+    public async Task<IReadOnlyList<Match>> GetByGameIdsAsync(
+        IReadOnlyCollection<Guid> gameIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(gameIds);
+        if (gameIds.Count == 0) return [];
+
+        var filter = Builders<Match>.Filter.AnyIn(m => m.GameIds, gameIds);
+        return await _collection.Find(filter).ToListAsync(ct);
+    }
 }

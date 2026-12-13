@@ -163,19 +163,23 @@ async function main() {
     () => cdp.eval(`!!document.querySelector('.nn-nav')`), 15000);
   check("signs in and reaches an authenticated page", signedIn);
 
-  // ── Find an in-progress game ─────────────────────────────────────────────
-  const gid = await cdp.eval(`
-    (() => {
-      const a = [...document.querySelectorAll('a[href*="/play"]')]
-        .map(x => x.getAttribute('href'))
-        .find(h => /\\/games\\/[0-9a-f-]{36}\\/play/.test(h));
-      return a ? a.match(/[0-9a-f-]{36}/)[0] : null;
-    })()`);
-  check("finds an in-progress game to score", !!gid, gid ? `game ${gid}` : "none found");
-  if (!gid) throw new Error("no in-progress game");
-
-  // ── Scoring page: wait for the Blazor circuit ────────────────────────────
-  await cdp.goto(`${BASE}/games/${gid}/play`);
+  // ── Start a fresh standard practice game ────────────────────────────────
+  // The run owns its game: picking "whatever is in progress" breaks as soon
+  // as that game is an Efren one (where Scratch ends the frame) or sits on
+  // frame 9. The game is abandoned again at the end.
+  await cdp.goto(`${BASE}/play`);
+  const startReady = await cdp.waitFor(
+    () => cdp.eval(`!!document.querySelector('.nn-start__go') && !!window.Blazor`), 20000);
+  check("start page offers one-tap practice", startReady);
+  await sleep(1500); // let the circuit attach before clicking
+  await cdp.eval(`(() => { const c = document.querySelector('.nn-start__check input'); if (c.checked) c.click(); })()`);
+  await sleep(500);
+  await cdp.eval(`document.querySelector('.nn-start__go').click()`);
+  await cdp.waitFor(
+    () => cdp.eval(`/\\/games\\/[0-9a-f-]{36}\\/play/.test(location.pathname)`), 15000);
+  const gid = await cdp.eval(`(location.pathname.match(/[0-9a-f-]{36}/) || [null])[0]`);
+  check("Start practice opens a new game on the scoring screen", !!gid, gid ? `game ${gid}` : "none");
+  if (!gid) throw new Error("could not start a game");
 
   const rackUp = await cdp.waitFor(
     () => cdp.eval(`document.querySelectorAll('.nn-rack__ball').length === 9`), 20000);
@@ -322,6 +326,17 @@ async function main() {
       return balls.length === 9 && balls.every(hit) && hit(document.querySelector('.nn-play__finish'));
     })()`);
   check("laptop: all nine balls and Finish are on screen and clickable", laptop);
+
+  // ── Clean up: abandon the game this run started ──────────────────────────
+  await cdp.send("Emulation.clearDeviceMetricsOverride");
+  await sleep(400);
+  await cdp.eval(`document.querySelector('.nn-play__more').open = true`);
+  await sleep(300);
+  await cdp.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => /Abandon/.test(b.textContent)).click()`);
+  await sleep(600);
+  await cdp.eval(`document.querySelector('.nn-play__menu-danger').click()`);
+  const abandoned = await cdp.waitFor(() => cdp.eval(`location.pathname === '/play'`), 10000);
+  check("Abandon deletes the game and returns to the start page", abandoned);
 
   ws.close();
 }

@@ -225,7 +225,7 @@ public class Game
     public void CompleteCurrentFrame(FrameEntry entry, string? notes = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (entry.Problem is { } problem)
+        if (entry.ProblemFor(IsEfrenVariant) is { } problem)
             throw new ArgumentException(problem, nameof(entry));
 
         var frame = Frames.FirstOrDefault(f => f.IsActive)
@@ -246,7 +246,7 @@ public class Game
     public void EditCompletedFrame(int frameNumber, FrameEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (entry.Problem is { } problem)
+        if (entry.ProblemFor(IsEfrenVariant) is { } problem)
             throw new ArgumentException(problem, nameof(entry));
 
         var frame = Frames.FirstOrDefault(f => f.FrameNumber == frameNumber)

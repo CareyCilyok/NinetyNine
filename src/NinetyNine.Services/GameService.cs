@@ -8,7 +8,10 @@ namespace NinetyNine.Services;
 /// Implements the full NinetyNine game scoring flow.
 /// Delegates state transitions to the <see cref="Game"/> entity and persists via <see cref="IGameRepository"/>.
 /// </summary>
-public sealed class GameService(IGameRepository gameRepository, ILogger<GameService> logger)
+public sealed class GameService(
+    IGameRepository gameRepository,
+    ILogger<GameService> logger,
+    IMatchRepository? matchRepository = null)
     : IGameService
 {
     public async Task<Game> StartNewGameAsync(
@@ -174,8 +177,11 @@ public sealed class GameService(IGameRepository gameRepository, ILogger<GameServ
             return ServiceResult<Game>.Fail("GameNotFound", "Game not found.");
         if (game.PlayerId != byPlayerId)
             return ServiceResult<Game>.Fail("NotAuthorized", "You can only edit your own games.");
-        if (entry.Problem is { } problem)
+        if (entry.ProblemFor(game.IsEfrenVariant) is { } problem)
             return ServiceResult<Game>.Fail("InvalidEntry", problem);
+        if (await GetMatchForGameAsync(gameId, ct) is not null)
+            return ServiceResult<Game>.Fail(
+                "GameInMatch", "A frame in a match game can't be changed after it is finished.");
 
         var frame = game.Frames.FirstOrDefault(f => f.FrameNumber == frameNumber);
         if (frame is null || !frame.IsCompleted)
@@ -199,6 +205,10 @@ public sealed class GameService(IGameRepository gameRepository, ILogger<GameServ
             return ServiceResult.Fail("NotAuthorized", "You can only abandon your own games.");
         if (game.IsCompleted)
             return ServiceResult.Fail("GameCompleted", "A finished game can't be abandoned.");
+        // Deleting a game a match still lists would leave the match unable to
+        // finish. The match is the thing to abandon.
+        if (await GetMatchForGameAsync(gameId, ct) is not null)
+            return ServiceResult.Fail("GameInMatch", "This game is part of a match. Abandon the match instead.");
 
         await gameRepository.DeleteAsync(gameId, ct);
         logger.LogInformation("Player {PlayerId} abandoned game {GameId}", byPlayerId, gameId);
@@ -210,10 +220,28 @@ public sealed class GameService(IGameRepository gameRepository, ILogger<GameServ
         // Recent-first page; an unfinished game older than the last 50 games
         // is not worth surfacing as "resume".
         var recent = await gameRepository.GetByPlayerAsync(playerId, 0, 50, ct);
-        return recent
+        var open = recent
             .Where(g => g.IsInProgress)
             .OrderByDescending(g => g.WhenPlayed)
             .ToList();
+
+        // Match games are scored from the match, where the turn rotates;
+        // scoring one on the solo screen would desync the match.
+        if (matchRepository is not null && open.Count > 0)
+        {
+            var matches = await matchRepository.GetByGameIdsAsync(open.Select(g => g.GameId).ToList(), ct);
+            var inMatch = matches.SelectMany(m => m.GameIds).ToHashSet();
+            open.RemoveAll(g => inMatch.Contains(g.GameId));
+        }
+
+        return open;
+    }
+
+    public async Task<Match?> GetMatchForGameAsync(Guid gameId, CancellationToken ct = default)
+    {
+        if (matchRepository is null) return null;
+        var matches = await matchRepository.GetByGameIdsAsync([gameId], ct);
+        return matches.FirstOrDefault();
     }
 
     public async Task<Game?> GetMostRecentGameAsync(Guid playerId, CancellationToken ct = default)

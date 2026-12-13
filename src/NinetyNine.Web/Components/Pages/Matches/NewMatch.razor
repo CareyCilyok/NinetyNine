@@ -195,7 +195,7 @@
                 @* Sequential rotation is defined for exactly two players, so
                    this appears only when one opponent is seated. Solo has no
                    opponent to race, and 3-4 players can only alternate innings. *@
-                @if (SeatedOpponentCount == 1)
+                @if (SequentialFormatsEnabled && SeatedOpponentCount == 1)
                 {
                     <fieldset class="form-group nn-new-match-page__format">
                         <legend class="form-label">Format</legend>
@@ -392,6 +392,15 @@
     // default to make the "add a friend" path discoverable, but the user
     // can remove it for a solo match (or just leave it unpicked — the
     // submit handler skips empty slots).
+    /// <summary>
+    /// Race-to and best-of are switched off: every second game in those
+    /// formats belongs to the opponent, and the solo scorer (correctly)
+    /// refuses to let one player score another's game, so they cannot be
+    /// played on one device. Re-enable when match play moves to the shared
+    /// scoring screen (docs/design/ux-review-2026-12/07-match-play-and-history.md).
+    /// </summary>
+    private const bool SequentialFormatsEnabled = false;
+
     private const int MaxOpponents = 3;
     private const int MinOpponents = 0;
 

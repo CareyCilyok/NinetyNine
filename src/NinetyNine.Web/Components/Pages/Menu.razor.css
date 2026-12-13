@@ -37,3 +37,22 @@
 }
 
 .nn-menu__list a:hover { background-color: var(--nn-bg-tertiary); }
+
+.nn-menu__signout { margin: 0; }
+
+.nn-menu__signout button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0 var(--nn-space-4);
+    background: none;
+    border: 0;
+    color: var(--nn-danger);
+    font: inherit;
+    font-size: var(--nn-text-lg);
+    text-align: left;
+    cursor: pointer;
+}
+
+.nn-menu__signout button:hover { background-color: var(--nn-bg-tertiary); }

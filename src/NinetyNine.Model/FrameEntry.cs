@@ -54,4 +54,17 @@ public sealed record FrameEntry(
             return null;
         }
     }
+
+    /// <summary>
+    /// <see cref="Problem"/>, plus the rule that depends on the game: in an
+    /// Efren game a scratch on the break ends the frame at 0/0/0, so an entry
+    /// that is a break scratch cannot also carry points.
+    /// </summary>
+    public string? ProblemFor(bool isEfrenVariant)
+    {
+        if (Problem is { } problem) return problem;
+        if (isEfrenVariant && BreakScratch && Points != 0)
+            return "In an Efren game a scratch on the break scores nothing.";
+        return null;
+    }
 }

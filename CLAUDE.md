@@ -371,6 +371,10 @@ The half-entered frame is mirrored to `localStorage` on every tap and restored o
 because a locked phone drops the circuit; `reconnect-ui.js` reloads on an expired circuit.
 `Matches/ConcurrentMatchPlay` still uses the older `TurnCalloutCard` + `ScoreCardGrid`.
 
+`Game` has no match id. Use `IGameService.GetMatchForGameAsync` to tell a match game from a
+solo one: match games are kept out of the solo resume list, are redirected from `Games/Play`
+to the match when the match alternates innings, and cannot be abandoned or edited on their own.
+
 The app shell's padding, scroll and footer are switched off for this page with
 `:has(.nn-play)` rules in `wwwroot/css/app.css` (they need `!important` to beat the
 layout's scoped CSS).
@@ -462,8 +466,11 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-021. Open: **DEF-011** (BL0008, suppressed
-via `NoWarn`) and **DEF-021** (player emails in production logs). DEF-020 (indexes created on
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-030. Open: **DEF-011** (BL0008, suppressed
+via `NoWarn`) and **DEF-021** (player emails in production logs), **DEF-030** (race-to / best-of matches cannot be
+played on one device; the formats are hidden) and the unfixed half of **DEF-029** (`MatchService`
+does not verify the caller). The UX review backlog is in
+`docs/design/ux-review-2026-12/00-ux-improvement-plan.md` ("Second pass"). DEF-020 (indexes created on
 every DI scope) is fixed: indexes are created once at startup.
 The Web tests are on **bUnit 2.x** (`BunitContext`, `Render<T>`); DEF-016 closed with that
 migration. `NinetyNine.Web.Tests` pins `Microsoft.Extensions.Validation` 10.0.16 over bUnit's

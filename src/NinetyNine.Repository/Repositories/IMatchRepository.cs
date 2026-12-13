@@ -13,4 +13,11 @@ public interface IMatchRepository
         int limit = 20,
         CancellationToken ct = default);
     Task UpdateAsync(Match match, CancellationToken ct = default);
+
+    /// <summary>
+    /// Matches that contain any of the given games. Used to tell a match
+    /// game from a solo one: <see cref="Game"/> carries no match id.
+    /// </summary>
+    Task<IReadOnlyList<Match>> GetByGameIdsAsync(
+        IReadOnlyCollection<Guid> gameIds, CancellationToken ct = default);
 }

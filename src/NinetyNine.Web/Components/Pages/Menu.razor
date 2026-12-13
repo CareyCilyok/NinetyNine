@@ -32,7 +32,15 @@
     <h2 class="nn-menu__group">You</h2>
     <ul class="nn-menu__list">
         <li><a href="/players/me">Profile</a></li>
+        <li><a href="/settings/activity">Settings</a></li>
         <li><a href="/about">About</a></li>
         <li><a href="/">Home</a></li>
+        <li>
+            @* A plain form post: signing out must work without a Blazor circuit. *@
+            <form method="post" action="logout" class="nn-menu__signout">
+                <AntiforgeryToken />
+                <button type="submit">Sign out</button>
+            </form>
+        </li>
     </ul>
 </div>

@@ -387,6 +387,10 @@ public static class NinetyNineIndexes
                     .Ascending(m => m.Status)
                     .Descending(m => m.CreatedAt),
                 new CreateIndexOptions { Name = "idx_matches_status_createdAt" }),
+
+            // "Which match is this game part of?" (GetByGameIdsAsync).
+            new(Builders<Match>.IndexKeys.Ascending(m => m.GameIds),
+                new CreateIndexOptions { Name = "idx_matches_gameIds" }),
         };
         return matches.Indexes.CreateManyAsync(indexes, cancellationToken);
     }

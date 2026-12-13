@@ -19,6 +19,95 @@ public class GameServiceEntryTests(MongoFixture fixture)
         return (new GameService(repo, NullLogger<GameService>.Instance), repo);
     }
 
+    private (IGameService Service, IGameRepository Games, IMatchRepository Matches) CreateWithMatches()
+    {
+        var ctx = fixture.CreateDbContext();
+        var games = new GameRepository(ctx, NullLogger<GameRepository>.Instance);
+        var matches = new MatchRepository(ctx, NullLogger<MatchRepository>.Instance);
+        return (new GameService(games, NullLogger<GameService>.Instance, matches), games, matches);
+    }
+
+    /// <summary>A two-player concurrent match wrapping one game each.</summary>
+    private static async Task<(Match Match, Game Mine)> SeedMatch(
+        IGameService svc, IMatchRepository matches, Guid me)
+    {
+        var other = Guid.NewGuid();
+        var mine = await svc.StartNewGameAsync(me, Guid.NewGuid(), TableSize.NineFoot);
+        var theirs = await svc.StartNewGameAsync(other, Guid.NewGuid(), TableSize.NineFoot);
+        var match = new Match
+        {
+            Rotation = MatchRotation.Concurrent,
+            PlayerIds = [me, other],
+            GameIds = [mine.GameId, theirs.GameId],
+        };
+        await matches.CreateAsync(match);
+        return (match, mine);
+    }
+
+    [Fact]
+    public async Task GetMatchForGame_FindsTheMatch_AndNullForSolo()
+    {
+        var (svc, _, matches) = CreateWithMatches();
+        var me = Guid.NewGuid();
+        var (match, mine) = await SeedMatch(svc, matches, me);
+        var solo = await svc.StartNewGameAsync(me, Guid.NewGuid(), TableSize.NineFoot);
+
+        (await svc.GetMatchForGameAsync(mine.GameId))!.MatchId.Should().Be(match.MatchId);
+        (await svc.GetMatchForGameAsync(solo.GameId)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task InProgressGames_LeaveOutMatchGames()
+    {
+        var (svc, _, matches) = CreateWithMatches();
+        var me = Guid.NewGuid();
+        var (_, mine) = await SeedMatch(svc, matches, me);
+        var solo = await svc.StartNewGameAsync(me, Guid.NewGuid(), TableSize.NineFoot);
+
+        var open = await svc.GetInProgressGamesAsync(me);
+
+        open.Select(g => g.GameId).Should().Equal(solo.GameId);
+        open.Should().NotContain(g => g.GameId == mine.GameId,
+            "a match game is resumed from the match, where the turn rotates");
+    }
+
+    [Fact]
+    public async Task Abandon_MatchGame_IsRefused()
+    {
+        var (svc, games, matches) = CreateWithMatches();
+        var me = Guid.NewGuid();
+        var (_, mine) = await SeedMatch(svc, matches, me);
+
+        (await svc.AbandonGameAsync(mine.GameId, me)).ErrorCode.Should().Be("GameInMatch");
+        (await games.GetByIdAsync(mine.GameId)).Should().NotBeNull("the match still references it");
+    }
+
+    [Fact]
+    public async Task EditFrame_MatchGame_IsRefused()
+    {
+        var (svc, _, matches) = CreateWithMatches();
+        var me = Guid.NewGuid();
+        var (_, mine) = await SeedMatch(svc, matches, me);
+        await svc.RecordFrameAsync(mine.GameId, 1, new FrameEntry(false, [1]));
+
+        var result = await svc.EditFrameAsync(mine.GameId, 1, new FrameEntry(true, AllNine), me);
+
+        result.ErrorCode.Should().Be("GameInMatch");
+    }
+
+    [Fact]
+    public async Task EditFrame_EfrenScratchWithPoints_IsRefused()
+    {
+        var (svc, _) = CreateService();
+        var me = Guid.NewGuid();
+        var game = await svc.StartNewGameAsync(me, Guid.NewGuid(), TableSize.NineFoot, isEfrenVariant: true);
+        await svc.RecordFrameAsync(game.GameId, 1, new FrameEntry(false, [], BreakScratch: true));
+
+        var result = await svc.EditFrameAsync(game.GameId, 1, new FrameEntry(false, [1, 2], BreakScratch: true), me);
+
+        result.ErrorCode.Should().Be("InvalidEntry");
+    }
+
     private static readonly int[] AllNine = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
     [Fact]

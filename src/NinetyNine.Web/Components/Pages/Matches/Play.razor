@@ -20,7 +20,13 @@ else
 {
 <div class="nn-page nn-match-play-page">
     <div class="nn-match-play-page__inner">
-        @if (_detail is null)
+        @if (_notFound)
+        {
+            <h1>Match not found</h1>
+            <p>This match does not exist or you are not one of its players.</p>
+            <a href="/play" class="btn btn-outline-secondary">Back to Play</a>
+        }
+        else if (_detail is null)
         {
             <p>Loading&hellip;</p>
         }
@@ -128,6 +134,7 @@ else
     private MatchDetail? _detail;
     private Game? _currentGame;
     private Guid _viewerId;
+    private bool _notFound;
     private Dictionary<Guid, string> _playerNames = new();
     private bool _showInterstitial;
     private Guid _nextBreakerId;
@@ -168,6 +175,16 @@ else
     {
         _detail = await MatchService.GetMatchDetailAsync(MatchId);
         if (_detail is null) return;
+
+        // The scoring screen is for the players in the match. Anyone else gets
+        // the same "not found" as a bad id, so a guessed link reveals nothing
+        // and cannot score someone else's match.
+        if (!_detail.Match.PlayerIds.Contains(_viewerId))
+        {
+            _detail = null;
+            _notFound = true;
+            return;
+        }
 
         // Resolve player names.
         _playerNames = new Dictionary<Guid, string>();

@@ -128,6 +128,33 @@ public class FrameEntryTests
     }
 
     [Fact]
+    public void Efren_ScratchBreakWithPoints_IsRejected()
+    {
+        var scratchWithBalls = new FrameEntry(false, [2, 5], BreakScratch: true);
+
+        scratchWithBalls.ProblemFor(isEfrenVariant: false).Should().BeNull("a standard scratch keeps its balls");
+        scratchWithBalls.ProblemFor(isEfrenVariant: true).Should().NotBeNull("an Efren scratch is 0/0/0");
+        new FrameEntry(false, [], BreakScratch: true).ProblemFor(isEfrenVariant: true).Should().BeNull();
+    }
+
+    [Fact]
+    public void Efren_Game_RefusesToRecordOrEditAScratchWithPoints()
+    {
+        var g = new Game { IsEfrenVariant = true };
+        g.InitializeFrames();
+        var bad = new FrameEntry(false, [1, 2], BreakScratch: true);
+
+        var record = () => g.CompleteCurrentFrame(bad);
+        record.Should().Throw<ArgumentException>();
+        g.Frames[0].IsCompleted.Should().BeFalse();
+
+        g.CompleteCurrentFrame(new FrameEntry(false, [], BreakScratch: true));
+        var edit = () => g.EditCompletedFrame(1, bad);
+        edit.Should().Throw<ArgumentException>();
+        g.Frames[0].FrameScore.Should().Be(0);
+    }
+
+    [Fact]
     public void ResetFrame_ClearsBallSetAndScratch()
     {
         var f = new Frame { FrameNumber = 1, BallCount = 1, BallsPocketed = [1], BreakScratch = true };

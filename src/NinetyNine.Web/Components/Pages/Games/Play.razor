@@ -75,7 +75,11 @@ else
                 <div class="nn-play__menu">
                     <a href="/games">Exit to history</a>
                     <a href="/games/@GameId">Game details</a>
-                    @if (!done)
+                    @if (_match is not null)
+                    {
+                        <a href="/matches/@_match.MatchId/play">Back to the match</a>
+                    }
+                    @if (!done && _match is null)
                     {
                         @if (_confirmAbandon)
                         {
@@ -174,7 +178,14 @@ else
                 </dl>
 
                 <div class="nn-play__summary-actions">
-                    <a href="/play" class="btn btn-primary nn-play__finish">Play again</a>
+                    @if (_match is not null)
+                    {
+                        <a href="/matches/@_match.MatchId/play" class="btn btn-primary nn-play__finish">Back to the match</a>
+                    }
+                    else
+                    {
+                        <a href="/play" class="btn btn-primary nn-play__finish">Play again</a>
+                    }
                     <a href="/stats/me" class="btn btn-outline-secondary">Progress</a>
                 </div>
             </section>
@@ -204,9 +215,9 @@ else
                     </button>
                     <button type="button" class="btn btn-primary nn-play__finish"
                             data-nn-key="enter"
-                            disabled="@(_committing || Entry.Problem is not null)"
+                            disabled="@(_committing || EntryProblem is not null)"
                             @onclick="HandleSaveEdit">
-                        @(Entry.Problem is null ? $"Save frame {_editFrame} · {Entry.Points}" : FinishBlockedLabel)
+                        @(EntryProblem is null ? $"Save frame {_editFrame} · {Entry.Points}" : FinishBlockedLabel)
                     </button>
                 }
                 else
@@ -221,10 +232,10 @@ else
                     }
                     <button type="button" class="btn btn-primary nn-play__finish"
                             data-nn-key="enter"
-                            disabled="@(_committing || Entry.Problem is not null)"
+                            disabled="@(_committing || EntryProblem is not null)"
                             aria-label="@FinishAriaLabel"
                             @onclick="HandleFinishFrame">
-                        @if (Entry.Problem is not null)
+                        @if (EntryProblem is not null)
                         {
                             @FinishBlockedLabel
                         }
@@ -262,6 +273,7 @@ else
     private string? _venueName;
     private Guid? _playerId;
     private PlayerStats? _stats;
+    private Match? _match;   // set when this game is part of a match
 
     // ── The entry being built for a frame ────────────────────────────────────
     private bool _breakBonus;
@@ -279,6 +291,20 @@ else
     // Guards against a double tap committing two frames: Blazor Server
     // round-trips the click, so a second tap can land mid-await.
     private bool _committing;
+
+    // ...and a bounced tap can land just AFTER the save returns, when the same
+    // button now means "finish the next frame" — and an empty frame is legal,
+    // so it would commit. Commit controls ignore taps for a moment after a save.
+    private static readonly TimeSpan CommitCooldown = TimeSpan.FromMilliseconds(800);
+    private DateTime _commitLockedUntil = DateTime.MinValue;
+    private bool CommitLocked => DateTime.UtcNow < _commitLockedUntil;
+    private void StartCommitCooldown() => _commitLockedUntil = DateTime.UtcNow + CommitCooldown;
+
+    // Undo has its own lock: a bounce on Undo would rewind two frames, but
+    // Undo straight after a save is a deliberate, different button.
+    private DateTime _undoLockedUntil = DateTime.MinValue;
+    private bool UndoLocked => DateTime.UtcNow < _undoLockedUntil;
+
     private bool _confirmAbandon;
     private bool _restored;
 
@@ -304,6 +330,20 @@ else
         }
 
         var game = await GameService.GetGameAsync(GameId);
+
+        // A game in an alternating-innings match is scored on the match
+        // screen, where the turn rotates between players. Scoring it here
+        // would advance one card and leave the match pointing at the wrong
+        // seat. (Race-to / best-of matches do score their games here.)
+        if (game is not null)
+        {
+            _match = await GameService.GetMatchForGameAsync(GameId);
+            if (_match is { Rotation: MatchRotation.Concurrent })
+            {
+                Navigation.NavigateTo($"/matches/{_match.MatchId}/play");
+                return;
+            }
+        }
 
         // Ownership guard: don't reveal existence — just "not found".
         if (game is not null && game.PlayerId == _playerId)
@@ -390,11 +430,13 @@ else
     private bool CanUndo =>
         _game is { IsInProgress: true, CurrentFrameNumber: > 1 } && _editFrame is null;
 
+    private string? EntryProblem => Entry.ProblemFor(_game?.IsEfrenVariant == true);
+
     private string FinishBlockedLabel => _breakBonus && _balls.Count == 0
         ? "Tap the ball made on the break"
-        : Entry.Problem ?? "";
+        : EntryProblem ?? "";
 
-    private string FinishAriaLabel => Entry.Problem is not null
+    private string FinishAriaLabel => EntryProblem is not null
         ? FinishBlockedLabel
         : $"Finish frame {_game!.CurrentFrameNumber}: {Entry.Points} points, running total {_game.RunningTotal + Entry.Points}";
 
@@ -411,13 +453,21 @@ else
 
     private async Task HandleBallToggle(int ball)
     {
+        // An Efren scratch frame is 0/0/0. Tapping a ball on one (reopened by
+        // Undo or an edit) means "it was not a scratch after all".
+        if (_game?.IsEfrenVariant == true) _breakScratch = false;
+
         if (!_balls.Add(ball)) _balls.Remove(ball);
         await PersistEntryAsync();
     }
 
     private async Task HandleBreakToggle()
     {
-        if (_breakScratch) return; // a scratch forfeits the bonus
+        if (_breakScratch)
+        {
+            if (_game?.IsEfrenVariant != true) return; // standard: a scratch forfeits the bonus
+            _breakScratch = false;                      // Efren: see HandleBallToggle
+        }
         _breakBonus = !_breakBonus;
         await PersistEntryAsync();
     }
@@ -434,6 +484,7 @@ else
     /// separate fact about the break, and this is not always a break-and-run.</summary>
     private async Task HandleAllNine()
     {
+        if (_game?.IsEfrenVariant == true) _breakScratch = false;
         _balls = new HashSet<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
         await PersistEntryAsync();
     }
@@ -455,6 +506,17 @@ else
             return;
         }
 
+        // Efren. A scratch already showing (the frame was reopened by Undo or
+        // an edit) is switched off by a second tap; it must not commit again.
+        if (_breakScratch)
+        {
+            _breakScratch = false;
+            await PersistEntryAsync();
+            return;
+        }
+
+        if (CommitLocked) return;
+
         _breakBonus = false;
         _balls = new();
         _breakScratch = true;
@@ -467,9 +529,9 @@ else
 
     private async Task HandleFinishFrame()
     {
-        if (_game is null || _committing || _editFrame is not null) return;
+        if (_game is null || _committing || CommitLocked || _editFrame is not null) return;
         var entry = Entry;
-        if (entry.Problem is not null) return;
+        if (entry.ProblemFor(_game.IsEfrenVariant) is not null) return;
 
         _errorMessage = "";
         _committing = true;
@@ -479,6 +541,7 @@ else
         try
         {
             _game = await GameService.RecordFrameAsync(GameId, frameNumber, entry);
+            StartCommitCooldown();
             ResetEntry();
             await ClearSavedAsync(key);
 
@@ -506,7 +569,7 @@ else
     /// </summary>
     private async Task HandleUndo()
     {
-        if (_game is null || _committing || !CanUndo) return;
+        if (_game is null || _committing || UndoLocked || !CanUndo) return;
 
         _errorMessage = "";
         _committing = true;
@@ -517,6 +580,7 @@ else
         try
         {
             _game = await GameService.ResetFrameAsync(GameId, target);
+            _undoLockedUntil = DateTime.UtcNow + CommitCooldown;
             await ClearSavedAsync(staleKey);
             DismissToast();
 
@@ -579,9 +643,12 @@ else
 
     private async Task HandleSaveEdit()
     {
+        // No cooldown check here: Save is a different button from the Finish that
+        // may just have been tapped. Saving starts the cooldown, because the
+        // button under the thumb turns back into Finish.
         if (_game is null || _committing || _editFrame is not { } frameNumber || _playerId is null) return;
         var entry = Entry;
-        if (entry.Problem is not null) return;
+        if (entry.ProblemFor(_game.IsEfrenVariant) is not null) return;
 
         _errorMessage = "";
         _committing = true;
@@ -596,6 +663,7 @@ else
             }
 
             _game = result.Value!;
+            StartCommitCooldown();
             CancelEdit();
             ShowToast(new Toast($"Frame {frameNumber} changed to {entry.Points}", frameNumber));
 

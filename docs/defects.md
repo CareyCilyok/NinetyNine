@@ -933,3 +933,64 @@ button forfeited the bonus, kept the balls and **committed the frame** in both �
 standard inning early and letting an Efren scratch keep its balls (since `4918318`).
 **Fix:** `Games/Play` and `Matches/ConcurrentMatchPlay` branch on `IsEfrenVariant`; the
 button is labelled with what it does ("· no bonus" / "· frame over").
+
+---
+
+## DEF-026 — An Efren scratch frame could be saved with points
+
+**Discovered:** 2026-12-12 (UX review pass 2, pool domain) · **Status:** Fixed · **Severity:** High (scoring) · **Introduced:** `de1fa65`, the same day
+
+After an Efren scratch on the break (frame over at 0/0/0), Undo or an edit reopened the
+frame with Scratch still on and the balls tappable; Finish then stored the balls' points
+with `BreakScratch = true`. `FrameEntry.Problem` only rejected scratch + bonus and knew
+nothing about the variant. **Fix:** `FrameEntry.ProblemFor(isEfrenVariant)`, enforced in
+`Game.CompleteCurrentFrame(FrameEntry)`, `Game.EditCompletedFrame` and
+`GameService.EditFrameAsync`. On the screen, tapping a ball or the break bar on a
+reopened Efren scratch frame clears the scratch, and tapping Scratch again switches it
+off instead of committing a second time.
+
+## DEF-027 — A bounced tap could commit two frames
+
+**Discovered:** 2026-12-12 (pass 2) · **Status:** Fixed · **Severity:** Medium · **Introduced:** `de1fa65`
+
+The `_committing` guard covers only the save in flight. A second tap landing just after
+it returned hit the same button, which now meant "finish the next frame" — and an empty
+frame is legal. Reproduced with Efren's Scratch (two zero frames from two taps 350 ms
+apart). **Fix:** Finish and the Efren scratch commit ignore taps for 800 ms after a save;
+Undo has its own 800 ms lock. Save-edit is not locked (it is a different button) but
+starts the Finish lock.
+
+## DEF-028 — Match games leaked into the solo screens
+
+**Discovered:** 2026-12-12 (pass 2, match play) · **Status:** Fixed · **Severity:** High · **Partly introduced:** `447eea7` (resume list), `de1fa65` (abandon)
+
+`Game` carries no match id, so a game that belongs to a match looked like a solo game:
+it appeared in the `/play` resume list and in History, opened on the solo scoring screen
+(scoring there advanced that card without rotating the match's seat), and "Abandon game"
+would have deleted a game the match still referenced. **Fix:**
+`IMatchRepository.GetByGameIdsAsync` (+ index `idx_matches_gameIds`),
+`IGameService.GetMatchForGameAsync`; the resume list excludes match games; `Games/Play`
+redirects a game of an alternating-innings match to the match; `AbandonGameAsync` and
+`EditFrameAsync` refuse with `GameInMatch`; a finished match game offers "Back to the
+match" instead of "Play again".
+
+## DEF-029 — The match scoring page did not check the viewer was a player
+
+**Discovered:** 2026-12-12 (pass 2, match play) · **Status:** Fixed for the scoring page · **Severity:** High (authorization)
+
+Any signed-in player who had a match's URL got its live scoring screen with Finish
+enabled. **Fix:** `Matches/Play` (which hosts `ConcurrentMatchPlay`) shows "Match not
+found" unless the viewer is in `Match.PlayerIds`. **Still open:** `MatchService`'s
+record/rotate methods do not themselves verify the caller, and `/matches/{id}` (detail)
+is readable by any signed-in player.
+
+## DEF-030 — Race-to and best-of matches cannot be played on one device
+
+**Discovered:** 2026-12-12 (pass 2; two reviewers independently) · **Status:** Open — the formats are hidden · **Severity:** High for that feature
+
+In a sequential match every second game belongs to the opponent, and the solo scorer
+refuses to let one player score another's game ("Game not found"). `NewMatch` no longer
+offers "Race to" / "Best of" (`SequentialFormatsEnabled = false`); existing sequential
+matches are untouched. Fix with the match-play migration in
+`docs/design/ux-review-2026-12/07-match-play-and-history.md`, or drop the formats (the
+pool-domain reviewer does not know "race to N rounds" as a real format for 99).

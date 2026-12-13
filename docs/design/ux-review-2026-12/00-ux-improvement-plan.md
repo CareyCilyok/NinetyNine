@@ -31,11 +31,89 @@ abandoned game is deleted, so it never reaches statistics; (3) the screen says "
 (4) the ball set and break scratch are stored per frame, but not an end reason or the
 balls made on the break; (5) "missed on N" entry was not built.
 
-Not done: the second review pass over Friends, Communities, Settings, sign-in, Notifications,
-Browse players, profile edit, the leaderboard and match play; migrating
+Not done on the day (the second review pass has since run — see below): migrating
 `Matches/ConcurrentMatchPlay` to the new rack layout; a high-contrast "table mode"; and
 the remaining accessibility items in [04](04-accessibility-audit.md) outside the scoring
 flow. The screen wake lock is coded but only takes effect over HTTPS (TD-2).
+
+## Second pass (2026-12-12, evening)
+
+Five reviewers covered what the first pass skipped and re-checked the rebuilt screen.
+
+| Review | Document |
+| --- | --- |
+| Social features | [05-social-features.md](05-social-features.md) |
+| Account and identity | [06-account-and-identity.md](06-account-and-identity.md) |
+| Match play, leaderboard, history | [07-match-play-and-history.md](07-match-play-and-history.md), wireframes `wireframes/M-*.svg` |
+| Accessibility, pass 2 | [08-accessibility-pass-2.md](08-accessibility-pass-2.md) |
+| Pool domain, pass 2 | [09-efren-pass-2.md](09-efren-pass-2.md) |
+
+### Fixed straight away (DEF-026 … DEF-029, and DEF-030 hidden)
+
+- An Efren scratch frame could be saved with points; a bounced tap could commit two frames.
+- Match games leaked into the solo resume list, solo scoring and "Abandon game".
+- The match scoring page did not check the viewer was one of the players.
+- Race-to / best-of cannot be played on one device, so those formats are no longer offered.
+- The Menu page gained Settings and Sign out.
+
+### Backlog from the second pass, in suggested order
+
+**A. Account (06)** — the largest gap for real testers.
+1. There is no change-password page, and reset cannot work without email, so no password
+   can ever be changed. Build change-password, and a way for the owner to reset a tester's.
+2. `/verify-email` returns 500: `VerifyEmail.razor` and `AuthEndpoints.cs:112` both claim the route.
+3. `Login.razor` navigates to an unvalidated `ReturnUrl` (open redirect).
+4. Forgot-password and resend-verification always say "link sent"; add a "this site can
+   send mail" flag and tell the truth. Replacement copy for 31 messages is in 06 §7.
+5. Wrong messages: a taken email reads "Email or display name is invalid"; a taken name on
+   profile edit reads "Failed to save profile". The password hint says "symbol" but only
+   `!@#$%^&*` count. Display-name sign-in is case-sensitive with no `autocapitalize="none"`.
+6. Sign a new player in after registering and land on `/play`.
+7. Edit profile is ~3,200 px on a phone; privacy controls sit far from their fields.
+
+**B. Match play (07, 09)** — migrate `ConcurrentMatchPlay` to `ScoreStrip` + `FrameRack` +
+commit bar with a "match board" (nine-step plan in 07). That brings ball sets, undo, edit,
+restore-after-lock and the keyboard, and closes eight accessibility findings. With it:
+`RecordInningAsync` in `MatchService` that derives the seat and checks the caller
+(closes the open half of DEF-029), make "who goes first" real, and settle ties (owner
+question 1 below).
+
+**C. Scoring screen follow-ups (08, 09)**
+1. Keyboard shortcuts fire from anywhere on the page (WCAG 2.1.4, Level A): scope them to
+   focus inside the rack and add an off switch.
+2. Finish uses `disabled` while saving, which drops keyboard focus; the reason Finish is
+   blocked is never announced. Use `aria-disabled`, restore focus, mirror the reason into
+   the status line. Undo and Cancel-edit should also write to the status line.
+3. Progress: "runs stop most on" names the 1 ball for nearly everyone — make it the share
+   of frames that reached ball N and ended there; exclude Efren scratches; add run-out rate.
+4. The break-bonus trap: ticking the bonus but tapping only the run's balls leaves the
+   break ball out. Needs either "balls made on the break" as its own input (Model change,
+   owner question 3) or a prompt.
+5. At 400 % zoom (320x256) the rack overlaps and cannot scroll.
+
+**D. Social (05)** — polls never close (`ClosePollAsync` has no caller and takes no actor),
+an empty vote counts for option 0, member-removal polls can never bind; block has no UI;
+"Browse public communities" is always empty for a blank search; the Global community shows
+0 members; notification links open the wrong Friends tab; community venue links go to the
+edit page. Recommendation: fix or hide polls, add Add friend / Invite / Block to profiles.
+
+**E. Forms and shell accessibility (08)** — field errors have no `aria-describedby` link and
+no error summary on any of the eight forms; the phone drawer has no focus management
+(remove the hamburger below 768 px now that the tab bar and `/menu` exist); input borders
+are 1.4:1; small checkboxes.
+
+**F. History and leaderboard (07)** — History stops at 50 games with no paging; game details
+could show the ball set and a "correct a frame" link; the leaderboard has no minimum-games
+rule and does not mark the viewer's row.
+
+### Questions for the owner from the second pass
+
+1. A tie in a head-to-head game: one more frame each until someone leads, a draw, or keep
+   the current tie-break (which favours whoever shot first)?
+2. Does anyone play "race to N rounds" of 99? If not, drop sequential matches.
+3. May each frame also store which balls fell on the break and why the inning ended?
+4. Are games and stats meant to be visible to every signed-in player? Today they are not
+   covered by the per-field privacy settings.
 
 ## Decisions the owner made during the review (2026-12-12)
 
