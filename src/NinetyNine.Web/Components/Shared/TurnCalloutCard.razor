@@ -77,9 +77,9 @@
         <button type="button"
                 class="nn-turn-callout__scratch"
                 disabled="@Busy"
-                aria-label="@($"Scratch on break — forfeit the break bonus for frame {FrameNumber}, keep any balls pocketed, and advance")"
+                aria-label="@ScratchAriaLabel"
                 @onclick="HandleScratchOnBreak">
-            Scratch break
+            @(ScratchEndsFrame ? "Scratch break · frame over" : "Scratch break · no bonus")
         </button>
 
         <button type="button"
@@ -122,6 +122,17 @@
     [Parameter] public EventCallback OnUndo { get; set; }
 
     [Parameter] public EventCallback OnScratchOnBreak { get; set; }
+
+    /// <summary>
+    /// True in an Efren-variant game, where a scratch on the break ends the
+    /// frame at zero. False in a standard game, where it only forfeits the
+    /// break bonus and the player keeps shooting.
+    /// </summary>
+    [Parameter] public bool ScratchEndsFrame { get; set; }
+
+    private string ScratchAriaLabel => ScratchEndsFrame
+        ? $"Scratch on the break — frame {FrameNumber} is over with no score"
+        : $"Scratch on the break — forfeit the break bonus for frame {FrameNumber}, keep any balls pocketed, and keep shooting";
 
     private string PendingLabel =>
         PendingPoints == 0 ? "no score" : $"+{PendingPoints}";

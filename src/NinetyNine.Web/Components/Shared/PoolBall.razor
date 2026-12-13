@@ -99,11 +99,15 @@
 
     private bool IsStriped => Striped ?? Number >= 9;
 
-    // Gradient IDs: per-ball-number is sufficient. Multiple SVG instances of
-    // the same number share an id, but every gradient with that id has the
-    // same stops, so url(#id) resolution stays correct.
-    private string BgradId => $"nn-pool-ball-bgrad-{Number}";
-    private string HighlightId => $"nn-pool-ball-hl-{Number}";
+    // Gradient IDs are unique per component instance. Sharing an id between
+    // instances of the same ball number looked safe (identical stops) but is
+    // not: url(#id) resolves to the FIRST element with that id in the document,
+    // and when that copy sits inside a display:none subtree the gradient paints
+    // nothing. That left the phone rack as nine grey discs while the hidden
+    // desktop grid owned the ids.
+    private readonly string _uid = Guid.NewGuid().ToString("N")[..8];
+    private string BgradId => $"nn-pool-ball-bgrad-{Number}-{_uid}";
+    private string HighlightId => $"nn-pool-ball-hl-{Number}-{_uid}";
 
     private string CssClass =>
         Dim ? "nn-pool-ball nn-pool-ball--dim" : "nn-pool-ball";

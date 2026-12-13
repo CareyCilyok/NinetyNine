@@ -1,0 +1,51 @@
+<mxfile>
+  <diagram id="iy3jUFHvGnix7Eq8OMX4" name="Page-1">
+    <mxGraphModel adaptiveColors="auto"><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="t" value="&lt;b&gt;Solo practice session, phone (counts are minimums from code)&lt;/b&gt;" style="text;html=1;fontSize=16;" vertex="1" parent="1"><mxGeometry x="20" y="0" width="700" height="30" as="geometry"/></mxCell>
+<mxCell id="r1" value="Action" style="rounded=0;html=1;fillColor=#e8e8e8;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="20" y="80" width="110" height="110" as="geometry"/></mxCell>
+<mxCell id="r2" value="Cost" style="rounded=0;html=1;fillColor=#e8e8e8;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="20" y="200" width="110" height="80" as="geometry"/></mxCell>
+<mxCell id="r3" value="Friction and data risk" style="rounded=0;html=1;fillColor=#e8e8e8;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="20" y="290" width="110" height="190" as="geometry"/></mxCell>
+<mxCell id="r4" value="Severity (worst finding)" style="rounded=0;html=1;fillColor=#e8e8e8;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="20" y="490" width="110" height="50" as="geometry"/></mxCell>
+<mxCell id="h0" value="J0 Arrive / sign in" style="rounded=0;html=1;fillColor=#1f3a5f;fontColor=#ffffff;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="140" y="20" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="h1" value="J1 Find start" style="rounded=0;html=1;fillColor=#1f3a5f;fontColor=#ffffff;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="320" y="20" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="h2" value="J2 Configure game" style="rounded=0;html=1;fillColor=#1f3a5f;fontColor=#ffffff;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="500" y="20" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="h3" value="J3 Score frames 1-9" style="rounded=0;html=1;fillColor=#1f3a5f;fontColor=#ffffff;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="680" y="20" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="h4" value="J4 Finish frame 9" style="rounded=0;html=1;fillColor=#1f3a5f;fontColor=#ffffff;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="860" y="20" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="h5" value="J5 Review session" style="rounded=0;html=1;fillColor=#1f3a5f;fontColor=#ffffff;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1040" y="20" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="h6" value="J6 Tomorrow: compare" style="rounded=0;html=1;fillColor=#1f3a5f;fontColor=#ffffff;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1220" y="20" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="h7" value="Interruption: phone locks" style="rounded=0;html=1;fillColor=#7a2e2e;fontColor=#ffffff;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1400" y="20" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="a0" value="Open app. Cookie normally signs him in." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="140" y="80" width="170" height="110" as="geometry"/></mxCell>
+<mxCell id="a1" value="Home hero: Start new game. No Resume card." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="320" y="80" width="170" height="110" as="geometry"/></mxCell>
+<mxCell id="a2" value="Venue (required), table size, Efren, then Start. Roster fieldset comes first." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="500" y="80" width="170" height="110" as="geometry"/></mxCell>
+<mxCell id="a3" value="Tap balls and break bar in rack, then Finish (above rack). Repeat." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="680" y="80" width="170" height="110" as="geometry"/></mxCell>
+<mxCell id="a4" value="Game Complete: final score only. View details or New game." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="860" y="80" width="170" height="110" as="geometry"/></mxCell>
+<mxCell id="a5" value="Read-only card, avg/frame, best frame, duration." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1040" y="80" width="170" height="110" as="geometry"/></mxCell>
+<mxCell id="a6" value="Stats (totals) or History (relative dates)." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1220" y="80" width="170" height="110" as="geometry"/></mxCell>
+<mxCell id="a7" value="Circuit drops. Overlay: Reconnecting, then Reload if rejected." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1400" y="80" width="170" height="110" as="geometry"/></mxCell>
+<mxCell id="c0" value="0 taps, 1 load" style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="140" y="200" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="c1" value="1 tap, 1 load (/play)" style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="320" y="200" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="c2" value="3 taps min, 1 load (new circuit). Start button off-screen." style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="500" y="200" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="c3" value="about 3-6 taps per frame, 30-50 total, 0 loads" style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="680" y="200" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="c4" value="1 tap, 0 loads" style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="860" y="200" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="c5" value="1 tap, 1 load" style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1040" y="200" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="c6" value="2-3 taps, 2 loads" style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1220" y="200" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="c7" value="1 tap (Reload), 1 load" style="rounded=0;html=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="1400" y="200" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="f0" value="Cookie lapse: password reset does not work (known, backlogged)." style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8d7d7;" vertex="1" parent="1"><mxGeometry x="140" y="290" width="170" height="190" as="geometry"/></mxCell>
+<mxCell id="f1" value="Stale in-progress games are not surfaced; none can be abandoned. No indicator in nav." style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8d7d7;" vertex="1" parent="1"><mxGeometry x="320" y="290" width="170" height="190" as="geometry"/></mxCell>
+<mxCell id="f2" value="Nothing remembered. Venue is mandatory, no home table. Error shows at top of long form, never clears. Friends owner gets empty opponent select." style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8d7d7;" vertex="1" parent="1"><mxGeometry x="500" y="290" width="170" height="190" as="geometry"/></mxCell>
+<mxCell id="f3" value="Finish is out of thumb reach. Scratch break commits with no confirm. Only the previous frame can be undone. In-flight taps live only in server memory." style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8d7d7;" vertex="1" parent="1"><mxGeometry x="680" y="290" width="170" height="190" as="geometry"/></mxCell>
+<mxCell id="f4" value="No undo after frame 9. No comparison to average or best. Mis-tap is permanent." style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8d7d7;" vertex="1" parent="1"><mxGeometry x="860" y="290" width="170" height="190" as="geometry"/></mxCell>
+<mxCell id="f5" value="Detail answers what, not whether it was good. Game cannot be edited or deleted." style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8d7d7;" vertex="1" parent="1"><mxGeometry x="1040" y="290" width="170" height="190" as="geometry"/></mxCell>
+<mxCell id="f6" value="No trend, no per-frame metrics. History capped at 50 with relative dates only." style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8d7d7;" vertex="1" parent="1"><mxGeometry x="1220" y="290" width="170" height="190" as="geometry"/></mxCell>
+<mxCell id="f7" value="Finished frames are safe. Part-entered frame is lost if circuit evicted. Reload is manual. Hamburger is dead until reconnect. No wake lock (HTTP-only)." style="rounded=0;html=1;whiteSpace=wrap;fillColor=#f8d7d7;" vertex="1" parent="1"><mxGeometry x="1400" y="290" width="170" height="190" as="geometry"/></mxCell>
+<mxCell id="s0" value="3 (known)" style="rounded=0;html=1;fillColor=#ffe9b3;" vertex="1" parent="1"><mxGeometry x="140" y="490" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="s1" value="3" style="rounded=0;html=1;fillColor=#ffe9b3;" vertex="1" parent="1"><mxGeometry x="320" y="490" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="s2" value="3" style="rounded=0;html=1;fillColor=#ffe9b3;" vertex="1" parent="1"><mxGeometry x="500" y="490" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="s3" value="3 (H1, H2, H3)" style="rounded=0;html=1;fillColor=#f4b0b0;" vertex="1" parent="1"><mxGeometry x="680" y="490" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="s4" value="3" style="rounded=0;html=1;fillColor=#ffe9b3;" vertex="1" parent="1"><mxGeometry x="860" y="490" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="s5" value="3" style="rounded=0;html=1;fillColor=#ffe9b3;" vertex="1" parent="1"><mxGeometry x="1040" y="490" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="s6" value="3" style="rounded=0;html=1;fillColor=#ffe9b3;" vertex="1" parent="1"><mxGeometry x="1220" y="490" width="170" height="50" as="geometry"/></mxCell>
+<mxCell id="s7" value="3 (H3)" style="rounded=0;html=1;fillColor=#f4b0b0;" vertex="1" parent="1"><mxGeometry x="1400" y="490" width="170" height="50" as="geometry"/></mxCell>
+</root></mxGraphModel>
+  </diagram>
+</mxfile>

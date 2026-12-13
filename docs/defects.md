@@ -878,3 +878,58 @@ Information, and `MailKitEmailSender` logs the recipient on every send and failu
 Container logs on the VM therefore hold players' addresses. `Security:EmailHashKey`
 exists in configuration, which suggests hashing was intended. Fix: log the player ID
 only, or an HMAC of the address using that key.
+
+---
+
+## DEF-022 — Any signed-in player could edit or delete any venue
+
+**Discovered:** 2026-12-12 (UX review, HCD) · **Status:** Fixed · **Severity:** High (authorization)
+
+`Venues/Edit.razor` carried only `[Authorize]`. Save rebuilt a `Venue` from the form
+(`ToVenue`) and `VenueRepository.UpdateAsync` replaces the whole document, so any edit also
+nulled `CreatedByPlayerId` and `CommunityId`. Delete had no check at all, and the venue
+list returned every private venue to every signed-in player.
+
+**Fix:** `IVenueService.SaveDetailsAsync` / `DeleteAsync(venueId, byPlayerId)` /
+`ListForViewerAsync` / `CanEdit`. Edit: the creator, or the first editor of an unowned
+(seeded or legacy) venue, who claims it — the same rule affiliation already used. Delete:
+the recorded creator only; an unowned venue cannot be deleted. Updates mutate the stored
+document. Private venues are listed only to their creator. `VenueServiceOwnershipTests` (8).
+
+**Residual:** a player can claim an unowned venue by editing it and then delete it. With
+registration open (TD-4) that is still reachable; closing it needs an admin role or a
+"seeded" marker on venues.
+
+---
+
+## DEF-023 — Laptop: the ball picker was clipped and mostly unclickable
+
+**Discovered:** 2026-12-12 (UX review, UI + accessibility) · **Status:** Fixed · **Severity:** High — scoring unusable on a laptop
+
+`.frame-cell-active { transform: translateY(-2px) }` made the active cell the containing
+block for the `position: fixed` `BallPicker`, and `.sc-grid`'s overflow clipped it. At
+1024–1920 px wide only two balls could be clicked. `ux-smoke.mjs` scores through the
+phone rack and never opened the picker. **Fix:** the transform is removed.
+
+---
+
+## DEF-024 — Phone: balls 1–8 rendered as grey discs
+
+**Discovered:** 2026-12-12 (accessibility audit) · **Status:** Fixed · **Severity:** Medium
+
+`PoolBall` gradient ids were per ball number. `url(#id)` resolves to the first element with
+that id, which sat in the `display: none` desktop grid, so the phone rack's gradients
+painted nothing. **Fix:** ids are unique per component instance.
+
+---
+
+## DEF-025 — "Scratch break" scored wrongly in both variants
+
+**Discovered:** 2026-12-12 (UX review, pool domain; rules confirmed by the owner) · **Status:** Fixed · **Severity:** High (scoring)
+
+Rules: in a standard game a scratch on the break forfeits the break bonus, keeps the balls
+pocketed, and the inning continues. In an Efren game the frame is over at 0/0/0. The
+button forfeited the bonus, kept the balls and **committed the frame** in both — ending a
+standard inning early and letting an Efren scratch keep its balls (since `4918318`).
+**Fix:** `Games/Play` and `Matches/ConcurrentMatchPlay` branch on `IsEfrenVariant`; the
+button is labelled with what it does ("· no bonus" / "· frame over").

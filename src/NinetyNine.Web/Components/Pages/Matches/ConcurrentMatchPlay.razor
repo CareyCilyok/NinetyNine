@@ -86,6 +86,7 @@
                              PendingPoints="@PendingPoints"
                              Busy="@_committing"
                              OnFinishFrame="HandleFinishInningAsync"
+                             ScratchEndsFrame="@(_activeGame.IsEfrenVariant)"
                              OnScratchOnBreak="HandleScratchOnBreakAsync" />
 
             <ScoreCardGrid Game="_activeGame"
@@ -320,9 +321,16 @@
     {
         if (_committing) return;
 
-        _breakBonus = false;   // forfeit the bonus
-        _pickerOpen = false;   // balls already picked stay in the buffer
-        await HandleFinishInningAsync();
+        // Standard: bonus forfeited, balls kept, the inning continues.
+        // Efren: the frame is over at zero. Same rule as Games/Play.
+        _breakBonus = false;
+        _pickerOpen = false;
+
+        if (_activeGame?.IsEfrenVariant == true)
+        {
+            _ballsPocketed = new();
+            await HandleFinishInningAsync();
+        }
     }
 
     private async Task HandleFinishInningAsync()

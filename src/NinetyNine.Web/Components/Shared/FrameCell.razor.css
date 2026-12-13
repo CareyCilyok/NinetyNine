@@ -280,7 +280,9 @@
     background-color: var(--nn-accent-gold-muted);
     border-color: var(--nn-accent-gold);
     box-shadow: var(--nn-shadow-glow-gold);
-    transform: translateY(-2px);
+    /* No transform here. A transform makes this cell the containing block for
+       the position:fixed BallPicker inside it, and .sc-grid's overflow then
+       clips the picker so most of it cannot be clicked. */
 }
 
 .frame-cell-active .frame-cell-label {

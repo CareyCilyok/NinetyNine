@@ -352,7 +352,7 @@
         }
         _creatorId = id;
 
-        _venues = (await VenueService.ListAsync(includePrivate: true)).ToList();
+        _venues = (await VenueService.ListForViewerAsync(_creatorId)).ToList();
         _opponents = (await FriendService.ListFriendsAsync(_creatorId)).ToList();
 
         // Default roster: one empty opponent slot when the user has at

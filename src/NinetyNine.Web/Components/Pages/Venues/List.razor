@@ -94,7 +94,7 @@
                         }
                     </div>
 
-                    @if (_isAuthenticated)
+                    @if (_viewerId is not null && VenueService.CanEdit(venue, _viewerId.Value))
                     {
                         <div class="nn-venues-page__card-footer">
                             <a href="/venues/@venue.VenueId/edit"
@@ -119,18 +119,21 @@
     private Dictionary<Guid, string> _communityNames = new();
     private bool _loading = true;
     private bool _isAuthenticated;
+    private Guid? _viewerId;
 
     protected override void OnInitialized()
     {
         var user = HttpContextAccessor.HttpContext?.User;
         _isAuthenticated = user?.Identity?.IsAuthenticated == true;
+        if (Guid.TryParse(user?.FindFirst(ClaimNames.PlayerId)?.Value, out var id))
+            _viewerId = id;
     }
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            var venues = await VenueService.ListAsync(includePrivate: _isAuthenticated);
+            var venues = await VenueService.ListForViewerAsync(_viewerId);
             _venues = venues.ToList();
 
             // Preload community names for the affiliation chip (Sprint 3 S3.2).

@@ -49,6 +49,88 @@ public sealed class VenueService(
         logger.LogInformation("Deleted venue {VenueId}", venueId);
     }
 
+    public async Task<IReadOnlyList<Venue>> ListForViewerAsync(Guid? viewerId, CancellationToken ct = default)
+    {
+        var all = await venueRepository.GetAllAsync(includePrivate: viewerId is not null, ct);
+        return all
+            .Where(v => !v.Private || (viewerId is not null && v.CreatedByPlayerId == viewerId))
+            .ToList();
+    }
+
+    public bool CanEdit(Venue venue, Guid playerId)
+    {
+        ArgumentNullException.ThrowIfNull(venue);
+        return venue.CreatedByPlayerId is null || venue.CreatedByPlayerId == playerId;
+    }
+
+    public async Task<ServiceResult<Venue>> SaveDetailsAsync(
+        Guid? venueId,
+        string name,
+        string address,
+        string phoneNumber,
+        bool isPrivate,
+        Guid byPlayerId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return ServiceResult<Venue>.Fail("VenueNameRequired", "Venue name is required.");
+
+        if (venueId is null)
+        {
+            var created = new Venue
+            {
+                Name = name.Trim(),
+                Address = address?.Trim() ?? "",
+                PhoneNumber = phoneNumber?.Trim() ?? "",
+                Private = isPrivate,
+                CreatedByPlayerId = byPlayerId,
+            };
+            await venueRepository.CreateAsync(created, ct);
+            logger.LogInformation(
+                "Created venue {VenueId} '{VenueName}' for player {PlayerId}",
+                created.VenueId, created.Name, byPlayerId);
+            return ServiceResult<Venue>.Ok(created);
+        }
+
+        var venue = await venueRepository.GetByIdAsync(venueId.Value, ct);
+        if (venue is null)
+            return ServiceResult<Venue>.Fail("VenueNotFound", "Venue not found.");
+
+        if (!CanEdit(venue, byPlayerId))
+            return ServiceResult<Venue>.Fail(
+                "NotAuthorized", "Only the pool player who created this venue can edit it.");
+
+        // Mutate the stored document rather than replacing it with a fresh
+        // one: the repository replaces whole documents, and a venue built from
+        // the edit form alone would wipe CreatedByPlayerId and CommunityId.
+        venue.CreatedByPlayerId ??= byPlayerId;
+        venue.Name = name.Trim();
+        venue.Address = address?.Trim() ?? "";
+        venue.PhoneNumber = phoneNumber?.Trim() ?? "";
+        venue.Private = isPrivate;
+
+        await venueRepository.UpdateAsync(venue, ct);
+        logger.LogInformation("Player {PlayerId} updated venue {VenueId}", byPlayerId, venue.VenueId);
+        return ServiceResult<Venue>.Ok(venue);
+    }
+
+    public async Task<ServiceResult> DeleteAsync(Guid venueId, Guid byPlayerId, CancellationToken ct = default)
+    {
+        var venue = await venueRepository.GetByIdAsync(venueId, ct);
+        if (venue is null)
+            return ServiceResult.Fail("VenueNotFound", "Venue not found.");
+
+        // Stricter than edit on purpose: an unowned (seeded or legacy) venue
+        // may be claimed by editing it, but never deleted outright.
+        if (venue.CreatedByPlayerId != byPlayerId)
+            return ServiceResult.Fail(
+                "NotAuthorized", "Only the pool player who created this venue can delete it.");
+
+        await venueRepository.DeleteAsync(venueId, ct);
+        logger.LogInformation("Player {PlayerId} deleted venue {VenueId}", byPlayerId, venueId);
+        return ServiceResult.Ok();
+    }
+
     public async Task<ServiceResult<Venue>> SetCommunityAffiliationAsync(
         Guid venueId,
         Guid? communityId,
