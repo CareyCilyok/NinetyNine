@@ -407,6 +407,13 @@ select:disabled {
   font-size: 0.875rem;
 }
 
+/* Blazor's FocusOnNavigate moves focus to the page's h1 after navigation so
+   screen readers announce it. The heading is not interactive; a focus ring
+   around it reads as a text field. */
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* Screen-reader-only text. Used across the app; Bootstrap normally supplies it. */
 .visually-hidden {
   position: absolute !important;

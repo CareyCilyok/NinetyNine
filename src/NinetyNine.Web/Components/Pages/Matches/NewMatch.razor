@@ -31,8 +31,7 @@
         <header class="nn-new-match-page__header">
             <h1 class="nn-new-match-page__title">Start playing</h1>
             <p class="nn-new-match-page__subtitle">
-                On your own, head-to-head, or a group of up to four. Every player
-                runs their own nine frames.
+                Practice on your own, or play head-to-head or in a group of up to four.
             </p>
         </header>
 
@@ -41,22 +40,94 @@
             <div class="alert alert-danger" role="alert">@_errorMessage</div>
         }
 
+        @* ── Resume: unfinished games come first ───────────────────────── *@
+        @if (_resume.Count > 0)
+        {
+            <section class="nn-start__section" aria-label="Unfinished games">
+                <h2 class="nn-start__heading">Pick up where you left off</h2>
+                <ul class="nn-start__resume-list">
+                    @foreach (var g in _resume)
+                    {
+                        <li>
+                            <a class="nn-start__resume" href="/games/@g.GameId/play">
+                                <span class="nn-start__resume-main">
+                                    Frame @g.CurrentFrameNumber of 9
+                                    <span class="nn-start__resume-score">@g.TotalScore</span>
+                                </span>
+                                <span class="nn-start__resume-meta">
+                                    @VenueName(g.VenueId) &middot; @TableSizeLabel(g.TableSize)@(g.IsEfrenVariant ? " · Efren" : "")
+                                    &middot; started @g.WhenPlayed.ToLocalTime().ToString("MMM d")
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @* ── Practice on your own: one tap, remembered from last time ──── *@
+        <section class="nn-start__section nn-start__solo" aria-label="Practice on your own">
+            <h2 class="nn-start__heading">Practice on your own</h2>
+
+            <div class="nn-start__solo-fields">
+                <label class="nn-start__field">
+                    <span class="form-label">Venue</span>
+                    <select class="form-select" @bind="_soloVenueId">
+                        @if (_venues.Count == 0)
+                        {
+                            <option value="@Guid.Empty">My practice table (new)</option>
+                        }
+                        @foreach (var v in _venues)
+                        {
+                            <option value="@v.VenueId">@v.Name</option>
+                        }
+                    </select>
+                </label>
+
+                <label class="nn-start__field">
+                    <span class="form-label">Table</span>
+                    <select class="form-select" @bind="_soloTable">
+                        <option value="@TableSize.SixFoot">6 ft</option>
+                        <option value="@TableSize.SevenFoot">7 ft</option>
+                        <option value="@TableSize.EightFoot">8 ft</option>
+                        <option value="@TableSize.NineFoot">9 ft</option>
+                        <option value="@TableSize.TenFoot">10 ft</option>
+                    </select>
+                </label>
+
+                <label class="nn-start__check">
+                    <input type="checkbox" @bind="_soloEfren" />
+                    <span>Efren variant <small>(no ball in hand after the break)</small></span>
+                </label>
+            </div>
+
+            <button type="button" class="btn btn-primary nn-start__go"
+                    disabled="@_starting" @onclick="HandleStartSoloAsync">
+                Start practice
+            </button>
+            @if (_rememberedFromLast)
+            {
+                <p class="form-text nn-start__remembered">Same as your last game. Change anything above first.</p>
+            }
+        </section>
+
         @if (_venues.Count == 0)
         {
-            <div class="nn-empty-state">
-                <p>Add a venue before starting a match.</p>
-                <a href="/venues/new" class="btn btn-primary">Add a venue</a>
-            </div>
+            <p class="form-text">
+                To play with others, <a href="/venues/new">add a venue</a> first.
+            </p>
         }
         else
         {
+          <details class="nn-start__others">
+            <summary>Play with others</summary>
+
             @if (_opponents.Count == 0)
             {
                 <div class="alert alert-info" role="status">
-                    You don't have any friends yet — you can still start a
-                    <strong>solo match</strong> below.
+                    You don't have any friends yet.
                     <a href="/friends" class="alert-link">Find friends</a>
-                    to add opponents to future matches.
+                    to add opponents to a match.
                 </div>
             }
 
@@ -72,11 +143,6 @@
                         Players shoot each frame in seat order, then move on to the next frame.
                         Efren mode is per player — flip the gold ring on whoever
                         is running it out from where the cue ball lies.
-                    </p>
-                    <p class="form-text nn-new-match-page__roster-solo-hint">
-                        <strong>Playing alone?</strong> Leave the opponent slot
-                        empty and you'll record your own nine frames — no match
-                        wrapper, same as any solo game in your history.
                     </p>
 
                     @* Seat 0: the creator (you) — fixed slot. *@
@@ -240,6 +306,7 @@
                     <button type="submit" class="btn btn-primary">@SubmitLabel</button>
                 </div>
             </EditForm>
+          </details>
         }
     </div>
 </div>
@@ -255,6 +322,69 @@
     private List<Player> _opponents = [];
     private Guid _creatorId;
     private string _errorMessage = "";
+
+    // ── Solo practice: resume list and one-tap start ─────────────────────────
+    private List<Game> _resume = [];
+    private Dictionary<Guid, string> _venueNames = [];
+    private Guid _soloVenueId;
+    private TableSize _soloTable = TableSize.SevenFoot;
+    private bool _soloEfren;
+    private bool _rememberedFromLast;
+    private bool _starting;
+
+    private string VenueName(Guid id) => _venueNames.GetValueOrDefault(id, "Practice");
+
+    private static string TableSizeLabel(TableSize size) => size switch
+    {
+        TableSize.SixFoot => "6 ft",
+        TableSize.SevenFoot => "7 ft",
+        TableSize.EightFoot => "8 ft",
+        TableSize.NineFoot => "9 ft",
+        TableSize.TenFoot => "10 ft",
+        _ => "table",
+    };
+
+    /// <summary>
+    /// Starts a solo game with whatever the practice card shows. A player with
+    /// no venue at all gets a private "My practice table" created for them
+    /// rather than a detour through the venue form.
+    /// </summary>
+    private async Task HandleStartSoloAsync()
+    {
+        if (_starting) return;
+        _starting = true;
+        _errorMessage = "";
+
+        Game game;
+        try
+        {
+            var venueId = _soloVenueId;
+            if (venueId == Guid.Empty)
+            {
+                var created = await VenueService.SaveDetailsAsync(
+                    null, "My practice table", "", "", isPrivate: true, _creatorId);
+                if (!created.Success)
+                {
+                    _errorMessage = created.ErrorMessage ?? "Could not create a practice table.";
+                    return;
+                }
+                venueId = created.Value!.VenueId;
+            }
+
+            game = await GameService.StartNewGameAsync(_creatorId, venueId, _soloTable, _soloEfren);
+        }
+        catch (Exception)
+        {
+            _errorMessage = "Could not start the game. Please try again.";
+            return;
+        }
+        finally
+        {
+            _starting = false;
+        }
+
+        Navigation.NavigateTo($"/games/{game.GameId}/play");
+    }
 
     // Matches accept 1–4 players total. Seat 0 is the creator, so opponent
     // slots range from 0 (solo match — record your own 9-frame game) to 3
@@ -354,6 +484,27 @@
 
         _venues = (await VenueService.ListForViewerAsync(_creatorId)).ToList();
         _opponents = (await FriendService.ListFriendsAsync(_creatorId)).ToList();
+        _venueNames = _venues.ToDictionary(v => v.VenueId, v => v.Name);
+
+        _resume = (await GameService.GetInProgressGamesAsync(_creatorId)).Take(3).ToList();
+
+        // Remember the last game's venue, table and variant: the common case
+        // is "same again", and it should be one tap.
+        var last = await GameService.GetMostRecentGameAsync(_creatorId);
+        if (last is not null && _venueNames.ContainsKey(last.VenueId))
+        {
+            _soloVenueId = last.VenueId;
+            _soloTable = last.TableSize == TableSize.Unknown ? TableSize.SevenFoot : last.TableSize;
+            _soloEfren = last.IsEfrenVariant;
+            _rememberedFromLast = true;
+
+            _model.VenueId = last.VenueId;
+            _model.TableSize = _soloTable;
+        }
+        else if (_venues.Count > 0)
+        {
+            _soloVenueId = _venues[0].VenueId;
+        }
 
         // Default roster: one empty opponent slot when the user has at
         // least one friend (= 2-player match), so the "add a friend" path

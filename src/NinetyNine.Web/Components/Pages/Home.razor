@@ -1,5 +1,6 @@
 @page "/"
 @inject IFriendService FriendService
+@inject IGameService GameService
 @inject IPlayerRepository PlayerRepository
 @inject IHttpContextAccessor HttpContextAccessor
 
@@ -46,10 +47,23 @@
             <AuthorizeView>
                 <Authorized>
                     <div class="nn-home__cta-row">
+                        @if (_resumeGame is not null)
+                        {
+                            <a href="/games/@_resumeGame.GameId/play" class="btn btn-primary btn-lg nn-home__cta">
+                                <img class="nn-icon" src="icons/phosphor/regular/game-controller.svg" alt="" role="presentation" />
+                                Resume frame @_resumeGame.CurrentFrameNumber &middot; @_resumeGame.TotalScore
+                            </a>
+                            <a href="/play" class="btn btn-outline-primary btn-lg nn-home__cta">
+                                Start new game
+                            </a>
+                        }
+                        else
+                        {
                         <a href="/play" class="btn btn-primary btn-lg nn-home__cta">
                             <img class="nn-icon" src="icons/phosphor/regular/game-controller.svg" alt="" role="presentation" />
-                            Start new game
+                            Start practice
                         </a>
+                        }
                         <a href="/games" class="btn btn-outline-primary btn-lg nn-home__cta">
                             <img class="nn-icon" src="icons/phosphor/regular/list.svg" alt="" role="presentation" />
                             View history
@@ -265,6 +279,7 @@
 @code {
     private List<FriendRequest> _incomingRequests = [];
     private Dictionary<Guid, Player> _requestSenders = new();
+    private Game? _resumeGame;
 
     protected override async Task OnInitializedAsync()
     {
@@ -272,6 +287,8 @@
         var claim = user?.FindFirst(ClaimNames.PlayerId)?.Value;
         if (!Guid.TryParse(claim, out var viewerId))
             return;
+
+        _resumeGame = (await GameService.GetInProgressGamesAsync(viewerId)).FirstOrDefault();
 
         _incomingRequests = (await FriendService.ListIncomingRequestsAsync(viewerId)).ToList();
         if (_incomingRequests.Count == 0) return;
