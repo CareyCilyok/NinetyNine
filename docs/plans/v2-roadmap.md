@@ -897,6 +897,22 @@ Email/password authentication is fully wired and works in production: `AuthEndpo
 
 ---
 
+### Triage 2026-12-12 — open bugs and gaps after v0.10.0
+
+Recorded at the owner's direction: nothing critical blocks the beta, so everything below is
+backlog until prioritized. TD-2 is the highest risk.
+
+| ID | Item | Severity | Notes |
+| --- | --- | --- | --- |
+| TD-2 | **No TLS on production** — the site is HTTP only, so passwords and the auth cookie cross the network in clear text. The cookie uses `CookieSecurePolicy.SameAsRequest`, so it is not marked `Secure`. | High (security) | Fix: a domain name plus a TLS terminator (Caddy with Let's Encrypt in front of the container is the plan noted in `docker-compose.yml`), HTTP→HTTPS redirect, HSTS, `SecurePolicy = Always`. Prerequisite for the Google OAuth redirect URI (TD-1). |
+| TD-3 | **No SMTP provider** — verification and password-reset emails can't be sent. The beta runs with `Auth:RequireEmailVerification=false`; a self-registered player who forgets a password has no self-service recovery. | Medium | Launch gate. Supply `Email__*` settings as GitHub secrets and compose env, then set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. See DEF-018. |
+| TD-4 | **Registration is open to the internet** — with verification off, anyone who finds the IP can create accounts with any email address. There is no invite code, allow-list or rate limit on `/register`. | Medium | Acceptable while the address is obscure. Before sharing it more widely: invite codes or an allow-list, plus ASP.NET Core rate limiting on the auth endpoints. |
+| DEF-015 | Seeded beta accounts use the published dev password on production. | High once real players join | Accepted risk (2026-12-05). Interacts with TD-4: anyone can also sign in as a seeded tester. |
+| DEF-021 | Player email addresses in production logs. | Low (privacy) | Log the player ID or an HMAC using `Security:EmailHashKey`. |
+| DEF-011 | BL0008: `[SupplyParameterFromForm]` initializers on 19 form pages, suppressed. | Low (latent) | Per-page fix; exercise each post-back. Auth pages, so test carefully. |
+| TD-5 | Data Protection keys are stored unencrypted on the `dp_keys` volume ("No XML encryptor configured"). | Low | Single-tenant VM. Revisit with TD-2 (certificate-based key encryption). |
+| TD-6 | Signed-out pages try to start the notification hub and log a 401 in the browser console. | Trivial | Skip the hub connection when there is no authenticated user. |
+
 ## Architectural decisions
 
 ### AD-1: Static SSR + selective SignalR (not global InteractiveServer)
@@ -957,3 +973,4 @@ Email/password authentication is fully wired and works in production: `AuthEndpo
 | 2026-04-12 | Initial plan drafted. Sprints 6–10 scoped from feature backlog captured same day. Three expert agents (George/poolplayer, Software Architect, HCD Expert) consulted in parallel; findings synthesized into sprint stories with modified Fibonacci story point estimates. | Carey + Claude synthesis of 3 specialist sub-plans |
 | 2026-04-12 | Plan approved. Added AD-6 (no Redis in v0.1.x) and AD-7 (live match updates are performance-critical) based on Redis architecture assessment and owner input on the multi-device scoring use case. | Carey + Claude |
 | 2026-12-12 | Status corrected: Sprints 6–10 shipped (v0.7.x–v0.9.x). Planned milestone versions (v0.1.3 → v0.1.7) were never used as tags. No sprint content changed. | Carey + Claude |
+| 2026-12-12 | Added the 2026-12-12 triage (TD-2 … TD-6 plus open defects) to the deferred backlog. | Carey + Claude |

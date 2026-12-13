@@ -11,7 +11,7 @@ Tracks bugs discovered during development. Entries are added as issues are found
 ## DEF-001 — Seeder idempotency short-circuits data migrations
 
 **Discovered**: 2026-04-11 during Wave 4 post-integration testing
-**Status**: Partially fixed in commit `cfb053d` (heal pass for `passwordHash` and `emailAddress`)
+**Status**: Fixed — superseded by the Sprint 6 (S6.1) reconcile rewrite: `DataSeeder` now converges every seeded player to its template on each startup, gated by `SchemaVersion` (`CurrentPlayerSchemaVersion`), with an always-on password check. Status corrected 2026-12-12; the tactical heal pass from `cfb053d` described below is history.
 **Severity**: Medium — blocked email/password login end-to-end testing until healed
 **Owner**: backend
 

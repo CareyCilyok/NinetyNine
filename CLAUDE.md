@@ -395,7 +395,8 @@ The discipline is: **don't change the model in isolation**. The downstream surfa
 
 ## Feature state
 
-Last tag is **v0.10.0**. Everything below has shipped.
+Last tag is **v0.10.0**. Everything below has shipped. Deferred work — including the 2026-12-12 triage — is in the
+[v2 roadmap backlog](docs/plans/v2-roadmap.md#deferred--unscheduled-backlog).
 
 | Area | Shipped in | Notes |
 | --- | --- | --- |
@@ -447,8 +448,7 @@ DEF-010, DEF-013 and DEF-017 were NuGet advisories escalated to build errors by
 `TreatWarningsAsErrors` — expect that class of break again whenever a new advisory publishes.
 The Docker build caches its `dotnet restore` layer, so a deploy can go green against a new
 advisory until some `.csproj` changes; a local or CI restore is the real signal.
-DEF-001's status line still reads "Partially fixed" but predates the S6.1 seeder reconcile
-rewrite — verify before acting on it.
+DEF-001 is fixed (S6.1 reconcile rewrite); its status line was corrected 2026-12-12.
 
 ### Smoke tests
 
