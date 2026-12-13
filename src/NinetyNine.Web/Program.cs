@@ -66,7 +66,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+
+        // A cookie stops validating once the password it was issued under
+        // changes (PasswordStamp). The Blazor circuit authenticates when it
+        // connects, so an open circuit ends at its next reconnect or page load.
+        options.Events.OnValidatePrincipal = NinetyNine.Web.Auth.PasswordStamp.ValidateAsync;
     });
+builder.Services.AddMemoryCache();
 
 // ── Email sender factory ──────────────────────────────────────────────────────
 // Selects the Services-layer IEmailSender implementation based on Email:Provider config.

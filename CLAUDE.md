@@ -466,7 +466,7 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-033. Open: **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-034. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`) and **DEF-021** (player emails in production logs), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden) and the unfixed half of **DEF-029** (`MatchService`
 does not verify the caller). The UX review backlog is in
@@ -483,7 +483,10 @@ false there, and the pages say so. Players change their own password at `/settin
 a locked-out player gets a temporary one from the owner:
 `docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --reset-password <name-or-email>`.
 The seeder stops re-asserting the dev password on a seeded tester once
-`Player.PasswordChangedAt` is set. Before a public launch:
+`Player.PasswordChangedAt` is set. Sign-in cookies carry a `pwd_stamp` claim
+(`Auth/PasswordStamp.cs`); a password change ends every other session. Anything that signs a
+player in must go through `AuthEndpoints.SignInPlayerAsync` (or add the claim) or the cookie is
+rejected once that player has changed their password. Before a public launch:
 supply `Email__*` SMTP settings and set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — production seeds the beta with the public dev password — is an
 accepted risk while the app is a closed pre-alpha beta: production deliberately runs
 `Seed:Mode=Development`, because that is how beta testers are created and added. Don't

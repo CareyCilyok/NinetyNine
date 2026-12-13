@@ -1052,3 +1052,21 @@ only a path on this site. `LoginReturnUrlTests`.
 - Show/Hide on password fields (`wwwroot/js/password-toggle.js`).
 - "Redirecting to sign in…" on verify and reset never redirected; the pages now say what
   to do next.
+
+## DEF-034 — Change-password had no guess limit and left other sessions signed in
+
+**Discovered:** 2026-12-13 (automated security review of `845c69b`) · **Status:** Fixed · **Severity:** Medium · **Introduced:** `845c69b`
+
+1. `ChangePasswordAsync` verified the current password without counting failures, so a
+   borrowed or stolen session could guess it without limit. It now shares sign-in's
+   lockout: five wrong guesses pause changes (and sign-in) for 15 minutes.
+2. Changing, resetting or re-issuing a password left every existing session signed in for
+   up to 30 days. Sign-in cookies now carry a `pwd_stamp` claim derived from
+   `Player.PasswordChangedAt`; `PasswordStamp.ValidateAsync`
+   (`CookieAuthenticationEvents.OnValidatePrincipal`) rejects a cookie whose stamp no
+   longer matches. The stamp is cached per player for 60 seconds. The session that makes
+   the change is re-issued and stays signed in. A cookie with no stamp (issued before
+   this) counts as "original password", so nobody was signed out by the deploy.
+
+**Limit:** an already-open Blazor circuit is authenticated when it connects, so it ends at
+its next reconnect or page load, not instantly.

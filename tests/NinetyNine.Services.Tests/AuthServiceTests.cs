@@ -101,6 +101,34 @@ public class AuthServiceTests(MongoFixture fixture)
     }
 
     [Fact]
+    public async Task ChangePassword_FiveWrongGuesses_LocksItEvenForTheRightPassword()
+    {
+        var (svc, repo, _) = CreateSut();
+        var player = await RegisterVerified(svc, repo, UniqueName("Lck"));
+
+        for (int i = 0; i < 5; i++)
+            (await svc.ChangePasswordAsync(player.PlayerId, "Wrong-guess-" + i + "A", NewPassword)).Success.Should().BeFalse();
+
+        var afterLock = await svc.ChangePasswordAsync(player.PlayerId, ValidPassword, NewPassword);
+
+        afterLock.Success.Should().BeFalse("a stolen session must not get unlimited guesses at the current password");
+        afterLock.ErrorMessage.Should().Contain("paused");
+        (await repo.GetByIdAsync(player.PlayerId))!.LockedOutUntil.Should().NotBeNull();
+        (await svc.LoginAsync(player.EmailAddress, NewPassword)).Success.Should().BeFalse("nothing was changed");
+    }
+
+    [Fact]
+    public async Task ChangePassword_Success_ClearsEarlierWrongGuesses()
+    {
+        var (svc, repo, _) = CreateSut();
+        var player = await RegisterVerified(svc, repo, UniqueName("Lck"));
+        await svc.ChangePasswordAsync(player.PlayerId, "Wrong-guess-1A", NewPassword);
+
+        (await svc.ChangePasswordAsync(player.PlayerId, ValidPassword, NewPassword)).Success.Should().BeTrue();
+        (await repo.GetByIdAsync(player.PlayerId))!.FailedLoginAttempts.Should().Be(0);
+    }
+
+    [Fact]
     public async Task IssueTemporaryPassword_LetsALockedOutPlayerBackIn()
     {
         var (svc, repo, _) = CreateSut();

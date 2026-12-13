@@ -196,7 +196,8 @@ public static class AuthEndpoints
         {
             new(ClaimNames.PlayerId, player.PlayerId.ToString()),
             new(ClaimTypes.Name, player.DisplayName),
-            new(ClaimTypes.NameIdentifier, player.PlayerId.ToString())
+            new(ClaimTypes.NameIdentifier, player.PlayerId.ToString()),
+            new(ClaimNames.PasswordStamp, PasswordStamp.For(player))
         };
 
         if (player.Avatar is not null)

@@ -27,6 +27,9 @@ public sealed partial class AuthService : IAuthService
     public const string RegistrationRefused =
         "That email or display name can't be used. If you already have an account, sign in instead.";
 
+    private const string ChangeLockedOut =
+        "Too many wrong attempts. Changing the password is paused for 15 minutes.";
+
     // Lockout policy constants
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
@@ -400,11 +403,29 @@ public sealed partial class AuthService : IAuthService
         if (player is null)
             return AuthResult.Fail("Account not found.");
 
+        // The same lockout as sign-in. Being signed in is not proof of knowing
+        // the password — a borrowed or stolen session could otherwise guess the
+        // current one here without limit.
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (player.LockedOutUntil.HasValue && player.LockedOutUntil > now)
+            return AuthResult.Fail(ChangeLockedOut);
+
         var verify = _passwordHasher.VerifyHashedPassword(player, player.PasswordHash, currentPassword ?? "");
         if (verify == PasswordVerificationResult.Failed)
         {
-            _logger.LogWarning("Password change refused for player {PlayerId}: current password wrong.", playerId);
-            return AuthResult.Fail("Your current password isn't right.");
+            player.FailedLoginAttempts++;
+            var locked = player.FailedLoginAttempts >= MaxFailedAttempts;
+            if (locked)
+            {
+                player.LockedOutUntil = now.Add(LockoutDuration);
+                player.FailedLoginAttempts = 0;
+            }
+            await _playerRepository.UpdateAsync(player, ct);
+
+            _logger.LogWarning(
+                "Password change refused for player {PlayerId}: current password wrong (locked: {Locked}).",
+                playerId, locked);
+            return AuthResult.Fail(locked ? ChangeLockedOut : "Your current password isn't right.");
         }
 
         var errors = PasswordValidator.Validate(newPassword);
