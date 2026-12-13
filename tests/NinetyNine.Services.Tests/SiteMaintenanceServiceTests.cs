@@ -36,6 +36,26 @@ public class SiteMaintenanceServiceTests(MongoFixture fixture)
     }
 
     [Fact]
+    public void Render_StripsControlCharactersFromStoredNames()
+    {
+        var hostile = "Bar\u001b[2J\u001b[31m\nACCOUNTS: forged";
+        var inv = new SiteInventory(
+            "db",
+            new Dictionary<string, long>(),
+            [],
+            [],
+            [new VenueSummary(Guid.NewGuid(), hostile, false, hostile, 0, false)],
+            [new CommunitySummary(hostile, hostile, 0)],
+            0, 0);
+
+        var text = SiteMaintenanceService.Render(inv);
+
+        text.Should().NotContain("\u001b");
+        text.Split('\n').Should().NotContain(line => line.StartsWith("ACCOUNTS: forged"));
+        SiteMaintenanceService.Safe(new string('x', 200)).Length.Should().Be(60);
+    }
+
+    [Fact]
     public void IsDemoGame_MatchesOnlyTheSeedersHandWrittenScores()
     {
         var demo = GameWith(Guid.NewGuid(), Guid.NewGuid(), 6, 9, 4, 11, 7, 5, 8, 10, 6);

@@ -244,9 +244,35 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
         return new BackupResult(directory, counts, bytes);
     }
 
+    /// <summary>
+    /// Makes a stored string safe to print: venue and community names are
+    /// typed by users, and a control character (an ANSI escape, a newline)
+    /// in one could rewrite the terminal or forge a line of this report.
+    /// </summary>
+    public static string Safe(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return "";
+        var chars = value.Select(c => char.IsControl(c) || c is '\u2028' or '\u2029' ? '?' : c).ToArray();
+        var text = new string(chars);
+        return text.Length <= 60 ? text : text[..57] + "...";
+    }
+
     /// <summary>Plain-text rendering of an inventory, for a terminal.</summary>
     public static string Render(SiteInventory inv)
     {
+        // Sanitise every database-sourced string once, up front.
+        inv = inv with
+        {
+            DatabaseName = Safe(inv.DatabaseName),
+            Accounts = inv.Accounts.Select(a => a with { DisplayName = Safe(a.DisplayName) }).ToList(),
+            GamesOfRealPlayers = inv.GamesOfRealPlayers
+                .Select(g => g with { Player = Safe(g.Player), Venue = Safe(g.Venue) }).ToList(),
+            Venues = inv.Venues
+                .Select(v => v with { Name = Safe(v.Name), CreatedBy = v.CreatedBy is null ? null : Safe(v.CreatedBy) }).ToList(),
+            Communities = inv.Communities.Select(c => c with { Name = Safe(c.Name), Owner = Safe(c.Owner) }).ToList(),
+            CollectionCounts = inv.CollectionCounts.ToDictionary(kv => Safe(kv.Key), kv => kv.Value),
+        };
+
         var sb = new StringBuilder();
         static string D(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "never";
 
