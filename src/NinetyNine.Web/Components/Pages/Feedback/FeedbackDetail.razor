@@ -60,17 +60,14 @@
         <dl class="nn-fb__facts">
             <dt>Sent</dt>
             <dd>@item.CreatedAt.ToString("d MMM yyyy HH:mm") UTC</dd>
-            @if (_view.ReaderIsTriager)
-            {
-                <dt>From</dt>
-                <dd>
-                    @(_view.SubmitterName ?? "(account removed)")
-                    @if (item.Quarantined)
-                    {
-                        <span class="nn-fb__flag">unknown sender</span>
-                    }
-                </dd>
-            }
+            <dt>From</dt>
+            <dd>
+                @(_view.ReaderIsSubmitter ? "You" : _view.SubmitterName ?? "(account removed)")
+                @if (item.Quarantined && _view.ReaderIsTriager)
+                {
+                    <span class="nn-fb__flag">unknown sender</span>
+                }
+            </dd>
             @if (item.Context.Route is { } route)
             {
                 <dt>Page</dt>
@@ -205,7 +202,7 @@
             <p class="text-muted small">A snapshot of that moment was captured and has since expired.</p>
         }
 
-        @if (item.Status != FeedbackStatus.Closed)
+        @if (item.Status != FeedbackStatus.Closed && CanWrite)
         {
             <form method="post" action="/api/feedback/@item.Number/note" class="nn-fb__form">
                 <AntiforgeryToken />
@@ -226,7 +223,7 @@
             </form>
         }
 
-        @if (item.Status != FeedbackStatus.Closed && item.Attachments.Count < FeedbackItem.MaxAttachments)
+        @if (item.Status != FeedbackStatus.Closed && CanWrite && item.Attachments.Count < FeedbackItem.MaxAttachments)
         {
             <form method="post" action="/api/feedback/@item.Number/attachment" enctype="multipart/form-data" class="nn-fb__form nn-fb__attach">
                 <AntiforgeryToken />
@@ -349,6 +346,9 @@
     [SupplyParameterFromQuery(Name = "ok")] private string? Ok { get; set; }
 
     private FeedbackView? _view;
+
+    /// <summary>Only the sender and a triager write on an item; everyone else reads.</summary>
+    private bool CanWrite => _view is { ReaderIsSubmitter: true } or { ReaderIsTriager: true };
     private readonly Dictionary<Guid, string> _names = [];
 
     protected override async Task OnInitializedAsync()

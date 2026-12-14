@@ -378,8 +378,16 @@ Players flag things; triagers reply and decide. Design and threat model are in
 - **Writes are form posts to `/api/feedback/...`** (`Web/Feedback/FeedbackEndpoints.cs`), not
   `/feedback/...`: the Razor pages at `/feedback` and `/feedback/{n}` match every HTTP method,
   so a POST there is an ambiguous match and a 500.
+- **Feedback is a shared board** (`Feedback:SharedBoard`, on by default; owner decision
+  2026-12-13): every signed-in player can read every item, its pictures and its published
+  replies at `/feedback`, except items still in quarantine. Only the sender and a triager can
+  write on an item. The snapshot, internal notes, drafts, the task line and the history stay
+  with the triagers; `FeedbackService.ForPlayer` strips them from the copy a player gets, so no
+  page can show them by mistake. The sidebar's Feedback row goes to the board; the footer link,
+  the phone tab and the scoring-screen button open the dialog for the page that is showing.
 - **`IFeedbackService`** works out authority itself from the caller's player id: the submitter,
-  or a triager. Someone else's item returns `FeedbackNotFound`, the same as a missing one.
+  or a triager. An item the caller may not read returns `FeedbackNotFound`, the same as a
+  missing one.
   `FeedbackTransitions` (Model) is the single status table. Only a triager can set `Accepted`.
 - **Triagers are player ids in configuration** (`Feedback:TriagerPlayerIds`, or the
   comma-separated `Feedback:Triagers` for an environment variable). No page grants triage.

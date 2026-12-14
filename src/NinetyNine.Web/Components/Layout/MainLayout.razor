@@ -64,6 +64,15 @@
             <small>
                 NinetyNine &mdash; Pool scorekeeper. &copy; @DateTime.UtcNow.Year
             </small>
+            <AuthorizeView>
+                <Authorized>
+                    @* Flag the page that is showing. A link, so it reaches the
+                       board if the script has not loaded. *@
+                    <a class="nn-layout__feedback" href="feedback" data-nn-feedback-open data-enhance-nav="false">
+                        Feedback on this page
+                    </a>
+                </Authorized>
+            </AuthorizeView>
         </footer>
     </main>
 </div>

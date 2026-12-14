@@ -561,6 +561,10 @@ writes it to the VM's `.env` and the app reads it as `Feedback__Triagers`. It is
 not a secret. With it unset, feedback is stored but nobody is notified and nobody sees the
 queue. Change it and redeploy to change who triages.
 
+Feedback is a shared board: every signed-in player can read every item and its published
+replies. Set `Feedback__SharedBoard=false` on the container to make it private to the sender
+and the triagers again.
+
 An item flagged as "Score is wrong" or "Something broke" carries a snapshot of the moment (the
 game, the frame entry that had not been saved, script errors). Only a triager sees it and it
 is deleted after 30 days. Pictures attached to feedback are stored in the `feedback_files`

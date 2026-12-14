@@ -210,9 +210,9 @@ public class FeedbackServiceTests(MongoFixture fixture)
     // ── Who can read what ────────────────────────────────────────────────────
 
     [Fact]
-    public async Task AnotherPlayersItem_LooksExactlyLikeAMissingOne()
+    public async Task WithAPrivateBoard_AnotherPlayersItem_LooksExactlyLikeAMissingOne()
     {
-        var w = await Arrange();
+        var w = await Arrange(o => o.SharedBoard = false);
         await w.Service.SubmitAsync(w.Friend.PlayerId, Flag("mine"));
 
         var theirs = await w.Service.GetAsync(As(w.Stranger), 1);
@@ -220,11 +220,78 @@ public class FeedbackServiceTests(MongoFixture fixture)
 
         theirs.Success.Should().BeFalse();
         (theirs.ErrorCode, theirs.ErrorMessage).Should().Be((missing.ErrorCode, missing.ErrorMessage));
-
-        (await w.Service.AddNoteAsync(As(w.Stranger), 1, "hello", FeedbackNoteVisibility.Published)).ErrorCode.Should().Be("FeedbackNotFound");
-        (await w.Service.TransitionAsync(As(w.Stranger), 1, FeedbackStatus.Closed, FeedbackResolution.Withdrawn)).ErrorCode.Should().Be("FeedbackNotFound");
-        (await w.Service.ListMineAsync(w.Stranger.PlayerId)).Should().BeEmpty();
+        (await w.Service.ListReadableAsync(w.Stranger.PlayerId, includeClosed: true)).Should().BeEmpty();
         (await w.Service.ListAllAsync(As(w.Stranger), includeClosed: true)).ErrorCode.Should().Be("FeedbackForbidden");
+    }
+
+    [Fact]
+    public async Task OnTheSharedBoard_EveryPlayerCanRead_ButOnlyTheSubmitterAndTheOwnerCanWrite()
+    {
+        var w = await Arrange();
+        var other = new Player { DisplayName = "other", EmailAddress = "x@example.test" };
+        await w.Db.Players.InsertOneAsync(other);
+        await w.Db.Friendships.InsertOneAsync(Friendship.Create(w.Owner.PlayerId, other.PlayerId));
+        var game = await StartGame(w, w.Friend);
+
+        await w.Service.SubmitAsync(w.Friend.PlayerId, Flag("the 9 counted once", $"/games/{game.GameId}/play") with { CircuitState = "Connected" });
+        await w.Service.AddNoteAsync(As(w.Owner), 1, "edit path?", FeedbackNoteVisibility.Internal);
+        await w.Service.AddNoteAsync(As(w.Owner), 1, "send when fixed", FeedbackNoteVisibility.Draft);
+        await w.Service.AddNoteAsync(As(w.Owner), 1, "Thanks, looking.", FeedbackNoteVisibility.Published);
+        await w.Service.TransitionAsync(As(w.Owner), 1, FeedbackStatus.Accepted, workOrder: "Fix the 9 on edit");
+        await w.Service.AddAttachmentAsync(As(w.Friend), 1, Picture());
+
+        var view = (await w.Service.GetAsync(As(other), 1)).Value!;
+
+        // Reads: the words, the status, the published reply, the picture.
+        view.Item.Body.Should().Be("the 9 counted once");
+        view.Item.Status.Should().Be(FeedbackStatus.Accepted);
+        view.SubmitterName.Should().Be("friend");
+        view.Notes.Select(n => n.Body).Should().Equal("Thanks, looking.");
+        view.ReaderIsSubmitter.Should().BeFalse();
+        view.ReaderIsTriager.Should().BeFalse();
+        (await w.Service.OpenAttachmentAsync(As(other), 1, view.Item.Attachments[0].FileId)).Should().NotBeNull();
+
+        // Does not get: the snapshot, the task, the history, the game it came from, the device.
+        view.Diagnostic.Should().BeNull();
+        view.Item.HasDiagnostic.Should().BeFalse();
+        view.Item.WorkOrder.Should().BeNull();
+        view.Item.History.Should().BeEmpty();
+        view.Item.Context.GameId.Should().BeNull();
+        view.Item.Context.Viewport.Should().BeNull();
+        view.Item.Context.Route.Should().Be($"/games/{game.GameId}/play");
+
+        // The submitter keeps their own context, and never the triager's working fields.
+        var mine = (await w.Service.GetAsync(As(w.Friend), 1)).Value!.Item;
+        mine.Context.GameId.Should().Be(game.GameId);
+        mine.WorkOrder.Should().BeNull();
+
+        // Cannot write.
+        (await w.Service.AddNoteAsync(As(other), 1, "me too", FeedbackNoteVisibility.Published)).Success.Should().BeFalse();
+        (await w.Service.TransitionAsync(As(other), 1, FeedbackStatus.Closed, FeedbackResolution.Withdrawn)).Success.Should().BeFalse();
+        (await w.Service.AddAttachmentAsync(As(other), 1, Picture())).Success.Should().BeFalse();
+        (await w.Service.ListAllAsync(As(other), includeClosed: true)).ErrorCode.Should().Be("FeedbackForbidden");
+
+        (await w.Service.ListReadableAsync(other.PlayerId, includeClosed: false)).Select(i => i.Number).Should().Equal(1);
+    }
+
+    [Fact]
+    public async Task AQuarantinedItem_StaysOffTheSharedBoard_UntilTheOwnerReleasesIt()
+    {
+        var w = await Arrange();
+        await w.Service.SubmitAsync(w.Stranger.PlayerId, Flag("buy pills"));
+        await w.Service.AddAttachmentAsync(As(w.Stranger), 1, Picture());
+        var fileId = (await w.Service.GetAsync(As(w.Stranger), 1)).Value!.Item.Attachments[0].FileId;
+
+        (await w.Service.GetAsync(As(w.Friend), 1)).Success.Should().BeFalse("nobody but the sender and the owner sees it");
+        (await w.Service.OpenAttachmentAsync(As(w.Friend), 1, fileId)).Should().BeNull();
+        (await w.Service.ListReadableAsync(w.Friend.PlayerId, includeClosed: true)).Should().BeEmpty();
+        (await w.Service.ListReadableAsync(w.Stranger.PlayerId, includeClosed: true)).Should().ContainSingle("the sender still sees their own");
+        (await w.Service.ListReadableAsync(w.Owner.PlayerId, includeClosed: true)).Should().ContainSingle();
+
+        await w.Service.ReleaseQuarantineAsync(As(w.Owner), 1);
+
+        (await w.Service.GetAsync(As(w.Friend), 1)).Success.Should().BeTrue();
+        (await w.Service.OpenAttachmentAsync(As(w.Friend), 1, fileId)).Should().NotBeNull();
     }
 
     [Fact]
@@ -401,7 +468,7 @@ public class FeedbackServiceTests(MongoFixture fixture)
 
         var forPlayer = (await w.Service.GetAsync(As(w.Friend), 1)).Value!;
         forPlayer.Diagnostic.Should().BeNull("the snapshot is the triager's alone");
-        forPlayer.Item.HasDiagnostic.Should().BeTrue();
+        forPlayer.Item.HasDiagnostic.Should().BeFalse("a player is not even told one exists");
     }
 
     [Fact]
@@ -503,7 +570,7 @@ public class FeedbackServiceTests(MongoFixture fixture)
         System.Text.Encoding.ASCII.GetString(stored.ToArray()).Should().NotContain("PAYLOAD");
         stored.Length.Should().Be(picture.Bytes);
 
-        (await w.Service.OpenAttachmentAsync(As(w.Stranger), 1, picture.FileId)).Should().BeNull("not their item");
+        (await w.Service.OpenAttachmentAsync(As(w.Stranger), 1, picture.FileId)).Should().NotBeNull("the board is shared: the picture follows the item");
         (await w.Service.OpenAttachmentAsync(As(w.Friend), 1, "000000000000000000000000")).Should().BeNull("not a file of this item");
         (await w.Service.AddAttachmentAsync(As(w.Stranger), 1, Picture())).ErrorCode.Should().Be("FeedbackNotFound");
     }
@@ -652,7 +719,9 @@ public class FeedbackServiceTests(MongoFixture fixture)
         item.Item.Resolution.Should().Be(FeedbackResolution.Fixed);
         item.Item.Change!.FixedInVersion.Should().Be("9.9.9+abcdef1");
         item.Item.Change.FixCommit.Should().Be(ThisCommit);
-        item.Item.History[^1].Should().BeEquivalentTo(new { To = FeedbackStatus.Resolved, By = FeedbackActorKind.System, Commit = ThisCommit });
+        item.Item.History.Should().BeEmpty("the history is the triager's");
+        (await w.Service.GetAsync(As(w.Owner), 1)).Value!.Item.History[^1].Should().BeEquivalentTo(
+            new { To = FeedbackStatus.Resolved, By = FeedbackActorKind.System, Commit = ThisCommit });
         item.Item.Problem().Should().BeNull();
         item.Notes.Select(n => n.Body).Should().Equal("Fixed: the edit now re-checks the cap.");
 

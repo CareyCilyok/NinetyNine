@@ -1614,3 +1614,9 @@ h1[tabindex="-1"]:focus {
 
 .nn-feedback__about { margin: 0 0 var(--nn-space-1); }
 .nn-feedback__mine { margin: var(--nn-space-3) 0 0; font-size: 0.875rem; }
+
+.nn-layout__feedback { margin-left: var(--nn-space-3); font-size: var(--nn-text-sm); }
+
+.nn-fb__new > summary { list-style: none; cursor: pointer; }
+.nn-fb__new > summary::-webkit-details-marker { display: none; }
+.nn-fb__new[open] > summary { margin-bottom: var(--nn-space-4); }

@@ -163,17 +163,20 @@
         </NavLink>
     </li>
     <li class="nn-nav__item">
-        @* Opens the "Flag a problem" dialog for whatever page is showing
-           (wwwroot/js/feedback-capture.js). data-enhance-nav="false" keeps
-           Blazor's link interception out of the way; without JavaScript it is
-           an ordinary link to the Feedback page. *@
-        <a class="nn-nav__link" href="feedback" data-nn-feedback-open data-enhance-nav="false">
+        @* The feedback board: what everyone has sent and where it stands. To
+           flag the page you are on, use the "Feedback on this page" link in
+           the footer, the Feedback tab on a phone, or the button on the
+           scoring screen. *@
+        <NavLink class="nn-nav__link"
+                 href="feedback"
+                 Match="NavLinkMatch.Prefix"
+                 @onclick="HandleNavigate">
             <img src="icons/nn/feedback.svg"
                  alt=""
                  role="presentation"
                  class="nn-nav__icon" />
             <span class="nn-nav__label">Feedback</span>
-        </a>
+        </NavLink>
     </li>
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"

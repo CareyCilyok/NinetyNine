@@ -5,10 +5,12 @@
 @inject IFeedbackService Feedback
 @inject IHttpContextAccessor HttpContextAccessor
 @inject IPlayerRepository Players
+@inject Microsoft.Extensions.Options.IOptions<FeedbackOptions> Options
 
 @*
-    My feedback, and for a triager the whole queue. Static SSR: plain links and
-    form posts, so it works without a Blazor circuit.
+    The feedback board: everyone's feedback (or only the player's own when the
+    board is not shared), newest first, with who sent it and where it stands.
+    Static SSR: plain links and form posts, so it works without a Blazor circuit.
 *@
 
 <PageTitle>Feedback &mdash; NinetyNine</PageTitle>
@@ -21,8 +23,9 @@
         <div class="alert alert-danger" role="alert">@error</div>
     }
 
-    <section class="nn-fb__new" aria-labelledby="nn-fb-new-title">
-        <h2 id="nn-fb-new-title" class="nn-fb__heading">Tell us something</h2>
+    @* The list is what this page is for, so the form starts folded away. *@
+    <details class="nn-fb__new">
+        <summary class="btn btn-primary">Send feedback</summary>
         <form method="post" action="/api/feedback" class="nn-fb__form">
             <AntiforgeryToken />
             <input type="hidden" name="route" value="/feedback" />
@@ -40,113 +43,98 @@
             <textarea id="nn-fb-new-body" name="body" rows="4" maxlength="@FeedbackItem.MaxBodyLength" class="nn-fb__text"></textarea>
             <button type="submit" class="btn btn-primary">Send</button>
             <p class="text-muted small">
-                The site owner reads it, and may hand it to an AI coding assistant to help fix it.
-                Don&rsquo;t include passwords or anything private. Replies come here, in the app.
+                Other players can read it, and so can the site owner, who may hand it to an AI coding
+                assistant to help fix it. Don&rsquo;t include passwords or anything private. Replies
+                come here, in the app.
             </p>
         </form>
-    </section>
+    </details>
 
-    @if (_isTriager)
-    {
-        <section aria-labelledby="nn-fb-queue-title">
-            <h2 id="nn-fb-queue-title" class="nn-fb__heading">
-                Everyone&rsquo;s feedback
-                <span class="nn-fb__count">@_queue.Count</span>
-            </h2>
-            <p class="nn-fb__filter">
-                @if (All)
-                {
-                    <a href="/feedback">Hide closed</a>
-                }
-                else
-                {
-                    <a href="/feedback?all=true">Show closed too</a>
-                }
+    <section aria-labelledby="nn-fb-board-title">
+        <h2 id="nn-fb-board-title" class="nn-fb__heading">
+            @(_shared ? "Everyone\u2019s feedback" : "My feedback")
+            <span class="nn-fb__count">@_items.Count</span>
+        </h2>
+
+        <p class="nn-fb__filter">
+            @if (_shared)
+            {
+                <a href="@Link(mine: !Mine, all: All)">@(Mine ? "Show everyone\u2019s" : "Show only mine")</a>
+                <span aria-hidden="true"> &middot; </span>
+            }
+            <a href="@Link(mine: Mine, all: !All)">@(All ? "Hide closed" : "Show closed too")</a>
+        </p>
+
+        @if (_items.Count == 0)
+        {
+            <p class="text-muted">
+                Nothing here yet. Use the <strong>Feedback</strong> button on any page, or the form
+                above. On the scoring screen it is at the top right, and one tap saves it with
+                where you are.
             </p>
-            @if (_queue.Count == 0)
-            {
-                <p class="text-muted">Nothing here.</p>
-            }
-            else
-            {
-                <ul class="nn-fb__list" data-testid="feedback-queue">
-                    @foreach (var item in _queue)
-                    {
-                        <li>@Row(item, showSubmitter: true)</li>
-                    }
-                </ul>
-            }
-        </section>
-    }
-    else
-    {
-        <section aria-labelledby="nn-fb-mine-title">
-            <h2 id="nn-fb-mine-title" class="nn-fb__heading">My feedback</h2>
-            @if (_mine.Count == 0)
-            {
-                <p class="text-muted">
-                    Nothing yet. On the scoring screen, open the menu at the top right and
-                    choose <strong>Flag a problem</strong>: one tap saves it with where you are.
-                </p>
-            }
-            else
-            {
-                <ul class="nn-fb__list" data-testid="feedback-mine">
-                    @foreach (var item in _mine)
-                    {
-                        <li>@Row(item, showSubmitter: false)</li>
-                    }
-                </ul>
-            }
-        </section>
-    }
+        }
+        else
+        {
+            <ul class="nn-fb__list" data-testid="feedback-board">
+                @foreach (var item in _items)
+                {
+                    <li>@Row(item)</li>
+                }
+            </ul>
+        }
+    </section>
 </div>
 
 @code {
     [SupplyParameterFromQuery(Name = "e")] private string? Error { get; set; }
     [SupplyParameterFromQuery(Name = "all")] private bool All { get; set; }
+    [SupplyParameterFromQuery(Name = "mine")] private bool Mine { get; set; }
 
     private bool _isTriager;
-    private IReadOnlyList<FeedbackItem> _mine = [];
-    private IReadOnlyList<FeedbackItem> _queue = [];
+    private bool _shared;
+    private Guid _playerId;
+    private IReadOnlyList<FeedbackItem> _items = [];
     private readonly Dictionary<Guid, string> _names = [];
 
     protected override async Task OnInitializedAsync()
     {
         var claim = HttpContextAccessor.HttpContext?.User?.FindFirst(NinetyNine.Web.Auth.ClaimNames.PlayerId)?.Value;
-        if (!Guid.TryParse(claim, out var playerId)) return;
+        if (!Guid.TryParse(claim, out _playerId)) return;
 
-        _isTriager = Feedback.IsTriager(playerId);
-        if (_isTriager)
+        _isTriager = Feedback.IsTriager(_playerId);
+        _shared = _isTriager || Options.Value.SharedBoard;
+
+        var readable = await Feedback.ListReadableAsync(_playerId, includeClosed: All);
+        _items = Mine ? readable.Where(i => i.SubmitterId == _playerId).ToList() : readable;
+
+        foreach (var id in _items.Select(i => i.SubmitterId).Where(i => i != Guid.Empty).Distinct())
         {
-            var all = await Feedback.ListAllAsync(FeedbackActor.Player(playerId), includeClosed: All);
-            _queue = all.Value ?? [];
-            foreach (var id in _queue.Select(i => i.SubmitterId).Where(i => i != Guid.Empty).Distinct())
-            {
-                if (await Players.GetByIdAsync(id) is { } p) _names[id] = p.DisplayName;
-            }
-        }
-        else
-        {
-            _mine = await Feedback.ListMineAsync(playerId);
+            if (await Players.GetByIdAsync(id) is { } p) _names[id] = p.DisplayName;
         }
     }
 
-    private RenderFragment Row(FeedbackItem item, bool showSubmitter) => @<a class="nn-fb__row" href="/feedback/@item.Number">
+    private static string Link(bool mine, bool all) =>
+        (mine, all) switch
+        {
+            (true, true) => "/feedback?mine=true&all=true",
+            (true, false) => "/feedback?mine=true",
+            (false, true) => "/feedback?all=true",
+            _ => "/feedback",
+        };
+
+    private RenderFragment Row(FeedbackItem item) => @<a class="nn-fb__row" href="/feedback/@item.Number">
         <span class="nn-fb__number">@item.Number.ToString("000")</span>
         <span class="nn-fb__main">
             <span class="nn-fb__kind-name">@FeedbackLabels.For(item.Category)</span>
             <span class="nn-fb__excerpt">@Excerpt(item)</span>
-            @if (showSubmitter)
-            {
-                <span class="nn-fb__who">
-                    @(_names.GetValueOrDefault(item.SubmitterId, "(account removed)"))
-                    @if (item.Quarantined)
-                    {
-                        <span class="nn-fb__flag">unknown sender</span>
-                    }
-                </span>
-            }
+            <span class="nn-fb__who">
+                @(item.SubmitterId == _playerId ? "You" : _names.GetValueOrDefault(item.SubmitterId, "(account removed)"))
+                &middot; @item.CreatedAt.ToString("d MMM")
+                @if (item.Quarantined && _isTriager)
+                {
+                    <span class="nn-fb__flag">unknown sender</span>
+                }
+            </span>
         </span>
         <span class="nn-fb__status nn-fb__status--@item.Status.ToString().ToLowerInvariant()">@StatusText(item)</span>
     </a>;
@@ -156,8 +144,9 @@
             ? "No words yet"
             : item.Body.Length <= 90 ? item.Body : item.Body[..90] + "\u2026";
 
-    private static string StatusText(FeedbackItem item) =>
-        item.NeedsWords && item.Status == FeedbackStatus.New ? "Needs your words"
+    private string StatusText(FeedbackItem item) =>
+        item.NeedsWords && item.Status == FeedbackStatus.New && item.SubmitterId == _playerId ? "Needs your words"
         : item.Resolution is { } r && !item.IsOpen ? char.ToUpperInvariant(FeedbackLabels.For(r)[0]) + FeedbackLabels.For(r)[1..]
+        : item.Status == FeedbackStatus.NeedsInfo && item.SubmitterId != _playerId ? "Waiting on the sender"
         : FeedbackLabels.For(item.Status);
 }

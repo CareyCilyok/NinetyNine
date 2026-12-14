@@ -143,10 +143,83 @@ public sealed partial class FeedbackService(
         return ServiceResult<IReadOnlyList<FeedbackItem>>.Ok(await items.ListAllAsync(includeClosed, ct: ct));
     }
 
-    public async Task<ServiceResult<FeedbackView>> GetAsync(FeedbackActor actor, int number, CancellationToken ct = default)
+    public async Task<IReadOnlyList<FeedbackItem>> ListReadableAsync(
+        Guid playerId, bool includeClosed, CancellationToken ct = default)
+    {
+        if (IsTriager(playerId)) return await items.ListAllAsync(includeClosed, ct: ct);
+        if (!_options.SharedBoard)
+        {
+            var mine = await items.ListBySubmitterAsync(playerId, ct);
+            return includeClosed ? mine : mine.Where(i => i.Status != FeedbackStatus.Closed).ToList();
+        }
+
+        // A quarantined item is from someone the triagers do not know yet. It
+        // stays between that person and the triagers until it is released.
+        return (await items.ListAllAsync(includeClosed, ct: ct))
+            .Where(i => !i.Quarantined || i.SubmitterId == playerId)
+            .Select(i => ForPlayer(i, isSubmitter: i.SubmitterId == playerId))
+            .ToList();
+    }
+
+    /// <summary>
+    /// The copy of an item a player gets. What a triager wrote for themselves
+    /// (the task, the history, the hand-over record) is left out, and someone
+    /// who is not the submitter does not get the game or match it was raised
+    /// from, or the device details. Leaving these out here, not in a page,
+    /// means no page can show them by mistake.
+    /// </summary>
+    private static FeedbackItem ForPlayer(FeedbackItem item, bool isSubmitter) => new()
+    {
+        FeedbackId = item.FeedbackId,
+        Number = item.Number,
+        Category = item.Category,
+        Body = item.Body,
+        SubmitterId = item.SubmitterId,
+        CreatedAt = item.CreatedAt,
+        UpdatedAt = item.UpdatedAt,
+        Status = item.Status,
+        Resolution = item.Resolution,
+        ResolvedAt = item.ResolvedAt,
+        DuplicateOfNumber = item.DuplicateOfNumber,
+        Quarantined = item.Quarantined,
+        RowVersion = item.RowVersion,
+        HasDiagnostic = false,
+        Attachments = item.Attachments,
+        WorkOrder = null,
+        History = [],
+        Change = item.Change is { FixedInVersion: not null } fix
+            ? new FeedbackChange { FixedInVersion = fix.FixedInVersion, FixCommit = fix.FixCommit, DeployedAt = fix.DeployedAt }
+            : null,
+        Context = new FeedbackContext
+        {
+            Route = item.Context.Route,
+            AppVersion = isSubmitter ? item.Context.AppVersion : "",
+            GameId = isSubmitter ? item.Context.GameId : null,
+            MatchId = isSubmitter ? item.Context.MatchId : null,
+            Viewport = isSubmitter ? item.Context.Viewport : null,
+            FormFactor = isSubmitter ? item.Context.FormFactor : null,
+        },
+    };
+
+    /// <summary>
+    /// Loads an item for reading. Like <see cref="LoadForAsync"/>, but with a
+    /// shared board any player may read an item that is out of quarantine;
+    /// such a reader gets no kind, because they may not act on it.
+    /// </summary>
+    private async Task<(FeedbackItem? Item, FeedbackActorKind? Kind)> LoadForReadingAsync(
+        FeedbackActor actor, int number, CancellationToken ct)
     {
         var (item, kind) = await LoadForAsync(actor, number, ct);
-        if (item is null || kind is null)
+        if (item is not null || !_options.SharedBoard || actor.PlayerId is null || number < 1) return (item, kind);
+
+        var shared = await items.GetByNumberAsync(number, ct);
+        return shared is { Quarantined: false } ? (shared, null) : (null, null);
+    }
+
+    public async Task<ServiceResult<FeedbackView>> GetAsync(FeedbackActor actor, int number, CancellationToken ct = default)
+    {
+        var (item, kind) = await LoadForReadingAsync(actor, number, ct);
+        if (item is null)
             return ServiceResult<FeedbackView>.Fail("FeedbackNotFound", "That feedback item was not found.");
 
         var all = await notes.ListAsync(item.FeedbackId, ct);
@@ -159,7 +232,8 @@ public sealed partial class FeedbackService(
         var submitter = item.SubmitterId == Guid.Empty ? null : await players.GetByIdAsync(item.SubmitterId, ct);
 
         return ServiceResult<FeedbackView>.Ok(new FeedbackView(
-            item, visible, submitter?.DisplayName,
+            kind == FeedbackActorKind.Triager ? item : ForPlayer(item, isSubmitter: kind == FeedbackActorKind.Submitter),
+            visible, submitter?.DisplayName,
             ReaderIsTriager: kind == FeedbackActorKind.Triager,
             ReaderIsSubmitter: actor.PlayerId is { } id && id == item.SubmitterId)
         {
@@ -332,8 +406,9 @@ public sealed partial class FeedbackService(
     public async Task<FeedbackFile?> OpenAttachmentAsync(
         FeedbackActor actor, int number, string fileId, CancellationToken ct = default)
     {
-        var (item, kind) = await LoadForAsync(actor, number, ct);
-        if (item is null || kind is null) return null;
+        // Pictures follow the item: whoever may read the item may see them.
+        var (item, _) = await LoadForReadingAsync(actor, number, ct);
+        if (item is null) return null;
 
         // The id must belong to this item: an id alone opens nothing.
         var attachment = item.Attachments.FirstOrDefault(a => string.Equals(a.FileId, fileId, StringComparison.Ordinal));

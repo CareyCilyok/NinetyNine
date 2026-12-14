@@ -38,6 +38,16 @@ public sealed class FeedbackOptions
     /// </summary>
     public List<string> DevTriagerDisplayNames { get; set; } = [];
 
+    /// <summary>
+    /// When true (the default), feedback is a shared board: every signed-in
+    /// player can read every item, its pictures and its published replies,
+    /// except items still in quarantine. When false, a player sees only their
+    /// own. Either way the snapshot, internal notes, drafts and the task line
+    /// are the triagers' alone, and only the submitter and a triager can
+    /// write on an item.
+    /// </summary>
+    public bool SharedBoard { get; set; } = true;
+
     /// <summary>Most items one player may submit in an hour.</summary>
     public int MaxSubmissionsPerHour { get; set; } = 5;
 
@@ -133,10 +143,22 @@ public interface IFeedbackService
     /// <summary>The player's own items, newest first.</summary>
     Task<IReadOnlyList<FeedbackItem>> ListMineAsync(Guid playerId, CancellationToken ct = default);
 
+    /// <summary>
+    /// The items this player may read, newest first: with a shared board,
+    /// everyone's items that are out of quarantine plus the player's own;
+    /// otherwise only the player's own. A triager gets every item.
+    /// </summary>
+    Task<IReadOnlyList<FeedbackItem>> ListReadableAsync(Guid playerId, bool includeClosed, CancellationToken ct = default);
+
     /// <summary>Every item, newest first. Triagers only.</summary>
     Task<ServiceResult<IReadOnlyList<FeedbackItem>>> ListAllAsync(FeedbackActor actor, bool includeClosed, CancellationToken ct = default);
 
-    /// <summary>One item with the notes the caller may read: their own item, or any item for a triager.</summary>
+    /// <summary>
+    /// One item with the notes the caller may read. The submitter and a
+    /// triager always may; with a shared board so may any player, once the
+    /// item is out of quarantine. A reader who is neither gets the published
+    /// conversation only.
+    /// </summary>
     Task<ServiceResult<FeedbackView>> GetAsync(FeedbackActor actor, int number, CancellationToken ct = default);
 
     /// <summary>

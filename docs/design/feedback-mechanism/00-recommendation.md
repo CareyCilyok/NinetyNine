@@ -182,6 +182,16 @@ Decided while building phase 3:
 - **One sentence at the point of entry** says who reads feedback and that an AI coding
   assistant may be used.
 
+**After phase 3, by the owner's decision (2026-12-13): the board is shared.** The reviews
+recommended feedback private to the sender and the owner. The owner chose the MARK-H way
+instead: while the players are effectively helping with development, everyone seeing what has
+been reported and suggested is worth more. Every signed-in player can read every item, its
+pictures and its published replies; only the sender and the owner can write on one. What stays
+private is what the reviews most wanted private: the snapshot, internal notes, drafts, the task
+line, and anything still in quarantine (an item from someone the owner does not know is not
+shown to others until he releases it). `Feedback:SharedBoard=false` returns to the private
+board. The sentence at the point of entry now says other players can read what is sent.
+
 Not built, and not scheduled: GitHub Issues as the queue (it needs the security review's
 conditions first), pre-triage notes by an agent, and running the browser smoke test in CI.
 The confined session in step 3 of the procedure is described, not enforced by tooling.
