@@ -258,7 +258,10 @@ public class FeedbackServiceTests(MongoFixture fixture)
         view.Item.History.Should().BeEmpty();
         view.Item.Context.GameId.Should().BeNull();
         view.Item.Context.Viewport.Should().BeNull();
-        view.Item.Context.Route.Should().Be($"/games/{game.GameId}/play");
+        view.Item.Context.Route.Should().Be("/games/\u2026/play", "the page is shown without the id of the game");
+        view.Item.Context.Route.Should().NotContain(game.GameId.ToString());
+        (await w.Service.ListReadableAsync(other.PlayerId, includeClosed: false))
+            .Should().OnlyContain(i => !i.Context.Route!.Contains(game.GameId.ToString()));
 
         // The submitter keeps their own context, and never the triager's working fields.
         var mine = (await w.Service.GetAsync(As(w.Friend), 1)).Value!.Item;
@@ -292,6 +295,47 @@ public class FeedbackServiceTests(MongoFixture fixture)
 
         (await w.Service.GetAsync(As(w.Friend), 1)).Success.Should().BeTrue();
         (await w.Service.OpenAttachmentAsync(As(w.Friend), 1, fileId)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task AReleasedItem_GoesBackIntoQuarantine_WhenItsUnknownSenderAddsToIt()
+    {
+        var w = await Arrange();
+        await w.Service.SubmitAsync(w.Stranger.PlayerId, Flag("looks harmless"));
+        await w.Service.ReleaseQuarantineAsync(As(w.Owner), 1);
+        (await w.Service.GetAsync(As(w.Friend), 1)).Success.Should().BeTrue();
+
+        // Words added after the release.
+        (await w.Service.AddNoteAsync(As(w.Stranger), 1, "now the spam: http://evil.example", FeedbackNoteVisibility.Published)).Success.Should().BeTrue();
+        (await w.Service.GetAsync(As(w.Friend), 1)).Success.Should().BeFalse("the release vouched for the old content only");
+        (await w.Service.GetAsync(As(w.Owner), 1)).Value!.Notes.Should().ContainSingle("the owner still sees it, to decide again");
+
+        // A picture added after a second release.
+        await w.Service.ReleaseQuarantineAsync(As(w.Owner), 1);
+        (await w.Service.AddAttachmentAsync(As(w.Stranger), 1, Picture())).Success.Should().BeTrue();
+        (await w.Service.GetAsync(As(w.Friend), 1)).Success.Should().BeFalse();
+        (await w.Service.ListReadableAsync(w.Friend.PlayerId, includeClosed: true)).Should().BeEmpty();
+
+        // Even an item the owner accepted comes off the board; it stays accepted.
+        await w.Service.ReleaseQuarantineAsync(As(w.Owner), 1);
+        await w.Service.TransitionAsync(As(w.Owner), 1, FeedbackStatus.Accepted, workOrder: "Look at it");
+        await w.Service.AddNoteAsync(As(w.Stranger), 1, "more", FeedbackNoteVisibility.Published);
+        var item = (await w.Service.GetAsync(As(w.Owner), 1)).Value!.Item;
+        item.Quarantined.Should().BeTrue();
+        item.Status.Should().Be(FeedbackStatus.Accepted);
+        item.Problem().Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AKnownSendersItem_StaysOnTheBoard_WhenTheyAddToIt()
+    {
+        var w = await Arrange();
+        await w.Service.SubmitAsync(w.Friend.PlayerId, Flag("first"));
+
+        await w.Service.AddNoteAsync(As(w.Friend), 1, "and another thing", FeedbackNoteVisibility.Published);
+        await w.Service.AddAttachmentAsync(As(w.Friend), 1, Picture());
+
+        (await w.Service.GetAsync(As(w.Stranger), 1)).Success.Should().BeTrue();
     }
 
     [Fact]

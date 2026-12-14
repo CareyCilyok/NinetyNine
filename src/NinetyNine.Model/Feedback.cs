@@ -129,9 +129,14 @@ public sealed class FeedbackItem
     public int? DuplicateOfNumber { get; set; }
 
     /// <summary>
-    /// True when the submitter was not someone a triager knows (not a triager,
-    /// not a triager's friend) at submit time. A quarantined item raises no
-    /// notification and cannot be accepted until a triager releases it.
+    /// True while the item is held back because its sender is not someone a
+    /// triager knows (not a triager, not a triager's friend). A quarantined
+    /// item is not shown to other players, raises no notification, and cannot
+    /// be accepted until a triager releases it. Set when the item is
+    /// submitted, and again whenever such a sender adds words or a picture
+    /// to an item that had been released, including one already accepted:
+    /// the rule against accepting a quarantined item is in
+    /// <see cref="FeedbackTransitions"/>, not an invariant of the item.
     /// </summary>
     public bool Quarantined { get; set; }
 
@@ -189,7 +194,6 @@ public sealed class FeedbackItem
         if ((Resolution == FeedbackResolution.Duplicate) != (DuplicateOfNumber is not null))
             return "DuplicateOfNumber is set exactly when the resolution is Duplicate.";
         if (DuplicateOfNumber == Number) return "An item cannot duplicate itself.";
-        if (Status == FeedbackStatus.Accepted && Quarantined) return "A quarantined item cannot be accepted.";
         if (Status == FeedbackStatus.Accepted && string.IsNullOrWhiteSpace(WorkOrder))
             return "An accepted item needs the task written by the triager.";
         if (WorkOrder is { Length: > MaxWorkOrderLength }) return $"The task is longer than {MaxWorkOrderLength} characters.";

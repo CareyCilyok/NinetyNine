@@ -159,7 +159,8 @@ public class FeedbackTests
             .Problem().Should().Contain("DuplicateOfNumber");
         new FeedbackItem { Number = 1, Status = FeedbackStatus.Resolved, Resolution = FeedbackResolution.Duplicate, DuplicateOfNumber = 1 }
             .Problem().Should().Contain("itself");
-        new FeedbackItem { Number = 1, Status = FeedbackStatus.Accepted, Quarantined = true, WorkOrder = "x" }.Problem().Should().NotBeNull();
+        new FeedbackItem { Number = 1, Status = FeedbackStatus.Accepted, Quarantined = true, WorkOrder = "x" }.Problem().Should().BeNull(
+            "an accepted item can be taken back off the board when its unknown sender adds to it");
         new FeedbackItem { Number = 1, Status = FeedbackStatus.Accepted }.Problem().Should().Contain("task");
         new FeedbackItem { Number = 1, Status = FeedbackStatus.Accepted, WorkOrder = "Fix the total" }.Problem().Should().BeNull();
         new FeedbackItem { Number = 1, Change = new FeedbackChange { FixedInVersion = "1.0.0" } }.Problem().Should().Contain("fixed");

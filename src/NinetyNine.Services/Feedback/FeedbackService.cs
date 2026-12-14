@@ -192,7 +192,8 @@ public sealed partial class FeedbackService(
             : null,
         Context = new FeedbackContext
         {
-            Route = item.Context.Route,
+            // The page, without the id of the game or match it names.
+            Route = isSubmitter ? item.Context.Route : IdSegment().Replace(item.Context.Route ?? "", "/\u2026"),
             AppVersion = isSubmitter ? item.Context.AppVersion : "",
             GameId = isSubmitter ? item.Context.GameId : null,
             MatchId = isSubmitter ? item.Context.MatchId : null,
@@ -379,6 +380,14 @@ public sealed partial class FeedbackService(
         var fileId = await files.UploadAsync(
             stored, picture.ContentType, $"feedback_{item.Number:000}_{Guid.NewGuid():N}{picture.Extension}", ct);
 
+        // As with words: a picture added by a sender the triagers do not know
+        // takes a released item back off the shared board.
+        if (kind == FeedbackActorKind.Submitter && !item.Quarantined
+            && !await IsKnownToATriagerAsync(item.SubmitterId, ct))
+        {
+            item.Quarantined = true;
+        }
+
         item.Attachments.Add(new FeedbackAttachment
         {
             FileId = fileId,
@@ -445,12 +454,35 @@ public sealed partial class FeedbackService(
 
         var bySubmitter = actor.PlayerId is { } id && id == item.SubmitterId;
 
+        // Releasing an item vouched for what it said then, not for whatever
+        // its sender adds later. New words from someone the triagers still
+        // do not know take the item off the shared board until it is looked at again.
+        var requarantine = bySubmitter && kind == FeedbackActorKind.Submitter && !item.Quarantined
+                           && !await IsKnownToATriagerAsync(item.SubmitterId, ct);
+
         // The first words on an item flagged with one tap are the item itself.
         if (bySubmitter && visibility == FeedbackNoteVisibility.Published && string.IsNullOrWhiteSpace(item.Body))
         {
             item.Body = text;
+            if (requarantine) item.Quarantined = true;
             if (!await items.TryUpdateAsync(item, item.RowVersion, ct))
                 return ServiceResult.Fail("FeedbackStaleVersion", "This item changed while you were writing. Reload and try again.");
+        }
+        else if (requarantine)
+        {
+            // Hide the item first: if this fails, the new note is never written.
+            item.Quarantined = true;
+            if (!await items.TryUpdateAsync(item, item.RowVersion, ct))
+                return ServiceResult.Fail("FeedbackStaleVersion", "This item changed while you were writing. Reload and try again.");
+
+            await notes.AddAsync(new FeedbackNote
+            {
+                FeedbackId = item.FeedbackId,
+                AuthorKind = FeedbackActorKind.Submitter,
+                AuthorPlayerId = actor.PlayerId,
+                Visibility = visibility,
+                Body = text,
+            }, ct);
         }
         else
         {
@@ -900,6 +932,10 @@ public sealed partial class FeedbackService(
 
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex BlankRuns();
+
+    // A path segment that is an id (a GUID, with or without dashes).
+    [GeneratedRegex(@"/[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}(?=/|$)")]
+    private static partial Regex IdSegment();
 
     [GeneratedRegex(@"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")]
     private static partial Regex EmailPattern();
