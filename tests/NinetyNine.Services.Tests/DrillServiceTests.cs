@@ -109,6 +109,55 @@ public class DrillServiceTests(MongoFixture fixture)
     }
 
     [Fact]
+    public async Task TheRunoutLadder_CarriesOn_WhereItStopped_OnThatSizeOfTable()
+    {
+        async Task<DrillView> Ladder(TableSize size, int? level = null)
+        {
+            var result = await _service.StartAsync(_me, new StartDrillRequest
+            {
+                DrillId = "runout-ladder",
+                Table = new TableSpec { Size = size },
+                StartLevel = level,
+            });
+            result.Success.Should().BeTrue(result.ErrorMessage);
+            return result.Value!;
+        }
+
+        (await Ladder(TableSize.NineFoot)).State.Score.Should().Be(1, "a new player starts at the bottom");
+        var view = await Shoot(await Ladder(TableSize.NineFoot, level: 5), "x.xx");
+        view.State.Score.Should().Be(6);
+        (await _service.FinishAsync(_me, view.Session.DrillSessionId)).Success.Should().BeTrue();
+
+        (await Ladder(TableSize.NineFoot)).State.Score.Should().Be(6);
+        (await Ladder(TableSize.SevenFoot)).State.Score.Should().Be(1, "another size is another ladder");
+
+        var progress = (await _service.GetProgressAsync(_me)).Single();
+        progress.Results.Should().Equal([6.0], "stopping is how a ladder ends, so it counts");
+        progress.Steps[4].Tries.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task TheRunoutLadder_ChecksTheLevelAndTheBallsLeft()
+    {
+        foreach (var level in new[] { 0, 15 })
+            (await _service.StartAsync(_me, new StartDrillRequest
+            {
+                DrillId = "runout-ladder",
+                Table = new TableSpec(),
+                StartLevel = level,
+            })).ErrorCode.Should().Be("BadLevel");
+
+        var view = await Start("runout-ladder");
+        var id = view.Session.DrillSessionId;
+        foreach (var left in new[] { 0, 4 })
+            (await _service.RecordAsync(_me, id, view.Session.Version, false, ballsLeft: left))
+                .ErrorCode.Should().Be("BadBallsLeft", "level 1 has three balls");
+        view = (await _service.RecordAsync(_me, id, view.Session.Version, false, ballsLeft: 3)).Value!;
+        view = (await _service.RecordAsync(_me, id, view.Session.Version, true, ballsLeft: 2)).Value!;
+        (await _service.GetAsync(_me, id)).Value!.Session.Shots.Select(s => s.BallsLeft).Should().Equal(3, null);
+    }
+
+    [Fact]
     public async Task StoppingHalfWay_KeepsTheShots_ButNotTheScore()
     {
         var view = await Shoot(await Start(), "xx.");

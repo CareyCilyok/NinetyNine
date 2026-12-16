@@ -233,3 +233,17 @@ think the rules say. Among them:
   APA's handicap scoring is a different system and is not planned.
 - Snooker and three-cushion stay declared and unplayable. They are not pocket billiards in this sense
   and were not designed for, although snooker's points to the opponent would fit.
+
+## 12. The runout ladder (2026-12-16)
+
+Fourteen levels designed from scratch by the `poolplayer` agent, because Billiard University's table has no
+reuse terms. All of it is judgement and needs players to check it.
+
+- **Unsure of the order:** 5 and 6, 9 and 10, 12 and 13. On a 7-foot table the fifteen-ball levels play
+  harder than their place suggests. Run rates by level will show it: a level that is easier than the one
+  before it is in the wrong place. Reordering needs a new `Drill.Version`.
+- **Moving up takes two of the last three**, which already covers two in a row. **Moving down takes three
+  misses in a row.** With those rules a player settles where they run about 35% of racks (worked out, not
+  measured), so the ladder flatters a little. It is a place to practice, not a rating.
+- **Balls left** on a miss is one tap: the number is the button. Early misses point to shot making or
+  break-outs, late ones to position and pattern.

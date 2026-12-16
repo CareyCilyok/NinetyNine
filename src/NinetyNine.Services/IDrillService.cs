@@ -11,13 +11,19 @@ public sealed record StartDrillRequest
     /// <summary>For the player's own shot: what to call it, and how many.</summary>
     public string? ShotName { get; init; }
     public int? Shots { get; init; }
+
+    /// <summary>
+    /// Runout ladder: the level to begin at. Null carries on from the last
+    /// session on this size of table, or begins at the bottom.
+    /// </summary>
+    public int? StartLevel { get; init; }
 }
 
 /// <summary>A session with the drill it was shot under and where it stands.</summary>
 public sealed record DrillView(DrillSession Session, Drill Drill, DrillState State)
 {
     /// <summary>Stopped before the score meant anything, so it is left out of averages.</summary>
-    public bool IsPartial => !State.IsOver && !State.IsSettled;
+    public bool IsPartial => Drill.Kind != DrillKind.Runout && !State.IsOver && !State.IsSettled;
 
     /// <summary>The score, or the percentage made for a player's own shot, whose length can vary.</summary>
     public double Result => Drill.IsOwnShot
@@ -57,7 +63,8 @@ public interface IDrillService
     /// looking at: <c>SessionMovedOn</c> means it has changed since.
     /// </summary>
     Task<ServiceResult<DrillView>> RecordAsync(
-        Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, CancellationToken ct = default);
+        Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, int? ballsLeft = null,
+        CancellationToken ct = default);
 
     /// <summary>Takes back the last shot, reopening a finished session.</summary>
     Task<ServiceResult<DrillView>> UndoAsync(Guid callerId, Guid sessionId, long version, CancellationToken ct = default);

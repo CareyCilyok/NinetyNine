@@ -18,6 +18,7 @@ public static class DrillText
     public static string Next(DrillView view)
     {
         var state = view.State;
+        if (view.Drill.Kind == DrillKind.Runout) return NextRack(view);
         if (view.Drill.Kind != DrillKind.Ladder)
             return view.Drill.Targets.Count > 0 ? state.Steps[state.Step].Label : $"{state.Made} made so far";
 
@@ -27,10 +28,32 @@ public static class DrillText
         return $"Position {at}. {up}, {down}.";
     }
 
+    /// <summary>What moved, and what the next rack can do.</summary>
+    private static string NextRack(DrillView view)
+    {
+        var state = view.State;
+        var level = state.Step + 1;
+        var here = state.AtThisLevel ?? [];
+        var news = state.Moved switch { > 0 => $"Up to level {level}. ", < 0 => $"Down to level {level}. ", _ => "" };
+
+        // Asking the scorer keeps these words and the rule from drifting apart.
+        int After(bool made) => DrillScorer.Score(view.Drill, view.Session.PlannedShots + 1,
+            [.. view.Session.Shots, new DrillShot { Made = made }], view.Session.StartLevel ?? 1).Moved;
+        if (After(true) > 0) return $"{news}Run this one and go up.";
+        if (After(false) < 0) return $"{news}Miss this one and go down.";
+        if (here.Count == 0 && news.Length > 0) return news.TrimEnd();
+        return level == view.Drill.Levels.Count ? "This is the top level." : "Run two out of three to go up.";
+    }
+
+    /// <summary>"The rack, the order" of a level, in a line.</summary>
+    public static string Level(RunoutLevel level) =>
+        $"{level.Rack}. {level.Order}{(level.ExtraBallInHand > 0 ? ", with a spare ball in hand" : "")}.";
+
     /// <summary>The score at the end, such as "7 out of 10".</summary>
     public static string Score(DrillView view)
     {
         var state = view.State;
+        if (view.Drill.Kind == DrillKind.Runout) return $"Level {state.Score}, ran {state.Made} of {state.ShotsTaken}";
         if (view.Drill.IsOwnShot) return $"{state.Made} of {state.ShotsTaken} made";
         return view.IsPartial
             ? $"Stopped after {state.ShotsTaken} of {view.Session.PlannedShots}"
@@ -40,6 +63,8 @@ public static class DrillText
     /// <summary>"3 missed, 2 out of position", or null when nothing was missed.</summary>
     public static string? Misses(Drill drill, DrillStep step)
     {
+        if (step.LeftCount > 0)
+            return $"{((double)step.LeftTotal / step.LeftCount).ToString("0.#", CultureInfo.InvariantCulture)} left on average when you missed";
         if (!drill.NeedsPosition || step.Tries == step.Made) return null;
         var parts = new List<string>();
         if (step.MissedPot > 0) parts.Add($"{step.MissedPot} missed");

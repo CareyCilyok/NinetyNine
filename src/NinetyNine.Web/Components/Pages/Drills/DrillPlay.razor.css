@@ -66,3 +66,29 @@
     font-weight: 600;
     color: var(--nn-text-primary);
 }
+
+.nn-shoot__level {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--nn-text-primary);
+}
+
+.nn-shoot__ask {
+    margin: 0;
+    text-align: center;
+    color: var(--nn-text-secondary);
+}
+
+.nn-shoot__left {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--nn-space-2);
+}
+
+.nn-shoot__left .nn-play__secondary {
+    min-width: 0;
+    padding-inline: 0;
+    font-family: var(--nn-font-mono);
+    font-size: 1.125rem;
+}

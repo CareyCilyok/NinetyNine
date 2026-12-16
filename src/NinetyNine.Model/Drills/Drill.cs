@@ -11,6 +11,12 @@ public enum DrillKind
 
     /// <summary>A fixed number of shots, one point for each one made.</summary>
     Count = 1,
+
+    /// <summary>
+    /// Racks to run, at a level that moves with the results and carries over
+    /// to the next session. Each <see cref="DrillShot"/> is a whole rack.
+    /// </summary>
+    Runout = 2,
 }
 
 /// <summary>What went wrong. Stored by name: append, never rename.</summary>
@@ -35,8 +41,18 @@ public sealed record DrillShot
     /// <summary>Why it missed, in drills where the cue ball has a target too.</summary>
     public DrillMiss? Miss { get; init; }
 
+    /// <summary>Runout ladder: how many balls were left when the run ended, if the player said.</summary>
+    public int? BallsLeft { get; init; }
+
     public DateTime At { get; init; } = DateTime.UtcNow;
 }
+
+/// <summary>One level of a runout ladder.</summary>
+/// <param name="Balls">How many balls have to be run.</param>
+/// <param name="Rack">What to rack.</param>
+/// <param name="Order">What order they go in.</param>
+/// <param name="ExtraBallInHand">Times the cue ball may be picked up again, after the one that follows the break.</param>
+public sealed record RunoutLevel(int Balls, string Rack, string Order, int ExtraBallInHand);
 
 /// <summary>
 /// A drill. Any change that affects a score needs a new
@@ -61,6 +77,9 @@ public sealed record Drill
     /// <summary>Targets shot in order, the same number of times each. Empty when every shot is the same.</summary>
     public IReadOnlyList<string> Targets { get; init; } = [];
 
+    /// <summary>The levels of a <see cref="DrillKind.Runout"/>, easiest first.</summary>
+    public IReadOnlyList<RunoutLevel> Levels { get; init; } = [];
+
     /// <summary>The cue ball has to finish somewhere, so a miss has two kinds.</summary>
     public bool NeedsPosition { get; init; }
 
@@ -73,10 +92,18 @@ public sealed record Drill
     /// <summary>Where the exact layout is. We link to it and never copy it.</summary>
     public string? LayoutUrl { get; init; }
 
+    /// <summary>Where the idea came from, when the drill itself is ours.</summary>
+    public string? IdeaUrl { get; init; }
+
     /// <summary>The player names the shot and picks how many.</summary>
     public bool IsOwnShot { get; init; }
 
-    public int MaxScore => Kind == DrillKind.Ladder ? DrillScorer.LadderCap : Shots;
+    public int MaxScore => Kind switch
+    {
+        DrillKind.Ladder => DrillScorer.LadderCap,
+        DrillKind.Runout => Levels.Count,
+        _ => Shots,
+    };
 }
 
 /// <summary>The drills on offer.</summary>
@@ -139,6 +166,33 @@ public static class DrillCatalog
             Summary = "Make the same shot into the corner every time, and leave the cue ball on each of five targets. Four tries at each, any route you like.",
             Success = "The ball goes in and the cue ball finishes on the target or touching it.",
             LayoutUrl = Sheet + "8",
+        },
+        new()
+        {
+            // The idea is Billiard University's. The levels are not: the
+            // poolplayer agent made them up from scratch on 2026-12-16, and
+            // the order of 5 and 6, 9 and 10, and 12 and 13 is a guess.
+            Id = "runout-ladder", Name = "Runout ladder", Kind = DrillKind.Runout, Shots = 100,
+            Summary = "Break, take ball in hand, and run the balls for your level. Run two out of three and you move up. Miss three in a row and you move down.",
+            Success = "Every ball for your level goes down without a miss or a foul.",
+            IdeaUrl = "https://billiarduniversity.org/testing/exams/",
+            Levels =
+            [
+                new(3, "1, 2 and 3 in a small triangle", "Any order", 1),
+                new(3, "1, 2 and 3 in a small triangle", "Any order", 0),
+                new(6, "1 to 6 in three rows", "Any order", 1),
+                new(6, "1 to 6 in three rows", "Any order", 0),
+                new(6, "1 to 6 in three rows", "Lowest ball first", 0),
+                new(10, "1 to 10 in four rows", "Any order", 1),
+                new(10, "1 to 10 in four rows", "Any order", 0),
+                new(8, "A full 8-ball rack", "Solids or stripes, then the 8", 1),
+                new(8, "A full 8-ball rack", "Solids or stripes, then the 8", 0),
+                new(9, "A 9-ball rack", "Lowest ball first", 1),
+                new(9, "A 9-ball rack", "Lowest ball first", 0),
+                new(10, "A 10-ball rack", "Lowest ball first", 0),
+                new(15, "All fifteen", "Any order", 0),
+                new(15, "All fifteen", "Lowest ball first", 0),
+            ],
         },
         new()
         {

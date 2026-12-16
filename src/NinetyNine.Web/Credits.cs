@@ -71,7 +71,7 @@ public static class Credits
             [
                 new("Billiard University exams, score sheets and ratings",
                     "Dr. Dave Alciatore, Randy Russell and Billiard University", "https://billiarduniversity.org/testing/exams/",
-                    "The shot drills: what each one is, its layout and how it is scored. The descriptions here are ours"),
+                    "The shot drills: what each one is, its layout and how it is scored. Also the idea of a runout ladder, though the levels here are our own. The descriptions are ours"),
                 new("Dr. Dave Pool Info", "Dr. Dave Alciatore, Colorado State University", "https://drdavepoolinfo.com/",
                     "The starting point for the whole idea. Go there for far more than this app will ever cover"),
                 new("JP's BU Challenge", "jphilp.com", "https://jphilp.com/bu-challenge/",

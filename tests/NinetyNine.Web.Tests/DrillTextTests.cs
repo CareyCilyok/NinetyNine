@@ -27,6 +27,39 @@ public class DrillTextTests
     public void TheNextShot_IsExplained(string drill, string shots, string expected) =>
         DrillText.Next(View(drill, shots)).Should().Be(expected);
 
+    [Theory]
+    [InlineData("", 5, "Run two out of three to go up.")]
+    [InlineData("x", 5, "Run this one and go up.")]
+    [InlineData("x.", 5, "Run this one and go up.")]
+    [InlineData("xx", 5, "Up to level 6.")]
+    [InlineData("..", 5, "Miss this one and go down.")]
+    [InlineData("...", 5, "Down to level 4.")]
+    [InlineData("..", 1, "Run two out of three to go up.")]
+    [InlineData("", 14, "This is the top level.")]
+    public void TheNextRack_IsExplained(string racks, int level, string expected)
+    {
+        var drill = DrillCatalog.Find("runout-ladder")!;
+        var session = new DrillSession
+        {
+            PlannedShots = drill.Shots,
+            StartLevel = level,
+            Shots = [.. racks.Select(c => new DrillShot { Made = c == 'x' })],
+        };
+        var view = new DrillView(session, drill, DrillScorer.Score(drill, drill.Shots, session.Shots, level));
+        DrillText.Next(view).Should().Be(expected);
+        view.IsPartial.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ALevel_IsSaidInOneLine()
+    {
+        var levels = DrillCatalog.Find("runout-ladder")!.Levels;
+        DrillText.Level(levels[4]).Should().Be("1 to 6 in three rows. Lowest ball first.");
+        DrillText.Level(levels[7]).Should().Be("A full 8-ball rack. Solids or stripes, then the 8, with a spare ball in hand.");
+        DrillText.Misses(DrillCatalog.Find("runout-ladder")!, new DrillStep("Level 5", 5, 2, 3, 0, 5, 2))
+            .Should().Be("2.5 left on average when you missed");
+    }
+
     [Fact]
     public void Results_SayWhatTheyAre()
     {

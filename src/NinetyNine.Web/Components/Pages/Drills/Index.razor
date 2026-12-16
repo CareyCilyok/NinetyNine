@@ -20,7 +20,7 @@
                     <li>
                         <a href="/drills/play/@view.Session.DrillSessionId">
                             <span class="nn-drills__name">@DrillText.Name(view.Drill, view.Session.ShotName)</span>
-                            <span class="nn-drills__hint">@view.State.ShotsTaken of @view.Session.PlannedShots shots, @TableSizes.Label(view.Session.Table.Size)</span>
+                            <span class="nn-drills__hint">@(view.Drill.Kind == DrillKind.Runout ? $"Level {view.State.Score}" : $"{view.State.ShotsTaken} of {view.Session.PlannedShots} shots"), @TableSizes.Label(view.Session.Table.Size)</span>
                         </a>
                     </li>
                 }
@@ -40,7 +40,7 @@
                         {
                             <span class="nn-drills__hint">
                                 @(p.ShotName is null ? "" : $"{p.ShotName}, ")@TableSizes.Label(p.Size):
-                                @(p.Results.Count == 0 ? "not finished yet" : $"last {DrillText.Result(drill, p.Results[0])}, best {DrillText.Result(drill, p.Best!.Value)}")
+                                @(p.Results.Count == 0 ? "not finished yet" : drill.Kind == DrillKind.Runout ? $"level {DrillText.Result(drill, p.Results[0])}, highest {DrillText.Result(drill, p.Best!.Value)}" : $"last {DrillText.Result(drill, p.Results[0])}, best {DrillText.Result(drill, p.Best!.Value)}")
                             </span>
                         }
                     </a>

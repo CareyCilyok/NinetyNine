@@ -32,6 +32,14 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
                 return Fail("BadShotCount", $"Pick from 1 to {DrillSession.MaxOwnShots} shots.");
         }
 
+        int? level = null;
+        if (drill.Kind == DrillKind.Runout)
+        {
+            level = request.StartLevel ?? await LastLevelAsync(callerId, drill, request.Table.Size, ct) ?? 1;
+            if (level < 1 || level > drill.Levels.Count)
+                return Fail("BadLevel", $"Pick a level from 1 to {drill.Levels.Count}.");
+        }
+
         var session = new DrillSession
         {
             PlayerId = callerId,
@@ -40,6 +48,7 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
             ShotName = name,
             Table = request.Table,
             PlannedShots = shots,
+            StartLevel = level,
         };
         await sessions.CreateAsync(session, ct);
         return ServiceResult<DrillView>.Ok(View(session)!);
@@ -50,16 +59,22 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
         await FindAsync(callerId, sessionId, ct) is { } view ? ServiceResult<DrillView>.Ok(view) : NotFound();
 
     public async Task<ServiceResult<DrillView>> RecordAsync(
-        Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, CancellationToken ct = default)
+        Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, int? ballsLeft = null,
+        CancellationToken ct = default)
     {
         if (await FindAsync(callerId, sessionId, ct) is not { } view) return NotFound();
         var session = view.Session;
         if (session.Status != SessionStatus.InProgress || session.Version != version) return MovedOn();
 
+        if (made || view.Drill.Kind != DrillKind.Runout) ballsLeft = null;
+        if (ballsLeft is { } left && (left < 1 || left > view.Drill.Levels[view.State.Step].Balls))
+            return Fail("BadBallsLeft", "That is more balls than this level has.");
+
         session.Shots.Add(new DrillShot
         {
             Made = made,
             Miss = made || !view.Drill.NeedsPosition ? null : miss,
+            BallsLeft = ballsLeft,
             At = DateTime.UtcNow,
         });
         if (session.Shots.Count >= session.PlannedShots) Complete(session);
@@ -127,7 +142,9 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
             recent.Sum(v => v.State.Steps[i].Tries),
             recent.Sum(v => v.State.Steps[i].Made),
             recent.Sum(v => v.State.Steps[i].MissedPot),
-            recent.Sum(v => v.State.Steps[i].MissedPosition)));
+            recent.Sum(v => v.State.Steps[i].MissedPosition),
+            recent.Sum(v => v.State.Steps[i].LeftTotal),
+            recent.Sum(v => v.State.Steps[i].LeftCount)));
 
         return new DrillProgress(
             latest.Drill, latest.Session.ShotName, latest.Session.Table.Size, results,
@@ -135,6 +152,11 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
             results.Count < IDrillService.AverageOver ? null : results.Take(IDrillService.AverageOver).Average(),
             [.. steps], latest.Session.StartedAt);
     }
+
+    private async Task<int?> LastLevelAsync(Guid callerId, Drill drill, TableSize size, CancellationToken ct) =>
+        (await ViewsAsync(callerId, ct)).FirstOrDefault(v =>
+            v.Drill.Id == drill.Id && v.Drill.Version == drill.Version
+            && v.Session.Table.Size == size && v.State.ShotsTaken > 0)?.State.Score;
 
     private static void Complete(DrillSession session)
     {
@@ -154,7 +176,7 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
     /// <summary>Null when the drill has left the catalog, which the catalog's rules forbid.</summary>
     private static DrillView? View(DrillSession session) =>
         DrillCatalog.Find(session.DrillId, session.DrillVersion) is { } drill
-            ? new DrillView(session, drill, DrillScorer.Score(drill, session.PlannedShots, session.Shots))
+            ? new DrillView(session, drill, DrillScorer.Score(drill, session.PlannedShots, session.Shots, session.StartLevel ?? 1))
             : null;
 
     private static ServiceResult<DrillView> Fail(string code, string message) => ServiceResult<DrillView>.Fail(code, message);

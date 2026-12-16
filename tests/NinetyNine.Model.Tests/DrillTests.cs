@@ -92,6 +92,66 @@ public class DrillTests
         Score(own, "x.x", planned: 3).Score.Should().Be(2);
     }
 
+    // ── Runout ladder ────────────────────────────────────────────────────────
+
+    private static Drill Runouts => DrillCatalog.Find("runout-ladder")!;
+
+    private static DrillState Racks(string racks, int from = 5) => DrillScorer.Score(
+        Runouts, Runouts.Shots, [.. racks.Select(c => new DrillShot { Made = c == 'x' })], from);
+
+    [Theory]
+    [InlineData("", 5)]
+    [InlineData("x", 5)]
+    [InlineData("xx", 6)]           // two in a row
+    [InlineData("x.x", 6)]          // two of three
+    [InlineData(".x.x", 6)]         // the three slide along
+    [InlineData("x..x", 5)]         // two of four is not enough
+    [InlineData("x..xx", 6)]
+    [InlineData("...", 4)]
+    [InlineData("..x..", 5)]        // the run broke the streak
+    [InlineData("x...", 4)]
+    [InlineData("xx..", 6)]         // the count starts again at the new level
+    [InlineData("xx...", 5)]
+    [InlineData("xxxx", 7)]
+    public void ARunoutLadder_MovesOnTwoOfThree_AndThreeMisses(string racks, int level) =>
+        Racks(racks).Score.Should().Be(level);
+
+    [Fact]
+    public void ARunoutLadder_StopsAtEachEnd()
+    {
+        Racks("......", from: 1).Score.Should().Be(1);
+        Racks("...", from: 1).Moved.Should().Be(0);
+        Racks("xxxx", from: 14).Score.Should().Be(14);
+        Racks("xx", from: 5).Moved.Should().Be(1);
+        Racks("xx.", from: 5).Moved.Should().Be(0, "only the last rack can have moved it");
+        Racks("xx.", from: 5).AtThisLevel.Should().Equal(false);
+    }
+
+    [Fact]
+    public void ARunoutLadder_CountsByLevel_AndAveragesWhatWasLeft()
+    {
+        var state = DrillScorer.Score(Runouts, 100,
+        [
+            new DrillShot { BallsLeft = 4 }, new DrillShot { Made = true }, new DrillShot { BallsLeft = 1 },
+            new DrillShot(), new DrillShot { Made = true },
+        ], startLevel: 3);
+        state.Steps[2].Should().Be(new DrillStep("Level 3", 5, 2, 3, 0, LeftTotal: 5, LeftCount: 2));
+    }
+
+    [Fact]
+    public void EveryLevel_IsHarderInOneWay_OrIsANewRack()
+    {
+        Runouts.Levels.Should().HaveCount(14).And.OnlyHaveUniqueItems();
+        foreach (var (before, after) in Runouts.Levels.Zip(Runouts.Levels.Skip(1)))
+        {
+            if (before.Rack != after.Rack) continue;
+            var fewerSpares = after.ExtraBallInHand < before.ExtraBallInHand && after.Order == before.Order;
+            var stricter = after.Order == "Lowest ball first" && before.Order != after.Order
+                && after.ExtraBallInHand <= before.ExtraBallInHand;
+            (fewerSpares || stricter).Should().BeTrue($"{before} then {after}");
+        }
+    }
+
     [Fact]
     public void TheCatalog_HoldsTogether()
     {
@@ -102,7 +162,7 @@ public class DrillTests
             drill.Shots.Should().BePositive();
             (drill.Targets.Count == 0 || drill.Shots % drill.Targets.Count == 0).Should().BeTrue(drill.Id);
             Score(drill, new string('x', drill.Shots)).Score.Should().Be(drill.MaxScore, drill.Id);
-            (drill.IsOwnShot || drill.LayoutUrl is not null).Should().BeTrue("the layout is linked, not copied");
+            (drill.IsOwnShot || drill.LayoutUrl is not null || drill.IdeaUrl is not null).Should().BeTrue("the source is linked, not copied");
             $"{drill.Name} {drill.Summary}".Should().NotContain("BU ");
         }
     }

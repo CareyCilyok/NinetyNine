@@ -80,3 +80,13 @@
     font-size: var(--nn-text-sm);
     color: var(--nn-text-secondary);
 }
+
+.nn-drill__facts ul,
+.nn-drill__facts ol {
+    margin: 0;
+    padding-left: 1.5rem;
+}
+
+.nn-drill__facts li {
+    padding: var(--nn-space-1) 0;
+}

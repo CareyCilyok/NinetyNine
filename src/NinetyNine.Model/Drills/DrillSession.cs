@@ -22,6 +22,9 @@ public sealed class DrillSession
     /// <summary>How many shots this session is.</summary>
     public int PlannedShots { get; set; }
 
+    /// <summary>Runout ladder: the level this session began at. Null elsewhere.</summary>
+    public int? StartLevel { get; set; }
+
     public List<DrillShot> Shots { get; set; } = [];
     public SessionStatus Status { get; set; } = SessionStatus.InProgress;
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;

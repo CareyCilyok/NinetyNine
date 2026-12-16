@@ -32,9 +32,9 @@ else
     <div class="@(over ? "nn-play nn-play--done nn-play--scroll nn-shoot" : "nn-play nn-shoot")" data-nn-play>
         <header class="nn-play__top">
             <div class="nn-play__where">
-                <h1 class="nn-play__frame">@(over ? "Done" : $"Shot {state.ShotsTaken + 1} of {_view.Session.PlannedShots}")</h1>
+                <h1 class="nn-play__frame">@(over ? "Done" : IsRunout ? $"Level {state.Score}" : $"Shot {state.ShotsTaken + 1} of {_view.Session.PlannedShots}")</h1>
                 <p class="nn-play__meta">
-                    @DrillText.Name(_view.Drill, _view.Session.ShotName) &middot; @TableSizes.Label(_view.Session.Table.Size)
+                    @DrillText.Name(_view.Drill, _view.Session.ShotName) &middot; @(IsRunout && !over ? $"rack {state.ShotsTaken + 1} · " : "")@TableSizes.Label(_view.Session.Table.Size)
                 </p>
             </div>
 
@@ -49,7 +49,7 @@ else
                     <a href="/drills/@_view.Drill.Id">About this drill</a>
                     @if (!over)
                     {
-                        <button type="button" @onclick="StopAsync">Stop here, keep the shots</button>
+                        <button type="button" @onclick="StopAsync">@(IsRunout ? "Stop here" : "Stop here, keep the shots")</button>
                     }
                     @if (_confirmDelete)
                     {
@@ -67,7 +67,11 @@ else
         @if (!over)
         {
             <div class="nn-play__strip">
-                @if (state.Steps.Count > 1)
+                @if (IsRunout)
+                {
+                    <p class="nn-shoot__level">@DrillText.Level(_view.Drill.Levels[state.Step])</p>
+                }
+                else if (state.Steps.Count > 1)
                 {
                     <ol class="nn-shoot__steps" style="--nn-steps: @state.Steps.Count"
                         aria-label="@(_view.Drill.Kind == DrillKind.Ladder ? "Positions" : "Targets")">
@@ -80,12 +84,12 @@ else
                         }
                     </ol>
                 }
-                <ol class="nn-shoot__shots" aria-label="Shots so far">
-                    @foreach (var shot in _view.Session.Shots)
+                <ol class="nn-shoot__shots" aria-label="@(IsRunout ? "Racks at this level" : "Shots so far")">
+                    @foreach (var made in IsRunout ? state.AtThisLevel ?? [] : _view.Session.Shots.Select(s => s.Made))
                     {
-                        <li class="@(shot.Made ? "nn-shoot__shot nn-shoot__shot--made" : "nn-shoot__shot")">
-                            <span aria-hidden="true">@(shot.Made ? "●" : "○")</span>
-                            <span class="visually-hidden">@(shot.Made ? "made" : "missed")</span>
+                        <li class="@(made ? "nn-shoot__shot nn-shoot__shot--made" : "nn-shoot__shot")">
+                            <span aria-hidden="true">@(made ? "●" : "○")</span>
+                            <span class="visually-hidden">@(made ? "made" : "missed")</span>
                         </li>
                     }
                 </ol>
@@ -120,7 +124,7 @@ else
                     <button type="button" class="btn btn-primary nn-play__finish" disabled="@_busy" @onclick="AgainAsync">Go again</button>
                     <a href="/drills/@_view.Drill.Id" class="btn btn-outline-secondary">How it&rsquo;s going</a>
                 </div>
-                <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo the last shot</button>
+                <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo the last @(IsRunout ? "rack" : "shot")</button>
             </section>
         }
         else
@@ -140,9 +144,22 @@ else
                         Made the ball, wrong position
                     </button>
                 }
-                <button type="button" class="nn-play__secondary nn-shoot__miss" disabled="@_busy"
+                @if (IsRunout)
+                {
+                    @* The number is the miss, so saying how many were left costs no extra tap. *@
+                    <p class="nn-shoot__ask" id="nn-shoot-left">Missed with how many left?</p>
+                    <div class="nn-shoot__left" role="group" aria-labelledby="nn-shoot-left">
+                        @for (var i = 1; i <= _view.Drill.Levels[state.Step].Balls; i++)
+                        {
+                            var left = i;
+                            <button type="button" class="nn-play__secondary" disabled="@_busy"
+                                    aria-label="Missed with @left left" @onclick="() => RecordAsync(false, null, left)">@left</button>
+                        }
+                    </div>
+                }
+                <button type="button" class="@(IsRunout ? "nn-play__secondary" : "nn-play__secondary nn-shoot__miss")" disabled="@_busy"
                         @onclick="() => RecordAsync(false, DrillMiss.Pot)">
-                    Missed
+                    @(IsRunout ? "Missed, didn't count" : "Missed")
                 </button>
             </section>
 
@@ -153,7 +170,7 @@ else
                 }
                 <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter" disabled="@_busy"
                         @onclick="() => RecordAsync(true, null)">
-                    Made it
+                    @(IsRunout ? "Ran it" : "Made it")
                 </button>
             </div>
         }
@@ -185,8 +202,10 @@ else
 
     private async Task LoadAsync() => _view = (await Drills.GetAsync(_viewerId, SessionId)).Value;
 
-    private Task RecordAsync(bool made, DrillMiss? miss) =>
-        SaveAsync(() => Drills.RecordAsync(_viewerId, SessionId, _view!.Session.Version, made, miss));
+    private bool IsRunout => _view!.Drill.Kind == DrillKind.Runout;
+
+    private Task RecordAsync(bool made, DrillMiss? miss, int? ballsLeft = null) =>
+        SaveAsync(() => Drills.RecordAsync(_viewerId, SessionId, _view!.Session.Version, made, miss, ballsLeft));
 
     private Task UndoAsync() => SaveAsync(() => Drills.UndoAsync(_viewerId, SessionId, _view!.Session.Version));
 

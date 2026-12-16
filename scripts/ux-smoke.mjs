@@ -476,6 +476,7 @@ async function main() {
   await aheadChecks(cdp);
   await rotationChecks(cdp);
   await drillChecks(cdp);
+  await runoutChecks(cdp);
   await raceSweatChecks(cdp);
   ws.close();
 }
@@ -876,6 +877,52 @@ async function drillChecks(page) {
   check("drills: your own shot is counted", await sees(/2 of 3 made/), await main());
   await page.goto(`${BASE}/drills/own-shot`);
   check("drills: its results are kept", await sees(/Smoke <b>bank<\/b>, /) && await sees(/67%/), await main());
+}
+
+/** The runout ladder: start at a level, move both ways, stop, carry on. */
+async function runoutChecks(page) {
+  const main = () => page.eval(`document.querySelector('main')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await main()), ms);
+  const click = async (label) => {
+    await sleep(650);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('main button')].find(x => (x.innerText || x.textContent).trim() === ${JSON.stringify(label)}); b?.click(); return !!b; })()`);
+  };
+  const open = async () => {
+    await page.goto(`${BASE}/drills/runout-ladder`);
+    await page.waitFor(() => page.eval(`!!document.querySelector('#drill-level') && !!window.Blazor`), 20000);
+    await sleep(1500);
+  };
+  const level = (n) => page.eval(`(() => { const s = document.querySelector('#drill-level'); s.value = '${n}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+
+  await open();
+  check("runout ladder: the levels and where the idea is from are on the page",
+        await sees(/1 to 6 in three rows\. Lowest ball first\./) && await sees(/The levels are our own/));
+  await level(13);
+  await sleep(500);
+  await click("Start");
+  // "Level 13" is on the page before too, in the list of levels.
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-shoot__left')`), 10000);
+  await sleep(800);
+  check("runout ladder: fifteen balls still fit the phone without scrolling",
+        await page.eval(`(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect();
+          const e = document.querySelector('.nn-shoot__entry'); return document.querySelectorAll('.nn-shoot__left button').length === 15
+            && r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1; })()`));
+  for (const tap of ["4", "Missed, didn't count", "15"]) await click(tap);
+  check("runout ladder: three misses move down", await sees(/Down to level 12/) && await sees(/A 10-ball rack/), await main());
+  await click("Undo");
+  check("runout ladder: undo puts the level back", await sees(/Miss this one and go down/) && await sees(/Level 13/), await main());
+  await click("Ran it");
+  await sees(/Run this one and go up/);
+  await click("Ran it");
+  check("runout ladder: two out of three move up", await sees(/Up to level 14/), await main());
+
+  await page.eval(`document.querySelector('.nn-play__more').open = true`);
+  await click("Stop here");
+  check("runout ladder: it ends where it stopped", await sees(/Level 14, ran 2 of 4/) && await sees(/4 left on average when you missed/), await main());
+  await open();
+  check("runout ladder: next time starts there",
+        await page.waitFor(() => page.eval(`document.querySelector('#drill-level').selectedOptions[0].text === 'Level 14, where you left off'`), 5000));
 }
 
 /** A friend sweats a race against the ghost. */
