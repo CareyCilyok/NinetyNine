@@ -79,7 +79,8 @@ The use of break cues and jump cues is allowed. Use of template ("magic") racks 
 
 ## Authors
 
-Carey Cilyok, George, Kyle and Eli. See [AUTHORS.md](AUTHORS.md).
+[Carey Cilyok](https://github.com/CareyCilyok), [George](https://github.com/gpeezynet),
+[Kyle](https://github.com/KyleWorley) and Eli. See [AUTHORS.md](AUTHORS.md).
 
 ## License
 
