@@ -62,6 +62,9 @@ public class CommunityMessageServiceTests
 
     private async Task<CommunityMessage> Post(Guid community, Guid author, string body = "Anyone up for a set?")
     {
+        // The database keeps milliseconds, so two posts in the same one have no
+        // order. People are slower than that; a test is not.
+        await Task.Delay(5);
         var result = await _service.PostAsync(author, community, body);
         result.Success.Should().BeTrue(result.ErrorMessage);
         return result.Value!;

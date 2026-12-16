@@ -1,0 +1,17 @@
+# Caddy answers on port 80 of the live server. HTTPS is Cloudflare's job: the
+# cloudflared container connects out to it, and visitors to
+# https://winnerbreaks.com arrive through that tunnel, not through here.
+{
+	auto_https off
+}
+
+# The tunnel sends www here.
+http://www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
+# The bare address. Still the site itself until HTTPS is known to work; then
+# this becomes a redirect to https://{$SITE_DOMAIN}{uri}.
+http:// {
+	reverse_proxy web:8080
+}

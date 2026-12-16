@@ -217,6 +217,8 @@ jobs:
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          # HTTPS: the Cloudflare tunnel. Without it only port 80 is served.
+          CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
           # Not a secret: the address players reach the site at.
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
         run: |
@@ -231,6 +233,10 @@ jobs:
             printf 'GOOGLE_CLIENT_SECRET=%s\n'    "$GOOGLE_CLIENT_SECRET"
             printf 'FEEDBACK_TRIAGERS=%s\n'       "$FEEDBACK_TRIAGERS"
             printf 'PUBLIC_URL=%s\n'              "$PUBLIC_URL"
+            if [ -n "$CLOUDFLARE_TUNNEL_TOKEN" ]; then
+              printf 'CLOUDFLARE_TUNNEL_TOKEN=%s\n' "$CLOUDFLARE_TUNNEL_TOKEN"
+              printf 'COMPOSE_PROFILES=tunnel\n'
+            fi
             # Written only when set: an empty EMAIL_FROM or SMTP_PORT would
             # otherwise override the compose defaults with nothing.
             [ -n "$SMTP_HOST" ]     && printf 'SMTP_HOST=%s\n'     "$SMTP_HOST"
@@ -252,14 +258,14 @@ jobs:
           ssh -o StrictHostKeyChecking=yes "$VM_USER@$VM_HOST" \
             'mkdir -p /opt/ninetynine && chmod 750 /opt/ninetynine'
           scp -o StrictHostKeyChecking=yes \
-            docker-compose.yml \
-            "$VM_USER@$VM_HOST:/opt/ninetynine/docker-compose.yml"
+            docker-compose.yml Caddyfile \
+            "$VM_USER@$VM_HOST:/opt/ninetynine/"
           scp -o StrictHostKeyChecking=yes \
             .env.deploy \
             "$VM_USER@$VM_HOST:/opt/ninetynine/.env"
           # Lock down the .env on the VM so only the deploy user can read it.
           ssh -o StrictHostKeyChecking=yes "$VM_USER@$VM_HOST" \
-            'chmod 600 /opt/ninetynine/.env && chmod 644 /opt/ninetynine/docker-compose.yml'
+            'chmod 600 /opt/ninetynine/.env && chmod 644 /opt/ninetynine/docker-compose.yml /opt/ninetynine/Caddyfile'
 
       # Pulls the new image and restarts the stack. The GHCR token is piped
       # through SSH stdin directly into `docker login --password-stdin` on the
@@ -286,6 +292,8 @@ jobs:
           cd /opt/ninetynine
           docker compose pull
           docker compose up -d --remove-orphans
+          # A changed Caddyfile does not recreate the container, so ask for it.
+          docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
           docker image prune -f
           docker logout ghcr.io >/dev/null || true
           REMOTE
@@ -305,11 +313,16 @@ jobs:
     steps:
       - name: Curl /healthz with retry
         env:
+          # The address players use once PUBLIC_URL is set, which then also
+          # proves HTTPS. Until then, the server itself.
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
           VM_HOST: ${{ secrets.AZURE_VM_HOST }}
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          URL="http://$VM_HOST/healthz"
+          SITE="${PUBLIC_URL:-http://$VM_HOST}"
+          SITE="${SITE%/}"
+          URL="$SITE/healthz"
           attempts=5
           delay=10
           for i in $(seq 1 "$attempts"); do
@@ -317,7 +330,7 @@ jobs:
             if curl -fsS -m 10 -o /dev/null -w 'HTTP %{http_code}\n' "$URL"; then
               # Healthy is not enough: an old container can be healthy. The
               # site must be running the commit this workflow just built.
-              running="$(curl -fsS -m 10 "http://$VM_HOST/version" | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p')"
+              running="$(curl -fsS -m 10 "$SITE/version" | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p')"
               if [ "$running" = "$EXPECTED_COMMIT" ]; then
                 echo "Smoke test passed: running $running."
                 exit 0

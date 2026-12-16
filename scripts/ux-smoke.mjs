@@ -18,7 +18,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const PORT = process.argv[2] || "5099";
-const BASE = `http://localhost:${PORT}`;
+// A port, or a whole address such as https://localhost:8443.
+const BASE = PORT.startsWith("http") ? PORT : `http://localhost:${PORT}`;
 const PLAYER = process.env.UX_SMOKE_PLAYER || "carey";
 const CDP_PORT = 9333;
 
@@ -113,7 +114,7 @@ function launchChromium() {
   for (const b of bin) {
     try {
       const p = spawn(b, [
-        "--headless=new",
+        "--headless=new", ...(BASE.startsWith("https://localhost") ? ["--ignore-certificate-errors"] : []),
         "--disable-gpu",
         "--no-sandbox",
         "--no-first-run",

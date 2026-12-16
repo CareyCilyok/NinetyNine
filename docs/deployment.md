@@ -374,7 +374,7 @@ The `deploy.yml` workflow (see [architecture.md §11.2](./architecture.md)) runs
 **Job 3: `smoke-test`**
 
 - Waits for the container to be ready (small sleep or retry loop in the workflow)
-- Runs `curl -f http://${AZURE_VM_HOST}/healthz`
+- Runs `curl -f ${PUBLIC_URL}/healthz`, which also proves the certificate
 - Asserts HTTP 200; fails the workflow if the application did not come up
 
 ### Where to find deployment logs
@@ -523,7 +523,7 @@ app. It never repeats the in-app message, which can contain player-chosen names.
    production): `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM`, and `SMTP_PORT`
    if it is not 587 (465 uses TLS from the start; any other port uses STARTTLS).
 3. Set the repository **variable** `PUBLIC_URL` to the address players use, for example
-   `http://20.97.231.155`, so notification emails can link back. It is not a secret.
+   `https://winnerbreaks.com`, so notification emails can link back. It is not a secret.
 4. Deploy (push, or run the Deploy workflow). The deploy writes the values to the VM's `.env`.
 5. Check: sign in, Menu, Email, "Send me a verification link". The email should arrive.
 
@@ -695,9 +695,23 @@ Log in to [cloud.mongodb.com](https://cloud.mongodb.com) and navigate to your cl
 
 These items are out of scope for v1 but documented here so the upgrade path is clear.
 
-**TLS via Caddy sidecar**
+**HTTPS (Cloudflare tunnel)**
 
-Add a `caddy` service to `docker-compose.yml` that proxies port 443 to the web container and handles Let's Encrypt certificate issuance automatically. Requires a custom domain pointed at the VM IP. Update the Google OAuth redirect URI to `https://` when adding TLS. Also update `CookieSecurePolicy` from `SameAsRequest` to `Always` in `Program.cs`.
+The site is <https://winnerbreaks.com>. Cloudflare holds the certificate. The `cloudflared` container
+connects out to Cloudflare and visitors arrive through it, so no port needs opening in Azure. Setup steps:
+[https-setup.md](https-setup.md).
+
+- `cloudflared` runs only when the `production` environment has the secret `CLOUDFLARE_TUNNEL_TOKEN`.
+- Routes are set in Cloudflare: the main name goes to `http://web:8080`, `www` to `http://caddy:80`, which
+  redirects to the main name.
+- The repository variable `PUBLIC_URL` is the whole address. The smoke test and emails use it; unset, the
+  smoke test uses the server's IP address.
+- `caddy` answers on port 80 for the bare address (`Caddyfile`).
+- `ASPNETCORE_FORWARDEDHEADERS_ENABLED` makes the app believe the proxy about the scheme. That is safe
+  only while the app's own port is not published.
+- All traffic is readable by Cloudflare, which decrypts and re-encrypts it.
+- If it fails: `docker compose logs cloudflared`.
+- Before enabling Google sign-in, use the `https://` redirect URI.
 
 **Application Insights integration**
 

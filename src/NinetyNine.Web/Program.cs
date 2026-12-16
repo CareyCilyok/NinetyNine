@@ -128,6 +128,9 @@ builder.Services.AddScoped<IPasswordHasher<Player>, PasswordHasher<Player>>();
 
 builder.Services.AddAuthorization();
 
+// Its default sends the antiforgery cookie over plain HTTP even on an HTTPS site.
+builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
+
 // ── SignalR (Sprint 8 S8.1) ──────────────────────────────────────────────────
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<NinetyNine.Web.Hubs.IHubConnectionTracker,

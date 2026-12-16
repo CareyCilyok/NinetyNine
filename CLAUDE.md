@@ -550,7 +550,9 @@ GitHub `production` environment, which is limited to `master`.
 - Local setup: [docs/local-dev.md](docs/local-dev.md)
 - Health endpoint: `/healthz` (Mongo connectivity check)
 
-TLS is not yet configured — production is HTTP only. Google OAuth is deferred (TD-1); the
+The live site is <https://winnerbreaks.com>. HTTPS comes from a Cloudflare tunnel
+(`cloudflared` in `docker-compose.yml`), and Caddy answers on port 80 for the bare address. Never publish
+the app's own port, because it trusts the proxies' forwarded headers. Google OAuth is deferred (TD-1); the
 config keys exist as forward-looking stubs and the pipeline writes a placeholder value.
 
 ## Development discipline — data model is the ground truth

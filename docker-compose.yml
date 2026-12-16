@@ -19,14 +19,16 @@ services:
     image: ghcr.io/${GHCR_REPO}:${IMAGE_TAG:-latest}
     restart: unless-stopped
 
-    ports:
-      # Map VM port 80 → container port 8080.
-      # TLS termination (Caddy / Let's Encrypt) is a later milestone;
-      # for v1 the VM accepts plain HTTP on port 80.
-      - "80:8080"
+    # Not published: only Caddy and cloudflared can reach the app. That is also
+    # what makes it safe to believe the forwarded headers below.
+    expose:
+      - "8080"
 
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      # HTTPS ends at Cloudflare and the app is spoken to over HTTP. This lets it
+      # see the real scheme, so cookies are marked Secure.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       # MongoDb__ prefix matches the MongoDbSettings options class in the app.
       MongoDb__ConnectionString: ${MONGO_CONNECTION_STRING}
       MongoDb__DatabaseName: ${MONGO_DATABASE_NAME:-NinetyNine}
@@ -90,6 +92,42 @@ services:
         max-file: "5"
 
 # No MongoDB service here — production uses MongoDB Atlas.
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:-winnerbreaks.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Connects out to Cloudflare, which serves https://winnerbreaks.com, so no
+  # port needs opening. Runs only when there is a token: the deploy then sets
+  # COMPOSE_PROFILES=tunnel in .env.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    depends_on:
+      - web
+      - caddy
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
 volumes:
   dp_keys:

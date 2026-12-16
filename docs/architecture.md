@@ -24,7 +24,7 @@ A web-based scorekeeper for the pool game Ninety-Nine (P&B RPI rules, see [../RE
 | Compute target | Azure Linux VM running Docker Compose |
 | Secrets | GitHub Actions secrets → `.env` on deploy; Key Vault deferred |
 | Observability (v1) | Structured stdout logs collected via `docker logs`; App Insights deferred |
-| TLS/domain | HTTP only on VM hostname for v1; Caddy/Let's Encrypt when domain is acquired |
+| TLS/domain | <https://winnerbreaks.com>, through a Cloudflare tunnel |
 | Multi-player | Single-player `Game` aggregate v1; `Match` aggregate deferred |
 | DisplayName | Unique across the site |
 | Privacy model | Per-field Public/Private visibility flags on `Player` |
@@ -846,7 +846,7 @@ IMAGE_TAG=latest
 - Jobs:
   1. `build-and-push`: build image, tag `ghcr.io/{owner}/{repo}:${{ github.sha }}` and `:latest`, push
   2. `deploy`: SSH to VM, `docker login ghcr.io`, `IMAGE_TAG=${{ github.sha }} docker compose pull && docker compose up -d --remove-orphans`, health check
-  3. `smoke-test`: curl `http://${VM_HOST}/healthz` and assert 200
+  3. `smoke-test`: curl `${PUBLIC_URL}/healthz` and assert 200
 
 ## 12. Testing Strategy
 
