@@ -487,6 +487,15 @@ A match is removed whole when any of its players is removed or cleared, with eve
 it. Run it with `Seed__Mode=Beta` on the site, or the Development seed re-creates the mock
 roster at the next start.
 
+### Correcting an account (`--edit-player`)
+
+Renames a player or blanks their Fargo rating. A **dry run unless `--apply` is given**. Their email,
+password and history are not touched, and they can sign in with either capitalization.
+
+```bash
+docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --edit-player george --display-name George --clear-fargo
+```
+
 ### Email
 
 The site sends email through any SMTP provider. Until one is configured it sends nothing, says

@@ -219,6 +219,36 @@ if (resetIndex >= 0)
     return;
 }
 
+// ── Owner tool: --edit-player <name> ────────────────────────────────────────
+// Corrects one account from the host. A dry run unless --apply is given:
+//
+//   docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --edit-player george --display-name George --clear-fargo
+var editIndex = Array.IndexOf(args, "--edit-player");
+if (editIndex >= 0)
+{
+    string? After(string option)
+    {
+        var i = Array.IndexOf(args, option);
+        return i >= 0 && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[i + 1] : null;
+    }
+
+    using var scope = app.Services.CreateScope();
+    var applyEdit = args.Contains("--apply");
+    var edited = await ActivatorUtilities.CreateInstance<NinetyNine.Services.Maintenance.PlayerEditService>(scope.ServiceProvider)
+        .EditAsync(new(After("--edit-player") ?? "", After("--display-name"), args.Contains("--clear-fargo")), applyEdit);
+    if (!edited.Success)
+    {
+        Console.Error.WriteLine(edited.ErrorMessage);
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    Console.WriteLine(edited.Value!.Count == 0 ? "Nothing to change."
+        : applyEdit ? "CHANGED" : "DRY RUN: nothing has been changed. Add --apply to make these changes.");
+    foreach (var change in edited.Value) Console.WriteLine("  " + change);
+    return;
+}
+
 // ── Owner tools: feedback ───────────────────────────────────────────────────
 // Read and answer feedback from the VM. These act as the owner (a triager),
 // through the same service and the same status rules as the pages; each exits

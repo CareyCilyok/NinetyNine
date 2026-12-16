@@ -615,9 +615,9 @@ Last tag is **v0.12.0**. Everything below has shipped. Deferred work — includi
 `feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions`, `drill_sessions`, `community_messages`, and the GridFS bucket `feedback_files`.
 
 **Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
-venues plus the named friends-and-family accounts in `IDataSeeder.BetaTesterDisplayNames`, no
+venues plus any accounts named in `IDataSeeder.BetaTesterDisplayNames`, none now, and no
 mock data; for a live site used by real people) and `Production` (venues only). Owner commands
-`--inventory`, `--backup <dir>` and `--prune` (dry run unless `--apply`) are documented in
+`--inventory`, `--backup <dir>`, `--prune` and `--edit-player` (both dry runs unless `--apply`) are documented in
 `docs/deployment.md`; they live in `Services/Maintenance/`.
 
 **DataSeeder** — reconcile-based (Sprint 6 S6.1). `CurrentPlayerSchemaVersion = 3`. Seeded
@@ -665,11 +665,9 @@ player in must go through `AuthEndpoints.SignInPlayerAsync` (or add the claim) o
 rejected once that player has changed their password. Before a public launch:
 supply `Email__*` SMTP settings and set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — the seeded
 accounts use the public dev password — is an accepted risk, narrowed on 2026-12-13: production
-now runs `Seed:Mode=Beta`, which seeds only george, tom, jeri, eli and kyle
-(`IDataSeeder.BetaTesterDisplayNames`); the owner chose to leave their password as it is. To add
-a friend's account, add a name to that list (and a template row in
-`ReconcileSeededPlayersAsync`) and deploy. Don't switch production to `Production` mode: it
-seeds no accounts at all.
+now runs `Seed:Mode=Beta`, and since 2026-12-15 `IDataSeeder.BetaTesterDisplayNames` is **empty**: friends
+register themselves. Never put a name in that list that somebody may have registered: the seeder
+"repairs" a listed account at every start, which can reset its password and overwrite its email.
 DEF-010, DEF-013 and DEF-017 were NuGet advisories escalated to build errors by
 `TreatWarningsAsErrors` — expect that class of break again whenever a new advisory publishes.
 The Docker build caches its `dotnet restore` layer, so a deploy can go green against a new

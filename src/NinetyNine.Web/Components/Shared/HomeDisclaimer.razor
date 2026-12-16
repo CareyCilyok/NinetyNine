@@ -13,7 +13,9 @@
     <p>
         @Person(George, "George") and I (@Person(Owner, Owner)) would play &ldquo;99&rdquo; as a
         practice game and decided to make an app for it. Hence the name NinetyNine, even as the app
-        grows to support other games.
+        grows to support other games. It&rsquo;s also why there&rsquo;s so much shit added to the app;
+        it&rsquo;s the culmination of the many ideas, conversations, and pool sessions, while drinking
+        way too much beer. Much of it over Covid and we got this.
     </p>
     <p>
         This site isn&rsquo;t secured, either. If you&rsquo;ve somehow found yourself here, you&rsquo;ll
@@ -43,7 +45,7 @@
     protected override async Task OnInitializedAsync()
     {
         foreach (var name in new[] { Owner, George })
-            if (await PlayerRepository.GetByDisplayNameAsync(name) is { RetiredAt: null } player)
+            if (await PlayerRepository.FindByDisplayNameIgnoreCaseAsync(name) is [{ RetiredAt: null } player])
                 _ids[name] = player.PlayerId;
     }
 

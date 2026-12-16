@@ -34,8 +34,8 @@ services:
       # ASP.NET Core's convention of mapping __ → : in env var names.
       Auth__Google__ClientId: ${GOOGLE_CLIENT_ID}
       Auth__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET}
-      # Beta seed mode: the public venues plus the named friends-and-family
-      # accounts (IDataSeeder.BetaTesterDisplayNames) and no mock data. The
+      # Beta seed mode: the public venues plus any accounts named in
+      # IDataSeeder.BetaTesterDisplayNames (none now) and no mock data. The
       # site holds real people's games now; the Development seed would
       # re-create the 33 mock players and their histories at every start.
       # The local stack (docker-compose.dev.yml) stays on Development.

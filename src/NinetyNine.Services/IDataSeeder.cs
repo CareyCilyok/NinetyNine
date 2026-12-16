@@ -54,19 +54,17 @@ public interface IDataSeeder
     public const string MockProvider = "Mock";
 
     /// <summary>
-    /// The accounts <see cref="SeedMode.Beta"/> keeps present: real friends
-    /// and family who are given an account without registering. A subset of
-    /// <see cref="TestPlayerDisplayNames"/>. The owner's own account is
-    /// self-registered and is not seeded.
+    /// The accounts <see cref="SeedMode.Beta"/> creates and keeps present. A
+    /// subset of <see cref="TestPlayerDisplayNames"/>.
+    ///
+    /// <para>
+    /// Empty since 2026-12-15: players on the live site register themselves.
+    /// Do not add a name that somebody may have registered. The seeder would
+    /// "repair" that account at every start, which can reset its password and
+    /// overwrite its email.
+    /// </para>
     /// </summary>
-    public static readonly IReadOnlyList<string> BetaTesterDisplayNames = new[]
-    {
-        "george",
-        "tom",
-        "jeri",
-        "eli",
-        "kyle",
-    };
+    public static readonly IReadOnlyList<string> BetaTesterDisplayNames = [];
 
     Task SeedAsync(SeedMode mode, CancellationToken ct = default);
 }

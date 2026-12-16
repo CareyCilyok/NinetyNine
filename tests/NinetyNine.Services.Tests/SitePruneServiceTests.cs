@@ -158,7 +158,7 @@ public class SitePruneServiceTests(MongoFixture fixture)
     }
 
     [Fact]
-    public async Task BetaSeed_OnAnEmptyDatabase_CreatesOnlyThePublicVenuesAndTheNamedAccounts()
+    public async Task BetaSeed_OnAnEmptyDatabase_CreatesOnlyThePublicVenues()
     {
         var ctx = fixture.CreateDbContext();
 
@@ -166,10 +166,29 @@ public class SitePruneServiceTests(MongoFixture fixture)
 
         var names = (await ctx.Players.Find(FilterDefinition<Player>.Empty).ToListAsync())
             .Select(p => p.DisplayName);
-        names.Should().BeEquivalentTo(IDataSeeder.BetaTesterDisplayNames);
+        names.Should().BeEmpty("players on the live site register themselves");
         var venues = await ctx.Venues.Find(FilterDefinition<Venue>.Empty).ToListAsync();
         venues.Should().NotBeEmpty().And.OnlyContain(v => !v.Private, "the private dev-only venue is not seeded");
         (await Count(ctx.Games)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task BetaSeed_LeavesAnAccountAlone_WhoeverRegisteredTheName()
+    {
+        var ctx = fixture.CreateDbContext();
+        await ctx.Players.InsertOneAsync(new Player
+        {
+            DisplayName = "tom",
+            EmailAddress = "tom@his-own.example",
+            PasswordHash = "his own",
+            SchemaVersion = 0,
+        });
+
+        await Seeder(ctx).SeedAsync(SeedMode.Beta);
+
+        var tom = (await ctx.Players.Find(FilterDefinition<Player>.Empty).ToListAsync()).Single();
+        tom.EmailAddress.Should().Be("tom@his-own.example");
+        tom.PasswordHash.Should().Be("his own");
     }
 
     [Fact]
