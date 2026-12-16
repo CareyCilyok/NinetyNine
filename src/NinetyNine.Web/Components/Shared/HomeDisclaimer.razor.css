@@ -1,0 +1,26 @@
+.nn-disclaimer {
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto var(--nn-space-9);
+    padding: var(--nn-space-5);
+    background: var(--nn-bg-secondary);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-lg);
+}
+
+.nn-disclaimer h2 {
+    margin: 0 0 var(--nn-space-3);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-disclaimer p {
+    margin: 0 0 var(--nn-space-3);
+    line-height: 1.6;
+    color: var(--nn-text-primary);
+}
+
+.nn-disclaimer .nn-disclaimer__more {
+    margin: 0;
+}
