@@ -243,7 +243,8 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks and American Rotation, against a friend, a guest or (where it makes sense) the ghost |
 | Screens for rotation (61) and straight pool | **not built** |
 | Mock races for the Development seed | **not built** |
-| Shot drills, exams | **not built** (phases 3 and 7) |
+| Shot drills: `Pages/Drills/`, `IDrillService`, `DrillCatalog` | done: five ladders, wagon wheel, five targets, the player's own shot |
+| Runout ladder, exams | **not built** (phases 3 and 7) |
 | The engine's rules | **not yet checked by someone who plays each game** |
 
 Rules for working on it:
@@ -281,6 +282,19 @@ Rules for working on it:
 `DisciplineRules.Playable`, **never** `Enum.GetValues<GameDiscipline>()` — the latter
 surfaces unimplemented disciplines (it previously put a zero-rating row on every profile
 for each one). Enums are stored **by name**: append members, **never rename** one.
+
+#### Shot drills (`src/NinetyNine.Model/Drills/`, `/drills`)
+
+- **Drills are private.** A `DrillSession` has one player and lives in `drill_sessions`, apart from
+  `play_sessions`, so it can never reach the rail, race lists or friends. Anybody else gets
+  `DrillNotFound`. Deleting an account deletes its drills.
+- `DrillShot` says only what happened. `DrillScorer` works out the position, target and score.
+- A change that affects a score needs a new `Drill.Version`, with the old one kept in `DrillCatalog`.
+  Results are compared only within a drill, version, table size and, for a player's own shot, its name.
+- The layouts belong to Billiard University, which publishes no reuse terms: describe a drill in our own
+  words, link to the sheet, copy no diagram, and never call a result a "BU score".
+- One result says little, so show an average only over `IDrillService.AverageOver`, and never
+  congratulate or warn on a single one.
 
 ### Repository layer (`src/NinetyNine.Repository/`)
 
@@ -598,7 +612,7 @@ Last tag is **v0.12.0**. Everything below has shipped. Deferred work — includi
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
 `ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`, `feedback_items`,
-`feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions`, `community_messages`, and the GridFS bucket `feedback_files`.
+`feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions`, `drill_sessions`, `community_messages`, and the GridFS bucket `feedback_files`.
 
 **Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
 venues plus the named friends-and-family accounts in `IDataSeeder.BetaTesterDisplayNames`, no

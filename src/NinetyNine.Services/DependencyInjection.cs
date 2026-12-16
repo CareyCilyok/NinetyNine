@@ -43,6 +43,7 @@ public static class DependencyInjection
         // Sprint 10 S10.2
         services.AddScoped<IMatchService, MatchService>();
         services.AddScoped<IPlaySessionService, PlaySessionService>();
+        services.AddScoped<IDrillService, DrillService>();
         services.AddScoped<ISweatService, SweatService>();
         services.AddScoped<ICommunityMessageService, CommunityMessageService>();
 

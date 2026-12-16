@@ -67,11 +67,11 @@ public static class Credits
             ]),
 
         new("drills", "Drills and exams",
-            "The plans for drills rest on this work. Nothing here is endorsed by its authors.",
+            "The shot drills here come from this work, described in our own words, with links to the original sheets. Nothing here is endorsed by its authors.",
             [
                 new("Billiard University exams, score sheets and ratings",
                     "Dr. Dave Alciatore, Randy Russell and Billiard University", "https://billiarduniversity.org/testing/exams/",
-                    "The drills worth recording, and how each is scored"),
+                    "The shot drills: what each one is, its layout and how it is scored. The descriptions here are ours"),
                 new("Dr. Dave Pool Info", "Dr. Dave Alciatore, Colorado State University", "https://drdavepoolinfo.com/",
                     "The starting point for the whole idea. Go there for far more than this app will ever cover"),
                 new("JP's BU Challenge", "jphilp.com", "https://jphilp.com/bu-challenge/",

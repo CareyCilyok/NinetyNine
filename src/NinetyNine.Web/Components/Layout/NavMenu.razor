@@ -54,6 +54,18 @@
     </li>
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
+                 href="drills"
+                 Match="NavLinkMatch.Prefix"
+                 @onclick="HandleNavigate">
+            <img src="icons/phosphor/regular/target.svg"
+                 alt=""
+                 role="presentation"
+                 class="nn-nav__icon" />
+            <span class="nn-nav__label">Drills</span>
+        </NavLink>
+    </li>
+    <li class="nn-nav__item">
+        <NavLink class="nn-nav__link"
                  href="games"
                  Match="NavLinkMatch.All"
                  @onclick="HandleNavigate">

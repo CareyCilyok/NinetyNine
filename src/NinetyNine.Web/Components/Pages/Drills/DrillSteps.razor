@@ -1,0 +1,24 @@
+@using NinetyNine.Web.Services
+
+@* How often each position or target was made, as bars. *@
+<ul class="nn-drill-steps">
+    @foreach (var step in Steps.Where(s => s.Tries > 0))
+    {
+        <li>
+            <span class="nn-drill-steps__label">@step.Label</span>
+            <span class="nn-drill-steps__bar" aria-hidden="true">
+                <span style="width: @(100 * step.Made / step.Tries)%"></span>
+            </span>
+            <span class="nn-drill-steps__count">@step.Made of @step.Tries</span>
+            @if (DrillText.Misses(Drill, step) is { } misses)
+            {
+                <small>@misses</small>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public Drill Drill { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<DrillStep> Steps { get; set; } = [];
+}

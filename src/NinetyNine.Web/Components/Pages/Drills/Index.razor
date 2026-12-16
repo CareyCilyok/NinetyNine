@@ -1,0 +1,64 @@
+@page "/drills"
+@attribute [Authorize]
+@using NinetyNine.Web.Services
+@inject IDrillService Drills
+@inject IHttpContextAccessor HttpContextAccessor
+
+<PageTitle>Drills &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-drills">
+    <h1>Drills</h1>
+    <p class="nn-drills__hint">One shot, over and over. Only you can see your results.</p>
+
+    @if (_open.Count > 0)
+    {
+        <section aria-labelledby="nn-drills-open">
+            <h2 id="nn-drills-open">Pick up where you left off</h2>
+            <ul class="nn-drills__list">
+                @foreach (var view in _open)
+                {
+                    <li>
+                        <a href="/drills/play/@view.Session.DrillSessionId">
+                            <span class="nn-drills__name">@DrillText.Name(view.Drill, view.Session.ShotName)</span>
+                            <span class="nn-drills__hint">@view.State.ShotsTaken of @view.Session.PlannedShots shots, @TableSizes.Label(view.Session.Table.Size)</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <section aria-label="All drills">
+        <ul class="nn-drills__list">
+            @foreach (var drill in DrillCatalog.All)
+            {
+                <li>
+                    <a href="/drills/@drill.Id">
+                        <span class="nn-drills__name">@drill.Name</span>
+                        <span class="nn-drills__about">@drill.Summary</span>
+                        @foreach (var p in _progress.Where(p => p.Drill.Id == drill.Id).Take(3))
+                        {
+                            <span class="nn-drills__hint">
+                                @(p.ShotName is null ? "" : $"{p.ShotName}, ")@TableSizes.Label(p.Size):
+                                @(p.Results.Count == 0 ? "not finished yet" : $"last {DrillText.Result(drill, p.Results[0])}, best {DrillText.Result(drill, p.Best!.Value)}")
+                            </span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+</div>
+
+@code {
+    private IReadOnlyList<DrillView> _open = [];
+    private IReadOnlyList<DrillProgress> _progress = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out var viewerId)) return;
+        _open = await Drills.ListInProgressAsync(viewerId);
+        _progress = await Drills.GetProgressAsync(viewerId);
+    }
+}

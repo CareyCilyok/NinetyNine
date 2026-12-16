@@ -33,6 +33,7 @@ public static class NinetyNineIndexes
         await EnsureGameIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsureRackIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsurePlaySessionIndexes(context, cancellationToken).ConfigureAwait(false);
+        await EnsureDrillSessionIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsureCommunityMessageIndexes(context, cancellationToken).ConfigureAwait(false);
 
         // Friends + Communities — plan Sprint 0 S0.3 (15 indexes) + Sprint 2 S2.1 (5 more)
@@ -388,6 +389,16 @@ public static class NinetyNineIndexes
                     .Ascending("seats.players.playerId")
                     .Descending(s => s.StartedAt),
                 new CreateIndexOptions { Name = "idx_play_sessions_player_startedAt" }),
+            cancellationToken: cancellationToken);
+
+    /// <summary>One player's drill sessions, newest first.</summary>
+    private static Task EnsureDrillSessionIndexes(INinetyNineDbContext context, CancellationToken cancellationToken) =>
+        context.DrillSessions.Indexes.CreateOneAsync(
+            new CreateIndexModel<DrillSession>(
+                Builders<DrillSession>.IndexKeys
+                    .Ascending(s => s.PlayerId)
+                    .Descending(s => s.StartedAt),
+                new CreateIndexOptions { Name = "idx_drill_sessions_player_startedAt" }),
             cancellationToken: cancellationToken);
 
     /// <summary>A board newest first, and one author's recent messages for the hourly limit.</summary>

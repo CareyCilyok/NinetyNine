@@ -474,6 +474,7 @@ async function main() {
   await countChecks(cdp);
   await aheadChecks(cdp);
   await rotationChecks(cdp);
+  await drillChecks(cdp);
   await raceSweatChecks(cdp);
   ws.close();
 }
@@ -813,6 +814,69 @@ async function rotationChecks(page) {
         await page.waitFor(() => page.eval(`/American Rotation[^]*of 20 points/.test(document.querySelector('main').innerText)`), 8000));
 }
 
+/** Drills: a ladder start to finish, resuming, a shot of your own, and privacy. */
+async function drillChecks(page) {
+  const main = () => page.eval(`document.querySelector('main')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await main()), ms);
+  const click = async (label) => {
+    await sleep(650);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('main button')].find(x => (x.innerText || x.textContent).trim() === ${JSON.stringify(label)}); b?.click(); return !!b; })()`);
+  };
+  const open = async (id) => {
+    await page.goto(`${BASE}/drills/${id}`);
+    await page.waitFor(() => page.eval(`!!document.querySelector('.nn-drill__go') && !!window.Blazor`), 20000);
+    await sleep(1500);
+  };
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await page.goto(`${BASE}/drills`);
+  check("drills: the list opens", await sees(/Wagon wheel/) && await sees(/Your own shot/));
+
+  await open("stop-ladder");
+  check("drills: the layout is linked, not copied",
+        await page.eval(`!!document.querySelector('.nn-drill a[href^="https://billiarduniversity.org/"]')`));
+  await click("Start");
+  check("drills: a ladder starts in the middle", await sees(/Shot 1 of 10/) && await sees(/Position 4\. Make it and go to 5/), await main());
+  check("drills: the buttons fit the phone without scrolling",
+        await page.eval(`(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect();
+          const e = document.querySelector('.nn-shoot__entry'); return r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1; })()`));
+  await click("Made the ball, wrong position");
+  check("drills: a miss goes back one", await sees(/Position 3\./), await main());
+  await click("Undo");
+  check("drills: undo takes it back", await sees(/Position 4\./) && await sees(/Shot 1 of 10/));
+  await click("Made it");
+  await sees(/Shot 2 of 10/);
+
+  const path = await page.eval("location.pathname");
+  await page.goto(`${BASE}/play`);
+  check("drills: an unfinished drill is on the Play page", await page.waitFor(() => page.eval(`!!document.querySelector('a[href="${path}"]')`), 8000));
+  const other = await secondBrowser();
+  await other.goto(`${BASE}/mock/signin-as?displayName=${process.env.UX_SMOKE_FRIEND || "tom"}&returnUrl=${path}`);
+  check("drills: not even a friend can open it",
+        await other.waitFor(() => other.eval(`/Drill not found/.test(document.querySelector('main')?.innerText ?? '')`), 10000));
+
+  await page.goto(`${BASE}${path}`);
+  await sees(/Shot 2 of 10/);
+  await sleep(1500);
+  for (let n = 3; n <= 9; n++) { await click("Made it"); await sees(new RegExp(`Shot ${n} of 10`)); }
+  check("drills: it says when the ten is safe", await sees(/Your 10 is safe/), await main());
+  await click("Made it");
+  await sees(/Shot 10 of 10/);
+  await click("Made it");
+  check("drills: a perfect ladder is ten, and fourteen with no ceiling",
+        await sees(/10 out of 10/) && await sees(/14 with no ceiling/), await main());
+
+  await open("own-shot");
+  const type = (id, value) => page.eval(`(() => { const i = document.querySelector('${id}'); i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await type("#drill-shot", "Smoke <b>bank</b>");
+  await type("#drill-count", "3");
+  await click("Start");
+  check("drills: your own shot keeps its name as plain text", await sees(/Smoke <b>bank<\/b>/) && await sees(/Shot 1 of 3/), await main());
+  for (const shot of ["Made it", "Missed", "Made it"]) await click(shot);
+  check("drills: your own shot is counted", await sees(/2 of 3 made/), await main());
+  await page.goto(`${BASE}/drills/own-shot`);
+  check("drills: its results are kept", await sees(/Smoke <b>bank<\/b>, /) && await sees(/67%/), await main());
+}
+
 /** A friend sweats a race against the ghost. */
 async function raceSweatChecks(shooter) {
   const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
@@ -946,6 +1010,10 @@ async function sweatChecks(shooter) {
   await shooter.waitFor(() => shooter.eval(`/\\/games\\/.*\\/play/.test(location.pathname)`), 15000);
   const gameId = (await shooter.eval("location.pathname")).split("/")[2];
   await shooter.waitFor(() => shooter.eval(`!!document.querySelector('[data-ball="2"], .nn-rack__ball, .nn-play__finish')`), 15000);
+  // The rest needs the shooter's switch on, whatever it was left at.
+  await sleep(1500);
+  if (await shooter.eval(`(() => { const b = [...document.querySelectorAll('.nn-play__menu button')].find(x => /sweat my games: off/.test(x.textContent)); b?.click(); return !!b; })()`))
+    await sleep(1500);
   check("sweat: the game appears on a friend's home page by itself",
         await friend.waitFor(() => friend.eval(`!!document.querySelector('a[href="sweat/${gameId}"]')`), 12000));
 

@@ -98,6 +98,7 @@ Sizes are relative: S is a few files, M one vertical slice, L several slices.
 | 6 | Balls made on the break in 99, `RackProjection` fix, ghost racks won, break statistics. | M |
 | 7 | Draw and follow matrix, Exam I as one sitting, placement challenge if its layouts are cleared. | M |
 
+- **Built by 2026-12-15:** phases 0, 1, 2 and 4, and phase 3 except the runout ladder.
 - Phases 3 and 4 can swap. Neither depends on the other.
 - Phase 6 needs only phase 0. Break counts cannot be recovered for past games, so doing it early
   starts the history sooner.

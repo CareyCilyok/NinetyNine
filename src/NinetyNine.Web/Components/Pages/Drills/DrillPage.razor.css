@@ -1,0 +1,82 @@
+.nn-drill {
+    width: 100%;
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-4);
+}
+
+.nn-drill h1 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+.nn-drill h2 {
+    margin: 0 0 var(--nn-space-3);
+    font-size: 1.125rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.nn-drill__facts {
+    display: grid;
+    gap: var(--nn-space-3);
+    margin: 0 0 var(--nn-space-5);
+}
+
+.nn-drill__facts dt {
+    font-weight: 700;
+}
+
+.nn-drill__facts dd {
+    margin: 0;
+    color: var(--nn-text-secondary);
+}
+
+.nn-drill__start {
+    display: grid;
+    gap: var(--nn-space-3);
+    padding: var(--nn-space-4);
+    background-color: var(--nn-bg-secondary);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-lg);
+}
+
+.nn-drill__start label {
+    display: grid;
+    gap: var(--nn-space-1);
+}
+
+.nn-drill__go {
+    min-height: 3.5rem;
+    font-weight: 700;
+}
+
+.nn-drill__progress {
+    margin-top: var(--nn-space-6);
+}
+
+.nn-drill__numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--nn-space-5);
+    margin: 0 0 var(--nn-space-2);
+}
+
+.nn-drill__numbers dt {
+    font-size: var(--nn-text-sm);
+    font-weight: 400;
+    color: var(--nn-text-secondary);
+}
+
+.nn-drill__numbers dd {
+    margin: 0;
+    font-family: var(--nn-font-mono);
+    font-size: 1.75rem;
+    font-weight: 700;
+}
+
+.nn-drill__hint {
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}

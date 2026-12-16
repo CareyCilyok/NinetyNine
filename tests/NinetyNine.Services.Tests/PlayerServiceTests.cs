@@ -30,6 +30,7 @@ public class PlayerServiceTests(MongoFixture fixture)
             friends, members, communities, blocks,
             new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance),
             new RackRepository(ctx, NullLogger<RackRepository>.Instance),
+            new DrillSessionRepository(ctx, NullLogger<DrillSessionRepository>.Instance),
             new CommunityMessageRepository(ctx), config,
             NullLogger<PlayerService>.Instance);
     }
@@ -276,6 +277,11 @@ public class PlayerServiceTests(MongoFixture fixture)
         var guest = await Add(new Seat { Players = [new SeatPlayer { GuestName = "Sam" }] });
         var shared = await Add(new Seat { Players = [new SeatPlayer { PlayerId = Guid.NewGuid() }] });
 
+        var drills = new DrillSessionRepository(ctx, NullLogger<DrillSessionRepository>.Instance);
+        var theirs = new DrillSession { PlayerId = Guid.NewGuid(), DrillId = "cut-ladder" };
+        await drills.CreateAsync(new DrillSession { PlayerId = player.PlayerId, DrillId = "cut-ladder" });
+        await drills.CreateAsync(theirs);
+
         (await svc.ExecuteDeleteAsync(player.PlayerId)).Success.Should().BeTrue();
 
         foreach (var gone in new[] { ghost, guest })
@@ -283,6 +289,8 @@ public class PlayerServiceTests(MongoFixture fixture)
             (await sessions.GetByIdAsync(gone.SessionId)).Should().BeNull();
             (await racks.GetBySessionAsync(gone.SessionId)).Should().BeEmpty();
         }
+        (await drills.GetForPlayerAsync(player.PlayerId, 10)).Should().BeEmpty();
+        (await drills.GetByIdAsync(theirs.DrillSessionId)).Should().NotBeNull();
         (await sessions.GetByIdAsync(shared.SessionId)).Should().NotBeNull();
         (await racks.GetBySessionAsync(shared.SessionId)).Should().ContainSingle();
     }

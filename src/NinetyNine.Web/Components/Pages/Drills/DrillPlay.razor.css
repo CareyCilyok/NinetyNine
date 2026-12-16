@@ -1,0 +1,68 @@
+.nn-shoot__steps {
+    display: grid;
+    grid-template-columns: repeat(var(--nn-steps), minmax(0, 1fr));
+    gap: var(--nn-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-shoot__step {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    border: 1.5px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-sm);
+    font-family: var(--nn-font-mono);
+    color: var(--nn-text-secondary);
+}
+
+.nn-shoot__step--here {
+    border-color: var(--nn-accent-gold);
+    color: var(--nn-accent-gold);
+    font-weight: 700;
+}
+
+.nn-shoot__shots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--nn-space-2);
+    min-height: 1.75rem;
+    margin: var(--nn-space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 1.125rem;
+    color: var(--nn-text-secondary);
+}
+
+.nn-shoot__shot--made {
+    color: var(--nn-accent-gold);
+}
+
+.nn-shoot__entry {
+    display: grid;
+    align-content: end;
+    gap: var(--nn-space-3);
+}
+
+.nn-shoot__miss {
+    min-height: 4.5rem;
+}
+
+.nn-shoot__settled {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nn-space-3);
+}
+
+.nn-shoot__settled p {
+    margin: 0;
+}
+
+/* Read from beside the table, not from the hand. */
+.nn-shoot .nn-play__msg {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--nn-text-primary);
+}

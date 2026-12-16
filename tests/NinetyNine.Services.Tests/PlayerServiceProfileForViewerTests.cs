@@ -47,6 +47,7 @@ public class PlayerServiceProfileForViewerTests(MongoFixture fixture)
             friends, members, communities, blocks,
             new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance),
             new RackRepository(ctx, NullLogger<RackRepository>.Instance),
+            new DrillSessionRepository(ctx, NullLogger<DrillSessionRepository>.Instance),
             new CommunityMessageRepository(ctx), config,
             NullLogger<PlayerService>.Instance);
 

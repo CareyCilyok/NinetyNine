@@ -1,0 +1,56 @@
+.nn-drills {
+    width: 100%;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-4);
+}
+
+.nn-drills h1 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+.nn-drills h2 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.nn-drills section {
+    margin-top: var(--nn-space-5);
+}
+
+.nn-drills__hint {
+    margin: 0;
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-drills__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-drills__list li {
+    border-top: 1px solid var(--nn-border-subtle);
+}
+
+.nn-drills__list a {
+    display: grid;
+    gap: var(--nn-space-1);
+    padding: var(--nn-space-4) 0;
+    color: var(--nn-text-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.nn-drills__list a:hover .nn-drills__name {
+    text-decoration: underline;
+}
+
+.nn-drills__name {
+    font-weight: 700;
+    color: var(--nn-accent-teal);
+}

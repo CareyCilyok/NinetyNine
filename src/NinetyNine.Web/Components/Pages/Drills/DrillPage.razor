@@ -1,0 +1,181 @@
+@page "/drills/{DrillId}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using NinetyNine.Web.Services
+@inject IDrillService Drills
+@inject NavigationManager Navigation
+
+@* One drill: what it is, a way to start it, and how it has been going. *@
+
+<PageTitle>@(_drill?.Name ?? "Drill") &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-drill">
+    <p><a href="/drills">All drills</a></p>
+
+    @if (_drill is null)
+    {
+        <h1>There&rsquo;s no drill here</h1>
+    }
+    else
+    {
+        <h1>@_drill.Name</h1>
+        <p>@_drill.Summary</p>
+
+        <dl class="nn-drill__facts">
+            <div>
+                <dt>Make it</dt>
+                <dd>@_drill.Success</dd>
+            </div>
+            <div>
+                <dt>Score</dt>
+                <dd>
+                    @if (_drill.Kind == DrillKind.Ladder)
+                    {
+                        <text>
+                            Ten shots over seven positions, starting at 4. Make it and go up one, miss and go back one.
+                            You score the position you finish at, plus one for every make from 7, up to 10.
+                        </text>
+                    }
+                    else if (_drill.IsOwnShot)
+                    {
+                        <text>How many you make, as a percentage.</text>
+                    }
+                    else
+                    {
+                        <text>@_drill.Shots shots, a point for each one you make.</text>
+                    }
+                </dd>
+            </div>
+            @if (_drill.LayoutUrl is { } sheet)
+            {
+                <div>
+                    <dt>Set it up</dt>
+                    <dd>
+                        The exact layout is on
+                        <a href="@sheet" target="_blank" rel="noopener noreferrer">Billiard University&rsquo;s sheet</a>.
+                        The drill is theirs, and they have no part in this app.
+                    </dd>
+                </div>
+            }
+            @if (_drill.HasPaperTarget)
+            {
+                <div>
+                    <dt>Smaller tables</dt>
+                    <dd>The target is a sheet of paper, so it&rsquo;s easier to hit on a smaller table. Results are kept apart by table size.</dd>
+                </div>
+            }
+        </dl>
+
+        <section class="nn-drill__start" aria-label="Start">
+            @if (_error is not null)
+            {
+                <div class="alert alert-danger" role="alert">@_error</div>
+            }
+            @if (_drill.IsOwnShot)
+            {
+                <label>
+                    <span class="form-label">What&rsquo;s the shot?</span>
+                    <input class="form-control" id="drill-shot" maxlength="@DrillService.MaxShotName" list="drill-shots" @bind="_shotName" />
+                    <datalist id="drill-shots">
+                        @foreach (var name in _progress.Select(p => p.ShotName).Distinct())
+                        {
+                            <option value="@name"></option>
+                        }
+                    </datalist>
+                </label>
+                <label>
+                    <span class="form-label">How many?</span>
+                    <input class="form-control" id="drill-count" type="number" min="1" max="@DrillSession.MaxOwnShots" inputmode="numeric" @bind="_shots" />
+                </label>
+            }
+            <label>
+                <span class="form-label">Table</span>
+                <select class="form-select" id="drill-table" @bind="_table">
+                    @foreach (var size in TableSizes.All)
+                    {
+                        <option value="@size">@TableSizes.Label(size)</option>
+                    }
+                </select>
+            </label>
+            <button type="button" class="btn btn-primary nn-drill__go" disabled="@_starting" @onclick="StartAsync">Start</button>
+        </section>
+
+        @foreach (var p in _progress)
+        {
+            <section class="nn-drill__progress" aria-label="@Heading(p)">
+                <h2>@Heading(p)</h2>
+                @if (p.Results.Count > 0)
+                {
+                    <dl class="nn-drill__numbers">
+                        <div><dt>Last</dt><dd>@DrillText.Result(_drill, p.Results[0])</dd></div>
+                        <div><dt>Best</dt><dd>@DrillText.Result(_drill, p.Best!.Value)</dd></div>
+                        <div>
+                            <dt>Last @IDrillService.AverageOver average</dt>
+                            <dd>@(p.Average is { } average ? DrillText.Result(_drill, average) : "–")</dd>
+                        </div>
+                    </dl>
+                    <p class="nn-drill__hint">
+                        @if (p.Average is null)
+                        {
+                            var more = IDrillService.AverageOver - p.Results.Count;
+                            <text>@more more and you&rsquo;ll have an average. One result on its own says little. </text>
+                        }
+                        Latest first: @string.Join(", ", p.Results.Take(10).Select(r => DrillText.Result(_drill, r)))
+                    </p>
+                }
+                <DrillSteps Drill="_drill" Steps="p.Steps" />
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public string DrillId { get; set; } = "";
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Drill? _drill;
+    private Guid _viewerId;
+    private IReadOnlyList<DrillProgress> _progress = [];
+    private TableSize _table = TableSize.SevenFoot;
+    private string? _shotName;
+    private int? _shots = 10;
+    private bool _starting;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _drill = DrillCatalog.Find(DrillId);
+        var claim = (await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (_drill is null || !Guid.TryParse(claim, out _viewerId)) return;
+
+        // Same table as last time, whichever drill that was.
+        var all = await Drills.GetProgressAsync(_viewerId);
+        if (all.Count > 0) _table = all.MaxBy(p => p.LastAt)!.Size;
+        _progress = [.. all.Where(p => p.Drill.Id == _drill.Id)];
+        _shotName = _progress.FirstOrDefault()?.ShotName;
+    }
+
+    private string Heading(DrillProgress p) =>
+        $"{(p.ShotName is null ? "" : $"{p.ShotName}, ")}{TableSizes.Label(p.Size)}{(p.Drill.Version == _drill!.Version ? "" : " (older version)")}";
+
+    private async Task StartAsync()
+    {
+        if (_starting) return;
+        _starting = true;
+        _error = null;
+        var result = await Drills.StartAsync(_viewerId, new StartDrillRequest
+        {
+            DrillId = DrillId,
+            Table = new TableSpec { Size = _table },
+            ShotName = _shotName,
+            Shots = _shots,
+        });
+        if (result.Success)
+        {
+            Navigation.NavigateTo($"/drills/play/{result.Value!.Session.DrillSessionId}");
+            return;
+        }
+        _error = result.ErrorMessage;
+        _starting = false;
+    }
+}

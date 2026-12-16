@@ -17,6 +17,7 @@
 @rendermode InteractiveServer
 @inject IMatchService MatchService
 @inject IPlaySessionService SessionService
+@inject IDrillService DrillService
 @inject IGameService GameService
 @inject IVenueService VenueService
 @inject IFriendService FriendService
@@ -43,7 +44,7 @@
         }
 
         @* ── Resume: unfinished games come first ───────────────────────── *@
-        @if (_resume.Count + _races.Count > 0)
+        @if (_resume.Count + _races.Count + _drills.Count > 0)
         {
             <section class="nn-start__section" aria-label="Unfinished games">
                 <h2 class="nn-start__heading">Pick up where you left off</h2>
@@ -58,6 +59,17 @@
                                 <span class="nn-start__resume-meta">
                                     @RaceText.Race(race) &middot; @TableSizes.Label(race.Table.Size)
                                     &middot; started @race.StartedAt.ToLocalTime().ToString("MMM d")
+                                </span>
+                            </a>
+                        </li>
+                    }
+                    @foreach (var drill in _drills)
+                    {
+                        <li>
+                            <a class="nn-start__resume" href="/drills/play/@drill.Session.DrillSessionId">
+                                <span class="nn-start__resume-main">@DrillText.Name(drill.Drill, drill.Session.ShotName)</span>
+                                <span class="nn-start__resume-meta">
+                                    @drill.State.ShotsTaken of @drill.Session.PlannedShots shots &middot; @TableSizes.Label(drill.Session.Table.Size)
                                 </span>
                             </a>
                         </li>
@@ -130,6 +142,7 @@
         {
             <StartRace ViewerId="_creatorId" Friends="_opponents" Table="_soloTable" />
         }
+        <p><a href="/drills">Practice a shot with a drill</a></p>
 
         @if (_venues.Count == 0)
         {
@@ -345,6 +358,7 @@
     // ── Solo practice: resume list and one-tap start ─────────────────────────
     private List<Game> _resume = [];
     private IReadOnlyList<PlaySession> _races = [];
+    private IReadOnlyList<DrillView> _drills = [];
     private Dictionary<Guid, string> _venueNames = [];
     private Guid _soloVenueId;
     private TableSize _soloTable = TableSize.SevenFoot;
@@ -507,6 +521,7 @@
 
         _resume = (await GameService.GetInProgressGamesAsync(_creatorId)).Take(3).ToList();
         _races = [.. (await SessionService.ListInProgressAsync(_creatorId)).Take(3)];
+        _drills = [.. (await DrillService.ListInProgressAsync(_creatorId)).Take(3)];
 
         // Remember the last game's venue, table and variant: the common case
         // is "same again", and it should be one tap.

@@ -1,0 +1,247 @@
+@page "/drills/play/{SessionId:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using NinetyNine.Web.Services
+@inject IDrillService Drills
+@inject NavigationManager Navigation
+
+@*
+    Shoot a drill: one tap a shot. The app keeps the position or the target;
+    the player only says what happened. The layout is the one every scoring
+    screen shares (wwwroot/css/play.css).
+*@
+
+<PageTitle>@(_view is null ? "Drill" : DrillText.Name(_view.Drill, _view.Session.ShotName)) &mdash; NinetyNine</PageTitle>
+
+@if (_loading)
+{
+    <div class="nn-page nn-play-state" aria-live="polite" aria-busy="true">Loading drill&hellip;</div>
+}
+else if (_view is null)
+{
+    <div class="nn-page nn-play-state">
+        <h1 class="nn-play-state__title">Drill not found</h1>
+        <a href="/drills" class="btn btn-outline-secondary">All drills</a>
+    </div>
+}
+else
+{
+    var over = _view.Session.Status != SessionStatus.InProgress;
+    var state = _view.State;
+
+    <div class="@(over ? "nn-play nn-play--done nn-play--scroll nn-shoot" : "nn-play nn-shoot")" data-nn-play>
+        <header class="nn-play__top">
+            <div class="nn-play__where">
+                <h1 class="nn-play__frame">@(over ? "Done" : $"Shot {state.ShotsTaken + 1} of {_view.Session.PlannedShots}")</h1>
+                <p class="nn-play__meta">
+                    @DrillText.Name(_view.Drill, _view.Session.ShotName) &middot; @TableSizes.Label(_view.Session.Table.Size)
+                </p>
+            </div>
+
+            <button type="button" class="nn-play__flag" data-nn-feedback-open
+                    aria-label="Flag a problem with this screen" title="Flag a problem">
+                <img src="icons/nn/feedback.svg" alt="" />
+            </button>
+
+            <details class="nn-play__more" @key="_view.Session.Version">
+                <summary aria-label="Drill options">&#8943;</summary>
+                <div class="nn-play__menu">
+                    <a href="/drills/@_view.Drill.Id">About this drill</a>
+                    @if (!over)
+                    {
+                        <button type="button" @onclick="StopAsync">Stop here, keep the shots</button>
+                    }
+                    @if (_confirmDelete)
+                    {
+                        <button type="button" class="nn-play__menu-danger" @onclick="DeleteAsync">Yes, delete it</button>
+                        <button type="button" @onclick="() => _confirmDelete = false">Keep it</button>
+                    }
+                    else
+                    {
+                        <button type="button" @onclick="() => _confirmDelete = true">Delete this go&hellip;</button>
+                    }
+                </div>
+            </details>
+        </header>
+
+        @if (!over)
+        {
+            <div class="nn-play__strip">
+                @if (state.Steps.Count > 1)
+                {
+                    <ol class="nn-shoot__steps" style="--nn-steps: @state.Steps.Count"
+                        aria-label="@(_view.Drill.Kind == DrillKind.Ladder ? "Positions" : "Targets")">
+                        @for (var i = 0; i < state.Steps.Count; i++)
+                        {
+                            <li class="@(i == state.Step ? "nn-shoot__step nn-shoot__step--here" : "nn-shoot__step")"
+                                aria-current="@(i == state.Step ? "step" : null)">
+                                @(i + 1)
+                            </li>
+                        }
+                    </ol>
+                }
+                <ol class="nn-shoot__shots" aria-label="Shots so far">
+                    @foreach (var shot in _view.Session.Shots)
+                    {
+                        <li class="@(shot.Made ? "nn-shoot__shot nn-shoot__shot--made" : "nn-shoot__shot")">
+                            <span aria-hidden="true">@(shot.Made ? "●" : "○")</span>
+                            <span class="visually-hidden">@(shot.Made ? "made" : "missed")</span>
+                        </li>
+                    }
+                </ol>
+            </div>
+        }
+
+        <div class="nn-play__notice" role="status" aria-live="polite">
+            @if (_error is not null)
+            {
+                <p class="nn-play__msg nn-play__msg--error">@_error</p>
+            }
+            else if (!over)
+            {
+                <p class="nn-play__msg">@DrillText.Next(_view)</p>
+            }
+        </div>
+
+        @if (over)
+        {
+            <section class="nn-play__summary" aria-label="Result">
+                <p class="nn-play__result">@DrillText.Score(_view)</p>
+                @if (!_view.IsPartial && state.OpenScore > state.Score)
+                {
+                    <p>@state.OpenScore with no ceiling.</p>
+                }
+                @if (_view.IsPartial && !_view.Drill.IsOwnShot)
+                {
+                    <p>Too short for a score, but the shots still count toward how you do at each one.</p>
+                }
+                <DrillSteps Drill="_view.Drill" Steps="state.Steps" />
+                <div class="nn-play__summary-actions">
+                    <button type="button" class="btn btn-primary nn-play__finish" disabled="@_busy" @onclick="AgainAsync">Go again</button>
+                    <a href="/drills/@_view.Drill.Id" class="btn btn-outline-secondary">How it&rsquo;s going</a>
+                </div>
+                <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo the last shot</button>
+            </section>
+        }
+        else
+        {
+            <section class="nn-play__entry nn-shoot__entry" aria-label="What happened">
+                @if (state.IsSettled)
+                {
+                    <div class="nn-shoot__settled">
+                        <p>Your 10 is safe, whatever happens now.</p>
+                        <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="StopAsync">Stop here</button>
+                    </div>
+                }
+                @if (_view.Drill.NeedsPosition)
+                {
+                    <button type="button" class="nn-play__secondary nn-shoot__miss" disabled="@_busy"
+                            @onclick="() => RecordAsync(false, DrillMiss.Position)">
+                        Made the ball, wrong position
+                    </button>
+                }
+                <button type="button" class="nn-play__secondary nn-shoot__miss" disabled="@_busy"
+                        @onclick="() => RecordAsync(false, DrillMiss.Pot)">
+                    Missed
+                </button>
+            </section>
+
+            <div class="nn-play__commit">
+                @if (state.ShotsTaken > 0)
+                {
+                    <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo</button>
+                }
+                <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter" disabled="@_busy"
+                        @onclick="() => RecordAsync(true, null)">
+                    Made it
+                </button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid SessionId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    // Long enough to swallow a bounced tap, short enough for somebody
+    // catching up on a few makes.
+    private static readonly TimeSpan Cooldown = TimeSpan.FromMilliseconds(400);
+
+    private Guid _viewerId;
+    private DrillView? _view;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _confirmDelete;
+    private string? _error;
+    private DateTime _lockedUntil = DateTime.MinValue;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = (await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (Guid.TryParse(claim, out _viewerId)) await LoadAsync();
+        _loading = false;
+    }
+
+    private async Task LoadAsync() => _view = (await Drills.GetAsync(_viewerId, SessionId)).Value;
+
+    private Task RecordAsync(bool made, DrillMiss? miss) =>
+        SaveAsync(() => Drills.RecordAsync(_viewerId, SessionId, _view!.Session.Version, made, miss));
+
+    private Task UndoAsync() => SaveAsync(() => Drills.UndoAsync(_viewerId, SessionId, _view!.Session.Version));
+
+    private async Task SaveAsync(Func<Task<ServiceResult<DrillView>>> save)
+    {
+        if (_busy || DateTime.UtcNow < _lockedUntil) return;
+        _busy = true;
+        _error = null;
+        var result = await save();
+        if (result.Success)
+        {
+            _view = result.Value!;
+        }
+        else if (result.ErrorCode == "SessionMovedOn")
+        {
+            await LoadAsync();
+            _error = "This was changed somewhere else. Here it is as it stands now.";
+        }
+        else
+        {
+            _error = result.ErrorMessage;
+        }
+        _confirmDelete = false;
+        _busy = false;
+        _lockedUntil = DateTime.UtcNow + Cooldown;
+    }
+
+    private async Task StopAsync()
+    {
+        var result = await Drills.FinishAsync(_viewerId, SessionId);
+        await LoadAsync();
+        if (_view is null) Navigation.NavigateTo("/drills");
+        else if (!result.Success) _error = result.ErrorMessage;
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Drills.DeleteAsync(_viewerId, SessionId);
+        Navigation.NavigateTo("/drills");
+    }
+
+    private async Task AgainAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        var session = _view!.Session;
+        var result = await Drills.StartAsync(_viewerId, new StartDrillRequest
+        {
+            DrillId = session.DrillId,
+            Table = session.Table,
+            ShotName = session.ShotName,
+            Shots = session.PlannedShots,
+        });
+        if (result.Success) Navigation.NavigateTo($"/drills/play/{result.Value!.Session.DrillSessionId}", forceLoad: true);
+        else _error = result.ErrorMessage;
+        _busy = false;
+    }
+}

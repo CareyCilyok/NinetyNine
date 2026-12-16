@@ -157,6 +157,10 @@ and still records it.
 - Ladders are a rule for the next level, applied to racks or to attempts.
 - **Quick entry** is allowed for solo rack drills: "7 balls" is stored as one event with a count and no
   ball numbers. It is marked as a count, so statistics never claim to know which balls fell.
+- **Built 2026-12-15, with one change:** shot drills are their own `DrillSession` in `drill_sessions`, not
+  attempts on a `PlaySession`. Sessions are shared, listed in race results and can be sweated by friends;
+  drills are private, and a separate collection makes that hold without a filter in every query. The
+  catalog is C# (`DrillCatalog`), like `RuleSet`, not JSON.
 - Drill definitions, versions and scoring rules work as described in 05, section 4.
 - Drill results are private to the player at first. Matches are visible as 99 matches are today.
 

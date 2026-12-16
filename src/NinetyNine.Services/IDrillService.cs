@@ -1,0 +1,74 @@
+using NinetyNine.Model;
+
+namespace NinetyNine.Services;
+
+/// <summary>What a new drill session is.</summary>
+public sealed record StartDrillRequest
+{
+    public required string DrillId { get; init; }
+    public required TableSpec Table { get; init; }
+
+    /// <summary>For the player's own shot: what to call it, and how many.</summary>
+    public string? ShotName { get; init; }
+    public int? Shots { get; init; }
+}
+
+/// <summary>A session with the drill it was shot under and where it stands.</summary>
+public sealed record DrillView(DrillSession Session, Drill Drill, DrillState State)
+{
+    /// <summary>Stopped before the score meant anything, so it is left out of averages.</summary>
+    public bool IsPartial => !State.IsOver && !State.IsSettled;
+
+    /// <summary>The score, or the percentage made for a player's own shot, whose length can vary.</summary>
+    public double Result => Drill.IsOwnShot
+        ? State.ShotsTaken == 0 ? 0 : 100.0 * State.Made / State.ShotsTaken
+        : State.Score;
+}
+
+/// <summary>
+/// One drill on one size of table. Sizes, versions and differently named
+/// shots are never mixed.
+/// </summary>
+/// <param name="Results">Finished results, newest first.</param>
+/// <param name="Average">
+/// Average of the last <see cref="IDrillService.AverageOver"/>, or null until
+/// there are that many. One result says very little: the same player will
+/// often score 5 one day and 8 the next.
+/// </param>
+/// <param name="Steps">Makes by position or target, over the latest sessions.</param>
+public sealed record DrillProgress(
+    Drill Drill, string? ShotName, TableSize Size, IReadOnlyList<double> Results, double? Best, double? Average,
+    IReadOnlyList<DrillStep> Steps, DateTime LastAt);
+
+/// <summary>
+/// Shot drills. A session belongs to the player who started it; anybody else
+/// gets <c>DrillNotFound</c>, the same as one that does not exist.
+/// </summary>
+public interface IDrillService
+{
+    /// <summary>How many results an average needs before it is worth showing.</summary>
+    public const int AverageOver = 5;
+
+    Task<ServiceResult<DrillView>> StartAsync(Guid callerId, StartDrillRequest request, CancellationToken ct = default);
+    Task<ServiceResult<DrillView>> GetAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Records a shot. <paramref name="version"/> is the one the caller was
+    /// looking at: <c>SessionMovedOn</c> means it has changed since.
+    /// </summary>
+    Task<ServiceResult<DrillView>> RecordAsync(
+        Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, CancellationToken ct = default);
+
+    /// <summary>Takes back the last shot, reopening a finished session.</summary>
+    Task<ServiceResult<DrillView>> UndoAsync(Guid callerId, Guid sessionId, long version, CancellationToken ct = default);
+
+    /// <summary>Stops here and keeps the shots. With none taken, the session is deleted.</summary>
+    Task<ServiceResult> FinishAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
+
+    Task<ServiceResult> DeleteAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<DrillView>> ListInProgressAsync(Guid callerId, CancellationToken ct = default);
+
+    /// <summary>Everything the caller has drilled, most recent first.</summary>
+    Task<IReadOnlyList<DrillProgress>> GetProgressAsync(Guid callerId, CancellationToken ct = default);
+}

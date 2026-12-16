@@ -23,6 +23,7 @@ public sealed partial class PlayerService(
     IPlayerBlockRepository playerBlockRepository,
     IPlaySessionRepository playSessionRepository,
     IRackRepository rackRepository,
+    IDrillSessionRepository drillSessionRepository,
     ICommunityMessageRepository communityMessageRepository,
     IConfiguration configuration,
     ILogger<PlayerService> logger)
@@ -402,6 +403,9 @@ public sealed partial class PlayerService(
         // with another account is that player's record too, like a game.
         foreach (var sessionId in await playSessionRepository.DeleteUnsharedAsync(playerId, ct))
             await rackRepository.DeleteBySessionAsync(sessionId, ct);
+
+        // Cascade: drills were never anybody else's.
+        await drillSessionRepository.DeleteForPlayerAsync(playerId, ct);
 
         logger.LogInformation(
             "Account deleted for player {PlayerId} ({DisplayName}). " +

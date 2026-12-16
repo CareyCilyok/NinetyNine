@@ -85,6 +85,7 @@ public static class BsonConfiguration
         // NinetyNine still writes Game + Frame — see RegisterRackClassMap.
         RegisterRackClassMap();
         RegisterPlaySessionClassMaps();
+        RegisterDrillSessionClassMap();
 
         // Feedback mechanism
         RegisterFeedbackClassMaps();
@@ -210,6 +211,18 @@ public static class BsonConfiguration
             // build must still deserialize on an older one during a rolling
             // deploy rather than throwing.
             cm.SetIgnoreExtraElements(true);
+        });
+    }
+
+    private static void RegisterDrillSessionClassMap()
+    {
+        if (BsonClassMap.IsClassMapRegistered(typeof(DrillSession))) return;
+        BsonClassMap.RegisterClassMap<DrillSession>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIdMember(cm.GetMemberMap(s => s.DrillSessionId));
+            cm.GetMemberMap(s => s.DrillSessionId).SetSerializer(new GuidSerializer(BsonType.String));
+            cm.GetMemberMap(s => s.PlayerId).SetSerializer(new GuidSerializer(BsonType.String));
         });
     }
 

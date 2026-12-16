@@ -1,0 +1,37 @@
+.nn-drill-steps {
+    display: grid;
+    gap: var(--nn-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-drill-steps li {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr) 4.5rem;
+    align-items: center;
+    gap: 0 var(--nn-space-3);
+}
+
+.nn-drill-steps__bar {
+    height: 0.625rem;
+    background-color: var(--nn-border-default);
+    border-radius: var(--nn-radius-sm);
+    overflow: hidden;
+}
+
+.nn-drill-steps__bar span {
+    display: block;
+    height: 100%;
+    background-color: var(--nn-accent-gold);
+}
+
+.nn-drill-steps__count {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.nn-drill-steps small {
+    grid-column: 2 / -1;
+    color: var(--nn-text-secondary);
+}

@@ -342,6 +342,7 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
         var sessionIds = plan.SessionsToRemove;
         await db.Racks.DeleteManyAsync(r => sessionIds.Contains(r.SessionId), ct);
         await db.PlaySessions.DeleteManyAsync(s => sessionIds.Contains(s.SessionId), ct);
+        await db.DrillSessions.DeleteManyAsync(s => ids.Contains(s.PlayerId), ct);
 
         // 3. Social records. Inherited memberships were re-pointed above, so
         //    the filters below no longer match them.
