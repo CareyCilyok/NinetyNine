@@ -1,0 +1,77 @@
+.nn-races {
+    width: 100%;
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-4);
+}
+
+.nn-races__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--nn-space-5);
+}
+
+.nn-races h1 {
+    margin: 0;
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+.nn-races h2 {
+    margin: 0 0 var(--nn-space-3);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.nn-races section {
+    margin-bottom: var(--nn-space-6);
+}
+
+.nn-races__hint {
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-races__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-races__list li {
+    padding: var(--nn-space-2) 0 var(--nn-space-3);
+    border-top: 1px solid var(--nn-border-subtle);
+}
+
+.nn-races__list a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nn-space-3);
+    min-height: var(--nn-touch-target);
+}
+
+.nn-races__who {
+    overflow-wrap: anywhere;
+}
+
+.nn-races__score {
+    font-family: var(--nn-font-mono);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.nn-races table .nn-races__hint {
+    display: block;
+    font-weight: 400;
+}
+
+.nn-races .table th,
+.nn-races .table td {
+    padding-inline: var(--nn-space-2);
+}
+
+.nn-races .table th {
+    text-align: left;
+}

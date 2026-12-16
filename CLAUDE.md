@@ -238,14 +238,17 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | --- | --- |
 | `PlaySession`, `Seat`, `TableSpec`, `SessionOptions` | done |
 | `Rack` as an ordered list of `TableEvent`s, `RackEngine`, `RuleSet` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61), American Rotation, and the ghost |
-| `racks` and `play_sessions` collections, repositories, indexes | done; nothing writes to them yet |
+| `racks` and `play_sessions` collections, repositories, indexes | done |
 | `IPlaySessionService`, account deletion and `--prune` for sessions | done |
-| Race screen (phase 2) | **not built**: nothing calls the service yet |
+| Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 9-ball, 10-ball, 8-ball, against a friend, a guest or the ghost |
+| Sweating a race, mock races for the Development seed | **not built** |
 | Shot drills, exams | **not built** (phases 3 and 7) |
 | The engine's rules | **not yet checked by someone who plays each game** |
 
 Rules for working on it:
 
+- The race screen works nothing out: it sends events and shows what `RackState` says. A new control
+  needs the engine to support it first. It names the rack and version on every press.
 - **`Rack.Events` is the record.** Turns, `SeatScores`, winner and end reason are a summary that only
   `RackEngine` writes. Change a rack through `RackEngine.Record`, `Undo` or `Replace`.
 - An event never says who shot: the engine derives it. Never trust a seat sent by a client.
@@ -578,8 +581,7 @@ Last tag is **v0.12.0**. Everything below has shipped. Deferred work — includi
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
 `ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`, `feedback_items`,
-`feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions` (both empty until the
-next game ships), `community_messages`, and the GridFS bucket `feedback_files`.
+`feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions`, `community_messages`, and the GridFS bucket `feedback_files`.
 
 **Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
 venues plus the named friends-and-family accounts in `IDataSeeder.BetaTesterDisplayNames`, no

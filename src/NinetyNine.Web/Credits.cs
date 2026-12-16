@@ -45,7 +45,7 @@ public static class Credits
             ]),
 
         new("rules", "Rules of the other games",
-            "These are behind the scoring of games that are being added. You cannot play them here yet.",
+            "8-ball, 9-ball and 10-ball can be scored here now. The rest are behind games still being added.",
             [
                 new("Rules of Play, effective 15 September 2025", "World Pool-Billiard Association",
                     "https://wpapool.com/wp-content/uploads/2025/09/2025.09.15-WPA-Rules.pdf",

@@ -470,6 +470,7 @@ async function main() {
   await sweatChecks(cdp);
   await formChecks(cdp);
   await boardChecks(cdp);
+  await raceChecks(cdp);
   ws.close();
 }
 
@@ -491,6 +492,88 @@ async function secondBrowser() {
   await page.send("Page.enable");
   await page.send("Runtime.enable");
   return page;
+}
+
+/** 9-ball against the ghost, then against a friend. */
+async function raceChecks(page) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const text = (sel) => page.eval(`document.querySelector('${sel}')?.innerText ?? ''`);
+  const until = (pattern, sel, ms = 8000) => page.waitFor(async () => pattern.test(await text(sel)), ms);
+  const press = async (label) => {
+    await sleep(800); // past the double-tap guard
+    return page.eval(`(() => {
+      const b = [...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === ${JSON.stringify(label)});
+      if (!b) return false;
+      b.click();
+      return true;
+    })()`);
+  };
+  const tapBall = (n) => page.eval(`document.querySelectorAll('.nn-race__ball')[${n - 1}].click()`);
+  const score = () => page.eval(`[...document.querySelectorAll('.nn-race__racks')].map(x => x.textContent).join('-')`);
+  const scoreIs = (want, ms = 8000) => page.waitFor(async () => (await score()) === want, ms);
+
+  const start = async (pick) => {
+    await page.goto(`${BASE}/play`);
+    await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+    await sleep(1500);
+    if (pick) {
+      await page.eval(`(() => {
+        const s = document.querySelector('#race-opponent');
+        s.value = [...s.options].find(o => o.text === ${JSON.stringify(pick)}).value;
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await sleep(600);
+    }
+    await page.eval(`document.querySelector('.nn-start-race__go').click()`);
+    const open = await until(/Rack 1/, ".nn-play__frame", 15000);
+    await sleep(1200);
+    return open;
+  };
+
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  check("race: a ghost race starts from the Play page", await start());
+  check("race: balls and buttons fit the phone without scrolling",
+        await page.eval(`(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect();
+          const t = document.querySelector('.nn-race__entry'); return r.bottom <= innerHeight + 1 && t.scrollHeight <= t.clientHeight + 1; })()`));
+
+  await press("Ran out");
+  check("race: one tap wins a rack from the ghost, and the next is racked",
+        (await scoreIs("1-0")) && await until(/Rack 2/, ".nn-play__frame"), await score());
+  await page.eval(`[...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === 'Ran out').click()`);
+  await sleep(700);
+  check("race: a bounced tap does not win the next one too", /Rack 2/.test(await text(".nn-play__frame")) && (await score()) === "1-0", await score());
+
+  await press("Undo"); await press("Undo");
+  await sleep(600);
+  await press("Missed");
+  check("race: a miss gives the rack to the ghost", await page.waitFor(async () => /-[1-9]/.test(await score()), 8000), await score());
+  await page.eval("location.reload()");
+  await sleep(2500);
+  check("race: it is all still there after a reload", /-[1-9]/.test(await score()), await score());
+
+  const menu = async (pattern) => {
+    await page.eval(`document.querySelector('.nn-play__more').open = true`);
+    await sleep(300);
+    await page.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => ${pattern}.test(b.textContent)).click()`);
+    await sleep(600);
+  };
+  const remove = async () => { await menu(/Delete race/); await menu(/Yes, delete/); await page.waitFor(() => page.eval(`location.pathname === '/play'`), 10000); };
+  await remove();
+
+  // A person: the table changes hands, and the 9 wins.
+  check("race: a friend can be picked", await start(FRIEND));
+  await press("Broke dry");
+  check("race: a dry break hands the table over", await until(new RegExp(`${FRIEND} at the table`), ".nn-play__notice"), await text(".nn-play__notice"));
+  await press("Pushed out");
+  check("race: a push-out lets the other player decide", await until(/decides/, ".nn-play__notice"), await text(".nn-play__notice"));
+  await press(`Make ${FRIEND} shoot`);
+  await until(new RegExp(`${FRIEND} at the table`), ".nn-play__notice");
+  await sleep(800);
+  await tapBall(1); await sleep(250); await tapBall(9);
+  await until(/Made 1, 9/, ".nn-play__finish");
+  await press("Made 1, 9");
+  check("race: the 9 off a combination wins the rack for the shooter", await scoreIs("0-1"), await score());
+  await remove();
 }
 
 /** Pages with several forms: a post must not trip over the forms it did not send. */

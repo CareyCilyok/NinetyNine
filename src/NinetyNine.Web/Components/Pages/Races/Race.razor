@@ -1,0 +1,440 @@
+@page "/race/{SessionId:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using NinetyNine.Web.Services
+@using static NinetyNine.Model.TableEvent
+@inject IPlaySessionService Sessions
+@inject IPlayerRepository PlayerRepository
+@inject NavigationManager Navigation
+
+@*
+    Score a race at 9-ball, 10-ball or 8-ball, against a person or the ghost.
+
+    Tap the balls that fell, then say what happened. The engine decides whose
+    turn it is, what counts and who wins; this page never works any of that
+    out. Every press names the rack and version it was looking at, so a
+    second phone or a double tap cannot score twice.
+
+    The layout is the one every scoring screen shares (wwwroot/css/play.css).
+*@
+
+<PageTitle>@(_view is null ? "Race" : RaceText.Game(_view.Part.Discipline)) &mdash; NinetyNine</PageTitle>
+
+@if (_loading)
+{
+    <div class="nn-page nn-play-state" aria-live="polite" aria-busy="true">Loading race&hellip;</div>
+}
+else if (_view is null)
+{
+    <div class="nn-page nn-play-state">
+        <h1 class="nn-play-state__title">Race not found</h1>
+        <a href="/play" class="btn btn-outline-secondary">Back to Play</a>
+    </div>
+}
+else
+{
+    var over = _view.ActiveRack is null;
+
+    <div class="@(over ? "nn-play nn-play--done nn-play--scroll nn-race" : "nn-play nn-race")" data-nn-play>
+        <header class="nn-play__top">
+            <div class="nn-play__where">
+                <h1 class="nn-play__frame">
+                    @(over ? "Race over" : $"Rack {_view.ActiveRack!.RackNumber}")
+                </h1>
+                <p class="nn-play__meta">
+                    @RaceText.Game(_view.Part.Discipline) &middot; @RaceText.Race(_view.Session) &middot; @TableSizes.Label(_view.Session.Table.Size)
+                </p>
+            </div>
+
+            <button type="button" class="nn-play__flag" data-nn-feedback-open
+                    aria-label="Flag a problem with this screen" title="Flag a problem">
+                <img src="icons/nn/feedback.svg" alt="" />
+            </button>
+
+            <details class="nn-play__more">
+                <summary aria-label="Race options">&#8943;</summary>
+                <div class="nn-play__menu">
+                    <a href="/races">All my races</a>
+                    @if (!over)
+                    {
+                        <button type="button" @onclick="FinishAsync">Stop here, keep the racks</button>
+                        @if (_confirmAbandon)
+                        {
+                            <button type="button" class="nn-play__menu-danger" @onclick="AbandonAsync">Yes, delete this race</button>
+                            <button type="button" @onclick="() => _confirmAbandon = false">Keep playing</button>
+                        }
+                        else if (!_view.Session.HasHadResult)
+                        {
+                            <button type="button" @onclick="() => _confirmAbandon = true">Delete race&hellip;</button>
+                        }
+                    }
+                </div>
+            </details>
+        </header>
+
+        <div class="nn-play__strip">
+            <ul class="nn-race__score" aria-label="Racks won">
+                @for (var i = 0; i < _view.Session.Seats.Count; i++)
+                {
+                    var seat = i;
+                    var up = !over && _view.State!.SeatToAct == seat;
+                    <li class="@(up ? "nn-race__side nn-race__side--up" : "nn-race__side")" aria-current="@(up ? "true" : null)">
+                        <span class="nn-race__name">@NameOf(seat)</span>
+                        <span class="nn-race__racks">@_view.Score.Scores[seat]</span>
+                        @if (!over && GroupOf(seat) is { } group)
+                        {
+                            <span class="nn-race__group">@group</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <div class="nn-play__notice" role="status" aria-live="polite">
+            @if (_error is not null)
+            {
+                <p class="nn-play__msg nn-play__msg--error">@_error</p>
+            }
+            else if (!over)
+            {
+                <p class="nn-play__msg">@Status()</p>
+            }
+        </div>
+
+        @if (over)
+        {
+            <section class="nn-play__summary" aria-label="Result">
+                <p class="nn-play__result">@Result()</p>
+                <div class="nn-play__summary-actions">
+                    <button type="button" class="btn btn-primary nn-play__finish" disabled="@_busy" @onclick="RematchAsync">Same again</button>
+                    <a href="/races" class="btn btn-outline-secondary">All my races</a>
+                </div>
+                @if (_view.CanUndo)
+                {
+                    <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo the last thing</button>
+                }
+            </section>
+        }
+        else
+        {
+            var state = _view.State!;
+            <section class="nn-play__entry nn-race__entry" aria-label="Score this rack">
+                @if (state.Phase == RackPhase.Choosing)
+                {
+                    <div class="nn-race__choices">
+                        @foreach (var choice in state.Choices)
+                        {
+                            <button type="button" class="nn-play__secondary" disabled="@_busy"
+                                    @onclick="() => RecordAsync(Chose(choice))">
+                                @RaceText.Choice(choice, NameOf(Other(state.SeatToAct)))
+                            </button>
+                        }
+                    </div>
+                }
+                else if (_foul is { } foul)
+                {
+                    <div class="nn-race__choices">
+                        <button type="button" class="nn-play__secondary" disabled="@_busy"
+                                @onclick="() => RecordAsync(Pocketed([.. _picked]), Fouled(foul))">
+                            Made before the foul
+                        </button>
+                        <button type="button" class="nn-play__secondary" disabled="@_busy"
+                                @onclick="() => RecordAsync(Fouled(foul, [.. _picked]))">
+                            Fell on the foul
+                        </button>
+                        <button type="button" class="nn-play__secondary" @onclick="() => _foul = null">Cancel</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="@($"nn-race__tray nn-race__tray--{Rules.BallsRacked}")" role="group" aria-label="Balls">
+                        @for (var n = 1; n <= Rules.BallsRacked; n++)
+                        {
+                            var ball = n;
+                            var down = !state.BallsOnTable.Contains(ball);
+                            var picked = _picked.Contains(ball);
+                            <button type="button"
+                                    class="@(picked ? "nn-race__ball nn-race__ball--picked" : "nn-race__ball")"
+                                    data-nn-key="@(ball <= 9 ? ball.ToString() : null)"
+                                    disabled="@(down || _busy)" aria-pressed="@(picked ? "true" : "false")"
+                                    aria-label="@($"{ball} ball{(down ? ", already down" : "")}")"
+                                    @onclick="() => Pick(ball)">
+                                <PoolBall Number="ball" Size="44" Dim="down" />
+                            </button>
+                        }
+                    </div>
+
+                    <div class="nn-race__row">
+                        @foreach (var action in Actions(state))
+                        {
+                            <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="action.Do">@action.Label</button>
+                        }
+                    </div>
+                }
+            </section>
+
+            <div class="nn-play__commit">
+                @if (_view.CanUndo)
+                {
+                    <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo</button>
+                }
+                @if (state.Phase != RackPhase.Choosing && _foul is null)
+                {
+                    var main = Main(state);
+                    <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter"
+                            disabled="@_busy" @onclick="main.Do">
+                        @main.Label
+                    </button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid SessionId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private sealed record RaceAction(string Label, Func<Task> Do);
+
+    private Guid _viewerId;
+    private SessionView? _view;
+    private Dictionary<Guid, string> _names = [];
+    private bool _loading = true;
+    private bool _busy;
+    private bool _confirmAbandon;
+    private string? _error;
+
+    /// <summary>Balls tapped but not recorded yet, in the order they were tapped.</summary>
+    private readonly List<int> _picked = [];
+
+    /// <summary>A foul waiting to hear whether the tapped balls fell on it.</summary>
+    private FoulKind? _foul;
+
+    // The next rack puts a button under the same thumb, so a bounced tap must
+    // not score it.
+    private static readonly TimeSpan Cooldown = TimeSpan.FromMilliseconds(700);
+    private DateTime _lockedUntil = DateTime.MinValue;
+
+    private RuleSet Rules => RuleSet.For(_view!.Part.Discipline);
+    private bool AgainstGhost => _view!.Session.GhostSeat is not null;
+    private bool Alone => _view!.Session.Seats.Count == 1;
+    private int Other(int seat) => (seat + 1) % _view!.Session.Seats.Count;
+    private string NameOf(int seat) => RaceText.Name(_view!.Session.Seats[seat], _names);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = (await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (Guid.TryParse(claim, out _viewerId))
+            await LoadAsync();
+        _loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        _view = (await Sessions.GetAsync(_viewerId, SessionId)).Value;
+        foreach (var id in _view?.Session.PlayerIds ?? [])
+            _names[id] = (await PlayerRepository.GetByIdAsync(id))?.DisplayName ?? "Player";
+    }
+
+    private void Pick(int ball)
+    {
+        _error = null;
+        if (!_picked.Remove(ball)) _picked.Add(ball);
+    }
+
+    // ── What can be pressed ──────────────────────────────────────────────────
+
+    private RaceAction Main(RackState state)
+    {
+        if (state.Phase == RackPhase.Break)
+        {
+            if (AgainstGhost)
+                return new("Ran out", () => RecordAsync(BreakShot(BreakOutcome.Legal, [.. _picked]), RanOut()));
+            return new(
+                _picked.Count == 0 ? "Broke dry" : $"Broke: {RaceText.Balls(_picked)} down",
+                () => RecordAsync(BreakShot(BreakOutcome.Legal, [.. _picked])));
+        }
+
+        return _picked.Count == 0
+            ? new("Ran out", () => RecordAsync(RanOut()))
+            : new($"Made {RaceText.Balls(_picked)}", () => RecordAsync(Pocketed([.. _picked])));
+    }
+
+    private IEnumerable<RaceAction> Actions(RackState state)
+    {
+        int[] picked = [.. _picked];
+
+        if (state.Phase == RackPhase.Break)
+        {
+            if (AgainstGhost)
+            {
+                yield return new("Missed", () => RecordAsync(BreakShot(BreakOutcome.Legal, picked), Missed()));
+                yield return new("Just the break", () => RecordAsync(BreakShot(BreakOutcome.Legal, picked)));
+            }
+            yield return new("Scratched", () => RecordAsync(BreakShot(BreakOutcome.Scratch, picked)));
+            if (AgainstGhost) yield break;
+            yield return new("Fouled", () => RecordAsync(BreakShot(BreakOutcome.Foul, picked)));
+            if (picked.Length == 0)
+                yield return new("Illegal break", () => RecordAsync(BreakShot(BreakOutcome.Illegal)));
+            yield break;
+        }
+
+        yield return new(picked.Length == 0 ? "Missed" : "…then missed", () => EndTurnAsync(Missed()));
+        if (!AgainstGhost)
+            yield return new(picked.Length == 0 ? "Safety" : "…then safe", () => EndTurnAsync(Safe()));
+        yield return new("Scratched", () => FoulAsync(FoulKind.Scratch));
+        yield return new("Fouled", () => FoulAsync(FoulKind.Standard));
+        if (state.PushOutAvailable) yield return new("Pushed out", () => RecordAsync(Pushed(picked)));
+
+        // 9-ball counts anything that falls; the other two do not.
+        if (picked.Length > 0 && _view!.Part.Discipline != GameDiscipline.NineBall)
+            yield return new("Fell, turn over", () => RecordAsync(Missed(picked)));
+    }
+
+    private Task EndTurnAsync(TableEvent end) =>
+        _picked.Count == 0 ? RecordAsync(end) : RecordAsync(Pocketed([.. _picked]), end);
+
+    private Task FoulAsync(FoulKind kind)
+    {
+        if (_picked.Count == 0) return RecordAsync(Fouled(kind));
+        _foul = kind;
+        return Task.CompletedTask;
+    }
+
+    // ── Recording ────────────────────────────────────────────────────────────
+
+    private async Task RecordAsync(params TableEvent[] events)
+    {
+        if (_busy || DateTime.UtcNow < _lockedUntil) return;
+        _busy = true;
+        _error = null;
+        var rackId = _view!.ActiveRack!.RackId;
+
+        foreach (var e in events)
+        {
+            // The first event may already have ended the rack: a 9 on the break.
+            if (_view.ActiveRack is not { } rack || rack.RackId != rackId) break;
+
+            var result = await Sessions.RecordAsync(_viewerId, SessionId, rack.RackId, rack.Version, e);
+            if (!result.Success)
+            {
+                await ExplainAsync(result.ErrorCode, result.ErrorMessage);
+                break;
+            }
+
+            _view = result.Value!;
+            _picked.Clear();
+        }
+
+        _foul = null;
+        Done();
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_busy || DateTime.UtcNow < _lockedUntil) return;
+        _busy = true;
+        _error = null;
+        var rack = _view!.ActiveRack ?? _view.Racks[^1];
+        var result = await Sessions.UndoAsync(_viewerId, SessionId, rack.RackId, rack.Version);
+        if (result.Success) _view = result.Value!;
+        else await ExplainAsync(result.ErrorCode, result.ErrorMessage);
+        _picked.Clear();
+        _foul = null;
+        Done();
+    }
+
+    private void Done()
+    {
+        _busy = false;
+        _lockedUntil = DateTime.UtcNow + Cooldown;
+    }
+
+    private async Task ExplainAsync(string? code, string? message)
+    {
+        if (code == "SessionMovedOn")
+        {
+            await LoadAsync();
+            _picked.Clear();
+            _error = "Someone else has scored since. This is the race as it stands now.";
+            return;
+        }
+        _error = message;
+    }
+
+    private async Task FinishAsync()
+    {
+        var result = await Sessions.FinishAsync(_viewerId, SessionId);
+        if (result.Success) Navigation.NavigateTo("/races");
+        else _error = result.ErrorMessage;
+    }
+
+    private async Task AbandonAsync()
+    {
+        var result = await Sessions.AbandonAsync(_viewerId, SessionId);
+        if (result.Success) Navigation.NavigateTo("/play");
+        else _error = result.ErrorMessage;
+    }
+
+    private async Task RematchAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        var session = _view!.Session;
+        var me = PlaySessionService.SeatOf(session, _viewerId);
+        var them = session.Seats.Count == 2 ? session.Seats[Other(me)] : null;
+        var player = them?.Players.FirstOrDefault();
+        var result = await Sessions.StartAsync(_viewerId, new StartSessionRequest
+        {
+            Discipline = _view.Part.Discipline,
+            Table = session.Table,
+            VenueId = session.VenueId,
+            Options = session.Options,
+            Opponent = them is null ? OpponentKind.None
+                : them.IsGhost ? OpponentKind.Ghost
+                : player!.PlayerId is null ? OpponentKind.Guest : OpponentKind.Friend,
+            FriendId = player?.PlayerId,
+            GuestName = player?.GuestName,
+            MyTarget = session.Seats[me].Target,
+            OpponentTarget = them?.Target,
+            OpponentBreaksFirst = me == _view.Part.FirstBreakingSeat,
+        });
+        if (result.Success) Navigation.NavigateTo($"/race/{result.Value!.Session.SessionId}", forceLoad: true);
+        else _error = result.ErrorMessage;
+        _busy = false;
+    }
+
+    // ── Words ────────────────────────────────────────────────────────────────
+
+    private string? GroupOf(int seat) => _view!.State!.Groups[seat] switch
+    {
+        BallGroup.Solids => "solids",
+        BallGroup.Stripes => "stripes",
+        _ => null,
+    };
+
+    private string Status()
+    {
+        var state = _view!.State!;
+        var name = NameOf(state.SeatToAct);
+        if (_foul is not null) return $"What about the {RaceText.Balls(_picked)}?";
+        if (state.Phase == RackPhase.Choosing) return $"{name} decides";
+        if (state.Phase == RackPhase.Break) return $"{name} to break";
+
+        var text = $"{name} at the table";
+        if (state.BallInHand == BallInHand.Anywhere) text += ", ball in hand";
+        if (state.BallInHand == BallInHand.BehindHeadString) text += ", ball in hand behind the line";
+        if (state.ConsecutiveFouls[state.SeatToAct] == 2 && _view.Session.Options.ThreeFouls && !AgainstGhost && !Alone)
+            text += ". On two fouls: tell them";
+        return text;
+    }
+
+    private string Result()
+    {
+        var scores = string.Join("–", _view!.Score.Scores);
+        return _view.Session.WinningSeat is { } winner
+            ? $"{NameOf(winner)} {(_view.Session.Seats[winner].IsGhost ? "wins" : "won")} {scores}"
+            : $"Stopped at {scores}";
+    }
+}

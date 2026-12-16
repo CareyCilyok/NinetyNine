@@ -1,0 +1,154 @@
+@using NinetyNine.Web.Services
+@inject IPlaySessionService Sessions
+@inject NavigationManager Navigation
+
+@* Start 9-ball, 10-ball or 8-ball from the Play page. *@
+<section class="nn-start__section nn-start-race" aria-labelledby="nn-start-race-title">
+    <h2 class="nn-start__heading" id="nn-start-race-title">Play a race</h2>
+
+    @if (_error is not null)
+    {
+        <div class="alert alert-danger" role="alert">@_error</div>
+    }
+
+    <div class="nn-start-race__fields">
+        <label class="nn-start__field">
+            <span class="form-label">Game</span>
+            <select class="form-select" @bind="_game">
+                @foreach (var game in RaceText.Games)
+                {
+                    <option value="@game">@RaceText.Game(game)</option>
+                }
+            </select>
+        </label>
+
+        <label class="nn-start__field">
+            <span class="form-label">Against</span>
+            <select class="form-select" id="race-opponent" @bind="_opponent">
+                <option value="ghost">The ghost</option>
+                @foreach (var friend in Friends)
+                {
+                    <option value="@friend.PlayerId">@friend.DisplayName</option>
+                }
+                <option value="guest">Someone without an account</option>
+            </select>
+        </label>
+
+        @if (_opponent == "guest")
+        {
+            <label class="nn-start__field">
+                <span class="form-label">Their name</span>
+                <input class="form-control" maxlength="40" @bind="_guest" />
+            </label>
+        }
+
+        <label class="nn-start__field">
+            <span class="form-label">@(_handicap ? "Your race" : "Race to")</span>
+            <input class="form-control" type="number" min="1" max="99" inputmode="numeric" @bind="_mine" />
+        </label>
+
+        @if (_handicap)
+        {
+            <label class="nn-start__field">
+                <span class="form-label">Their race</span>
+                <input class="form-control" type="number" min="1" max="99" inputmode="numeric" @bind="_theirs" />
+            </label>
+        }
+
+        <label class="nn-start__field">
+            <span class="form-label">Table</span>
+            <select class="form-select" @bind="_table">
+                @foreach (var size in TableSizes.All)
+                {
+                    <option value="@size">@TableSizes.Label(size)</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="nn-start-race__checks">
+        <label class="nn-start__check">
+            <input type="checkbox" @bind="_handicap" />
+            <span>Different races <small>(a handicap, such as 7 and 5)</small></span>
+        </label>
+        @if (_opponent == "ghost")
+        {
+            <label class="nn-start__check">
+                <input type="checkbox" @bind="_hardGhost" />
+                <span>Harder ghost <small>(no ball in hand after the break, and a scratch on it loses)</small></span>
+            </label>
+        }
+        else
+        {
+            <label class="nn-start__check">
+                <input type="checkbox" @bind="_theyBreak" />
+                <span>They break first</span>
+            </label>
+            <label class="nn-start__check">
+                <input type="checkbox" @bind="_winnerBreaks" />
+                <span>Winner breaks <small>(otherwise the break alternates)</small></span>
+            </label>
+        }
+    </div>
+
+    <button type="button" class="btn btn-primary nn-start__go nn-start-race__go" disabled="@_starting" @onclick="StartAsync">
+        Start race
+    </button>
+    <p class="form-text"><a href="/races">All my races</a></p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<Player> Friends { get; set; } = [];
+    [Parameter] public TableSize Table { get; set; } = TableSize.SevenFoot;
+
+    private GameDiscipline _game = GameDiscipline.NineBall;
+    private string _opponent = "ghost";
+    private string? _guest;
+    private int? _mine = 5;
+    private int? _theirs = 5;
+    private TableSize _table;
+    private bool _handicap;
+    private bool _hardGhost;
+    private bool _theyBreak;
+    private bool _winnerBreaks;
+    private bool _starting;
+    private string? _error;
+
+    protected override void OnInitialized() => _table = Table;
+
+    private async Task StartAsync()
+    {
+        if (_starting) return;
+        _starting = true;
+        _error = null;
+
+        var ghost = _opponent == "ghost";
+        var friend = Guid.TryParse(_opponent, out var id) ? id : (Guid?)null;
+        var result = await Sessions.StartAsync(ViewerId, new StartSessionRequest
+        {
+            Discipline = _game,
+            Table = new TableSpec { Size = _table },
+            Opponent = ghost ? OpponentKind.Ghost : friend is null ? OpponentKind.Guest : OpponentKind.Friend,
+            FriendId = friend,
+            GuestName = _guest,
+            MyTarget = _mine,
+            OpponentTarget = _handicap ? _theirs : null,
+            OpponentBreaksFirst = _theyBreak,
+            Options = RuleSet.For(_game).DefaultOptions with
+            {
+                WinnerBreaks = !ghost && _winnerBreaks,
+                NoBallInHandAfterBreak = ghost && _hardGhost,
+                GhostWinsOnBreakScratch = ghost && _hardGhost,
+            },
+        });
+
+        if (result.Success)
+        {
+            Navigation.NavigateTo($"/race/{result.Value!.Session.SessionId}");
+            return;
+        }
+        _error = result.ErrorMessage;
+        _starting = false;
+    }
+}

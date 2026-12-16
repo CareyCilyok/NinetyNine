@@ -1,0 +1,57 @@
+.nn-start-race {
+    margin-bottom: var(--nn-space-5);
+    padding: var(--nn-space-4);
+    background-color: var(--nn-bg-secondary);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-lg);
+}
+
+.nn-start-race__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: var(--nn-space-3);
+}
+
+.nn-start-race__checks {
+    display: grid;
+    gap: var(--nn-space-1);
+    margin: var(--nn-space-3) 0;
+}
+
+/* The rest of the form is styled where the Play page defines it; those rules
+   are scoped to that page, so the few that matter are repeated here. */
+.nn-start-race .nn-start__heading {
+    margin: 0 0 var(--nn-space-3);
+    font-size: var(--nn-text-lg);
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-start-race .nn-start__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nn-space-1);
+    min-width: 0;
+}
+
+.nn-start-race .nn-start__check {
+    display: flex;
+    align-items: center;
+    gap: var(--nn-space-2);
+    min-height: var(--nn-touch-target);
+}
+
+.nn-start-race .nn-start__check input {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.nn-start-race .nn-start__check small {
+    color: var(--nn-text-secondary);
+}
+
+.nn-start-race__go {
+    width: 100%;
+    min-height: 3.5rem;
+    font-weight: 700;
+}

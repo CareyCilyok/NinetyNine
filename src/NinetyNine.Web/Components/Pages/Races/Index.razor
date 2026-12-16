@@ -1,0 +1,94 @@
+@page "/races"
+@attribute [Authorize]
+@using NinetyNine.Web.Services
+@inject IPlaySessionService Sessions
+@inject IPlayerRepository PlayerRepository
+@inject IHttpContextAccessor HttpContextAccessor
+
+<PageTitle>My races &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-races">
+    <header class="nn-races__top">
+        <h1>My races</h1>
+        <a class="btn btn-primary" href="/play">Play</a>
+    </header>
+
+    @if (_races.Count == 0)
+    {
+        <p>No races yet. Start one at 9-ball, 10-ball or 8-ball, against a friend or the ghost.</p>
+    }
+    else
+    {
+        @if (_records.Count > 0)
+        {
+            <section aria-labelledby="nn-races-results">
+                <h2 id="nn-races-results">Results by table</h2>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Game</th>
+                                <th scope="col">Racks</th>
+                                <th scope="col">Won</th>
+                                <th scope="col">Run out</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in _records)
+                            {
+                                <tr>
+                                    <th scope="row">
+                                        @RaceText.Game(r.Discipline), @TableSizes.Label(r.Size)
+                                        <span class="nn-races__hint">against @(r.AgainstGhost ? "the ghost" : "people")</span>
+                                    </th>
+                                    <td>@r.Racks</td>
+                                    <td>@RaceText.Percent(r.Won, r.Racks)</td>
+                                    <td>@RaceText.Percent(r.RunOuts, r.Racks)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="nn-races__hint">
+                    Tables of different sizes are never mixed. A run-out is a rack won in your first turn.
+                </p>
+            </section>
+        }
+
+        <section aria-labelledby="nn-races-list">
+            <h2 id="nn-races-list">Latest</h2>
+            <ul class="nn-races__list">
+                @foreach (var race in _races)
+                {
+                    <li>
+                        <a href="/race/@race.Session.SessionId">
+                            <span class="nn-races__who">@string.Join(" v ", race.Session.Seats.Select(s => RaceText.Name(s, _names)))</span>
+                            <span class="nn-races__score">@string.Join("–", race.Score.Scores)</span>
+                        </a>
+                        <span class="nn-races__hint">
+                            @RaceText.Game(race.Part.Discipline) &middot; @RaceText.Race(race.Session) &middot; @TableSizes.Label(race.Session.Table.Size)
+                            &middot; @race.Session.StartedAt.ToString("MMM d")@(race.Session.Status == SessionStatus.InProgress ? " · still playing" : "")
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<SessionView> _races = [];
+    private IReadOnlyList<RackRecord> _records = [];
+    private readonly Dictionary<Guid, string> _names = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out var viewerId)) return;
+
+        _races = await Sessions.ListAsync(viewerId, limit: 50);
+        _records = await Sessions.GetRecordsAsync(viewerId);
+        foreach (var id in _races.SelectMany(r => r.Session.PlayerIds).Distinct())
+            _names[id] = (await PlayerRepository.GetByIdAsync(id))?.DisplayName ?? "Player";
+    }
+}

@@ -1,0 +1,114 @@
+.nn-race__score {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--nn-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-race__side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--nn-space-2);
+    min-height: 3.5rem;
+    padding: var(--nn-space-2) var(--nn-space-3);
+    background: var(--nn-bg-secondary);
+    border: 1.5px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-md);
+}
+
+.nn-race__side--up {
+    border-color: var(--nn-accent-gold);
+}
+
+.nn-race__name {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--nn-text-primary);
+}
+
+.nn-race__racks {
+    font-family: var(--nn-font-mono);
+    font-size: var(--nn-text-3xl);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--nn-accent-gold);
+}
+
+.nn-race__group {
+    flex: 1 0 100%;
+    font-size: var(--nn-text-xs);
+    color: var(--nn-text-secondary);
+}
+
+.nn-race__entry {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nn-space-3);
+}
+
+.nn-race__tray {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: minmax(var(--nn-touch-target), 5.5rem);
+    gap: var(--nn-space-2);
+    align-content: center;
+    min-height: 0;
+}
+
+.nn-race__tray--9 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.nn-race__ball {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0;
+    background: var(--nn-bg-secondary);
+    border: 2px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-md);
+    cursor: pointer;
+}
+
+.nn-race__ball--picked {
+    border-color: var(--nn-accent-gold);
+    background: var(--nn-accent-gold-muted);
+}
+
+.nn-race__ball:disabled {
+    border-style: dashed;
+    cursor: default;
+}
+
+.nn-race__ball:focus-visible {
+    outline: 3px solid var(--nn-text-primary);
+    outline-offset: 2px;
+}
+
+.nn-race__row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--nn-space-2);
+}
+
+.nn-race__row .nn-play__secondary {
+    min-width: 0;
+    min-height: 3rem;
+    padding-inline: var(--nn-space-1);
+}
+
+.nn-race__choices {
+    display: grid;
+    gap: var(--nn-space-3);
+    align-content: center;
+    flex: 1 1 auto;
+}

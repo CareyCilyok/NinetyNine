@@ -1,8 +1,8 @@
 @*
-    PoolBall — inline SVG rendering of a numbered pool/billiard ball (1-9).
+    PoolBall — inline SVG rendering of a numbered pool/billiard ball (1-15).
 
     Standard P&B colors per the Pool & Billiard rules. Balls 1-8 are solid;
-    the 9-ball is a white sphere with a yellow horizontal band. Each ball is
+    9-15 are white spheres with a band in the color of the ball eight below. Each ball is
     fully self-contained — no external assets and no theme tokens consumed.
     Ball pigments are physical-object colors, not UI tokens, so they stay
     hardcoded against any future theme repaint.
@@ -12,7 +12,7 @@
     Size scales the inner geometry uniformly via the 40x40 viewBox.
 
     Parameters:
-        Number  : 1-9. Numbers outside that range render but fall back to
+        Number  : 1-15. Numbers outside that range render but fall back to
                   ball 1's color (to keep the SVG well-formed).
         Size    : pixel diameter (default 36).
         Dim     : true => grayscale(0.7) opacity(0.45). Used by ball pickers
@@ -95,7 +95,7 @@
         };
 
     private string Color =>
-        BallColors.TryGetValue(Number, out var c) ? c : BallColors[1];
+        BallColors.GetValueOrDefault(Number is > 9 and <= 15 ? Number - 8 : Number, BallColors[1]);
 
     private bool IsStriped => Striped ?? Number >= 9;
 

@@ -16,6 +16,7 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @inject IMatchService MatchService
+@inject IPlaySessionService SessionService
 @inject IGameService GameService
 @inject IVenueService VenueService
 @inject IFriendService FriendService
@@ -23,6 +24,7 @@
 @inject IHttpContextAccessor HttpContextAccessor
 @inject NavigationManager Navigation
 @using System.ComponentModel.DataAnnotations
+@using NinetyNine.Web.Services
 
 <PageTitle>Start playing &mdash; NinetyNine</PageTitle>
 
@@ -31,7 +33,7 @@
         <header class="nn-new-match-page__header">
             <h1 class="nn-new-match-page__title">Start playing</h1>
             <p class="nn-new-match-page__subtitle">
-                Practice on your own, or play head-to-head or in a group of up to four.
+                99 on your own or with others, or a race at 9-ball, 10-ball or 8-ball.
             </p>
         </header>
 
@@ -41,11 +43,25 @@
         }
 
         @* ── Resume: unfinished games come first ───────────────────────── *@
-        @if (_resume.Count > 0)
+        @if (_resume.Count + _races.Count > 0)
         {
             <section class="nn-start__section" aria-label="Unfinished games">
                 <h2 class="nn-start__heading">Pick up where you left off</h2>
                 <ul class="nn-start__resume-list">
+                    @foreach (var race in _races)
+                    {
+                        <li>
+                            <a class="nn-start__resume" href="/race/@race.SessionId">
+                                <span class="nn-start__resume-main">
+                                    @RaceText.Game(race.Parts[0].Discipline) @(race.GhostSeat is null ? "race" : "against the ghost")
+                                </span>
+                                <span class="nn-start__resume-meta">
+                                    @RaceText.Race(race) &middot; @TableSizes.Label(race.Table.Size)
+                                    &middot; started @race.StartedAt.ToLocalTime().ToString("MMM d")
+                                </span>
+                            </a>
+                        </li>
+                    }
                     @foreach (var g in _resume)
                     {
                         <li>
@@ -67,7 +83,7 @@
 
         @* ── Practice on your own: one tap, remembered from last time ──── *@
         <section class="nn-start__section nn-start__solo" aria-label="Practice on your own">
-            <h2 class="nn-start__heading">Practice on your own</h2>
+            <h2 class="nn-start__heading">Play 99 on your own</h2>
 
             <div class="nn-start__solo-fields">
                 <label class="nn-start__field">
@@ -110,6 +126,11 @@
             }
         </section>
 
+        @if (_creatorId != Guid.Empty)
+        {
+            <StartRace ViewerId="_creatorId" Friends="_opponents" Table="_soloTable" />
+        }
+
         @if (_venues.Count == 0)
         {
             <p class="form-text">
@@ -119,7 +140,7 @@
         else
         {
           <details class="nn-start__others">
-            <summary>Play with others</summary>
+            <summary>Play 99 with others</summary>
 
             @if (_opponents.Count == 0)
             {
@@ -323,6 +344,7 @@
 
     // ── Solo practice: resume list and one-tap start ─────────────────────────
     private List<Game> _resume = [];
+    private IReadOnlyList<PlaySession> _races = [];
     private Dictionary<Guid, string> _venueNames = [];
     private Guid _soloVenueId;
     private TableSize _soloTable = TableSize.SevenFoot;
@@ -484,6 +506,7 @@
         _venueNames = _venues.ToDictionary(v => v.VenueId, v => v.Name);
 
         _resume = (await GameService.GetInProgressGamesAsync(_creatorId)).Take(3).ToList();
+        _races = [.. (await SessionService.ListInProgressAsync(_creatorId)).Take(3)];
 
         // Remember the last game's venue, table and variant: the common case
         // is "same again", and it should be one tap.
