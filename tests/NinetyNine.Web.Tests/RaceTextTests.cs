@@ -60,6 +60,77 @@ public class RaceTextTests
     public void FiveLoses_ShowsHowCloseEachSideIs() =>
         RaceText.Owes(View(new SessionOptions { OwedBallsLose = 5 }, BothFoul), 0).Should().Be("owes 1 of 5");
 
+    private static readonly Dictionary<Guid, string> Nobody = [];
+
+    private static SessionView Ahead(int annScore, int bobScore, int annNeeds = 5, int bobNeeds = 5,
+        SessionStatus status = SessionStatus.InProgress, int? winner = null)
+    {
+        var session = new PlaySession
+        {
+            Format = SessionFormat.Ahead,
+            Status = status,
+            WinningSeat = winner,
+            Seats =
+            [
+                new Seat { Players = [new SeatPlayer { GuestName = "Ann" }], Target = annNeeds },
+                new Seat { Players = [new SeatPlayer { GuestName = "Bob" }], Target = bobNeeds },
+            ],
+            Parts = [new SessionPart { Discipline = GameDiscipline.NineBall }],
+        };
+        return new SessionView(session, [], new SessionScore([annScore, bobScore], winner, 1, 0), null, null);
+    }
+
+    [Fact]
+    public void AnAheadSet_IsSaidAsALead()
+    {
+        RaceText.Race(Ahead(0, 0).Session).Should().Be("5 ahead");
+        RaceText.Race(Ahead(0, 0, 10, 8).Session).Should().Be("10–8 ahead");
+        RaceText.Standing(Ahead(3, 3), Nobody).Should().Be("Even");
+        RaceText.Standing(Ahead(3, 5), Nobody).Should().Be("Bob 2 up");
+        RaceText.Standing(Ahead(6, 2), Nobody).Should().Be("Ann 4 up · Ann needs one");
+        RaceText.Standing(Ahead(2, 2, 5, 1), Nobody).Should().Be("Even · Bob needs one");
+        RaceText.Standing(View(new SessionOptions(), BreakCount(0)), Nobody).Should().BeNull("a race is not a lead");
+
+        RaceText.Result(Ahead(8, 3, status: SessionStatus.Completed, winner: 0), Nobody).Should().Be("Ann won 5 ahead, 8–3");
+        RaceText.Result(Ahead(8, 5, status: SessionStatus.Completed), Nobody).Should().Be("Stopped: Ann 3 up, 8–5");
+    }
+
+    [Fact]
+    public void AHandicap_IsSaidTheWayPlayersSayIt()
+    {
+        var view = Ahead(0, 2);
+        view.Session.Seats[1] = view.Session.Seats[1] with
+        {
+            StartingScore = 2,
+            HasTheBreaks = true,
+            Spot = new SpotBalls { Balls = [6, 7, 8] },
+        };
+        RaceText.Handicap(view, Nobody).Should().Be("Bob gets 2 on the wire, the 6 out and the breaks");
+        view.Session.HandicapNote = "Rack your own";
+        RaceText.HandicapAndNotes(view, Nobody).Should().Be("Bob gets 2 on the wire, the 6 out and the breaks\nRack your own");
+        RaceText.HandicapAndNotes(Ahead(0, 0), Nobody).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(GameDiscipline.NineBall, "the 8", "the 7 out", "the 6 out", "the 5 out", "the 7", "the last 2", "the last 3")]
+    [InlineData(GameDiscipline.TenBall, "the 9", "the 8 out", "the 7 out", "the 6 out", "the 8", "the last 2", "the last 3")]
+    public void EverySpotOffered_IsAllowed_AndNamed(GameDiscipline game, params string[] names)
+    {
+        var spots = RaceText.SpotsFor(game);
+        spots.Select(s => RaceText.Spot(s.Spot, RuleSet.For(game).BallsRacked)).Should().Equal(names);
+        foreach (var (_, spot) in spots)
+            new PlaySession
+            {
+                Seats =
+                [
+                    new Seat { Players = [new SeatPlayer { PlayerId = Guid.NewGuid() }] },
+                    new Seat { Players = [new SeatPlayer { GuestName = "Bob" }], Spot = spot },
+                ],
+                Parts = [new SessionPart { Discipline = game }],
+            }.Validate().Should().BeNull();
+        RaceText.SpotsFor(GameDiscipline.EightBall).Should().BeEmpty();
+    }
+
     [Fact]
     public void Handicaps_SetTheBallsEachSideNeeds()
     {

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using MongoDB.Driver;
 using NinetyNine.Model;
 using NinetyNine.Repository.Repositories;
+using NinetyNine.Services.Feedback;
 
 namespace NinetyNine.Services;
 
@@ -13,6 +14,7 @@ public sealed class PlaySessionService(
     ILogger<PlaySessionService> logger) : IPlaySessionService
 {
     private const int MaxGuestName = 40;
+    public const int MaxNote = 300;
 
     /// <summary>How many sessions the results by table size look back over.</summary>
     private const int RecordWindow = 500;
@@ -29,7 +31,7 @@ public sealed class PlaySessionService(
         switch (request.Opponent)
         {
             case OpponentKind.Ghost:
-                opponent = new Seat { IsGhost = true, Target = theirTarget };
+                opponent = new Seat { IsGhost = true };
                 break;
 
             case OpponentKind.Friend:
@@ -37,23 +39,31 @@ public sealed class PlaySessionService(
                 // a friend and not just any account.
                 if (request.FriendId is not { } friendId || !await friends.AreFriendsAsync(callerId, friendId, ct))
                     return Fail("NotAFriend", "Pick someone from your friends.");
-                opponent = new Seat { Players = [new SeatPlayer { PlayerId = friendId }], Target = theirTarget, RackTarget = request.OpponentRackTarget };
+                opponent = new Seat { Players = [new SeatPlayer { PlayerId = friendId }] };
                 break;
 
             case OpponentKind.Guest:
                 var name = request.GuestName?.Trim() ?? "";
                 if (name.Length is 0 or > MaxGuestName)
                     return Fail("BadPlayer", $"Give your opponent a name of up to {MaxGuestName} characters.");
-                opponent = new Seat { Players = [new SeatPlayer { GuestName = name }], Target = theirTarget, RackTarget = request.OpponentRackTarget };
+                opponent = new Seat { Players = [new SeatPlayer { GuestName = name }] };
                 break;
         }
 
-        var me = new Seat { Players = [new SeatPlayer { PlayerId = callerId }], Target = request.MyTarget, RackTarget = request.MyRackTarget };
+        var note = FeedbackService.Clean(request.HandicapNote);
+        if (note.Length > MaxNote) return NoteTooLong();
+
+        var me = Seated(new Seat { Players = [new SeatPlayer { PlayerId = callerId }] },
+            request.MyTarget, request.MyRackTarget, request.MyHandicap);
+        if (opponent is not null)
+            opponent = Seated(opponent, theirTarget, request.OpponentRackTarget, request.OpponentHandicap);
         var session = new PlaySession
         {
             VenueId = request.VenueId,
             Table = request.Table,
             Options = request.Options ?? rules.DefaultOptions,
+            Format = request.Format,
+            HandicapNote = note.Length == 0 ? null : note,
             Seats = opponent is null ? [me] : [me, opponent],
             Parts =
             [
@@ -69,12 +79,18 @@ public sealed class PlaySessionService(
 
         // Where balls are counted one each, the two targets may add up to one
         // more than the rack holds. Beyond that the table can be cleared with
-        // nobody there. (OnePocket.org 9.3 spots extra balls to allow it; the
-        // engine does not do that yet.)
-        if (!rules.NumbersMatter && rules.DefaultRackTarget is { } usual
-            && session.Seats.Sum(s => s.RackTarget ?? usual) > rules.BallsRacked + 1 && session.Seats.Count == 2)
-            return Fail("HandicapTooHigh",
-                $"The balls you both need can add up to {rules.BallsRacked + 1} at most in this game.");
+        // nobody there. One Pocket allows it by spotting the extra balls of the
+        // player who needs more; no such rule was found for banks.
+        if (!rules.NumbersMatter && rules.DefaultRackTarget is { } usual && session.Seats.Count == 2)
+        {
+            var needed = session.Seats.Select(s => s.RackTarget ?? usual).ToList();
+            if (needed.Max() > rules.BallsRacked)
+                return Fail("HandicapTooHigh", $"There are only {rules.BallsRacked} balls in this game.");
+            if (needed.Sum() > rules.BallsRacked + 1
+                && (request.Discipline != GameDiscipline.OnePocket || needed[0] == needed[1]))
+                return Fail("HandicapTooHigh",
+                    $"The balls you both need can add up to {rules.BallsRacked + 1} at most here.");
+        }
 
         await sessions.CreateAsync(session, ct);
         logger.LogInformation("Player {PlayerId} started {Discipline} session {SessionId}",
@@ -138,6 +154,18 @@ public sealed class PlaySessionService(
         }
 
         return await AdvanceAsync(session, ct);
+    }
+
+    public async Task<ServiceResult<SessionView>> SetNoteAsync(
+        Guid callerId, Guid sessionId, string? note, CancellationToken ct = default)
+    {
+        if (await FindAsync(callerId, sessionId, ct) is not { } session) return NotFound();
+        if (session.Status != SessionStatus.InProgress) return MovedOn();
+
+        var text = FeedbackService.Clean(note);
+        if (text.Length > MaxNote) return NoteTooLong();
+        session.HandicapNote = text.Length == 0 ? null : text;
+        return await sessions.TryUpdateAsync(session, ct) ? await AdvanceAsync(session, ct) : MovedOn();
     }
 
     public async Task<ServiceResult> FinishAsync(Guid callerId, Guid sessionId, CancellationToken ct = default)
@@ -286,6 +314,18 @@ public sealed class PlaySessionService(
 
     private static ServiceResult<SessionView> Fail(string code, string message) =>
         ServiceResult<SessionView>.Fail(code, message);
+
+    private static ServiceResult<SessionView> NoteTooLong() =>
+        Fail("NoteTooLong", $"Keep the handicap notes to {MaxNote} characters.");
+
+    private static Seat Seated(Seat seat, int? target, int? rackTarget, SeatHandicap? handicap) => seat with
+    {
+        Target = target,
+        RackTarget = rackTarget,
+        StartingScore = handicap?.GamesOnTheWire ?? 0,
+        HasTheBreaks = handicap?.HasTheBreaks ?? false,
+        Spot = handicap?.Spot,
+    };
 
     private static ServiceResult<SessionView> NotFound() => Fail("SessionNotFound", "Session not found.");
 

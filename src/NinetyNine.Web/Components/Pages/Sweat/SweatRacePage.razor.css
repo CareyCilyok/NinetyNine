@@ -90,3 +90,16 @@
     color: var(--nn-danger);
     font-weight: 700;
 }
+
+.nn-sweat-race__standing {
+    margin: 0 0 var(--nn-space-5);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-sweat-race__handicap {
+    margin: 0 0 var(--nn-space-5);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}

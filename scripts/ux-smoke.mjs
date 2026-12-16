@@ -472,6 +472,7 @@ async function main() {
   await boardChecks(cdp);
   await raceChecks(cdp);
   await countChecks(cdp);
+  await aheadChecks(cdp);
   await raceSweatChecks(cdp);
   ws.close();
 }
@@ -679,6 +680,70 @@ async function countChecks(page) {
   await press("Ran out");
   check("banks: running out wins the rack", await sees(/Rack 2/i), await body());
   await remove();
+}
+
+/** An ahead set with weight: games on the wire, the 6 out, the breaks and a note. */
+async function aheadChecks(page) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const body = () => page.eval(`document.querySelector('.nn-race')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await body()), ms);
+  const click = async (scope, pattern) => {
+    await sleep(900);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('${scope} button')].find(x => ${pattern}.test(x.innerText || x.textContent)); b?.click(); return !!b; })()`);
+  };
+  const set = async (selector, value) => {
+    await page.eval(`(() => { const s = document.querySelector('${selector}');
+      s.value = s.options ? [...s.options].find(o => o.text.startsWith(${JSON.stringify(value)})).value : ${JSON.stringify(value)};
+      s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await sleep(500);
+  };
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await page.goto(`${BASE}/play`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await set("#race-opponent", FRIEND);
+  await set("#race-format", "An ahead set");
+  check("ahead set: it says how long one takes",
+        /about 25 racks/.test(await page.eval(`document.querySelector('#race-length').innerText`)));
+  await page.eval(`document.querySelector('#race-handicap').click()`);
+  await sleep(500);
+  await set("#race-wire", "3");
+  await set("#race-spot", "The 6 out");
+  await page.eval(`document.querySelector('#race-breaks').click()`);
+  await click(".nn-start-race__ideas", "/Rack your own/");
+  await sleep(500);
+  await page.eval(`document.querySelector('.nn-start-race__go').click()`);
+  check("ahead set: the lead includes games on the wire", await sees(new RegExp(`${FRIEND} 3 up`), 15000), await body());
+  check("ahead set: the weight is named on the screen",
+        new RegExp(`${FRIEND} gets 3 on the wire, the 6 out and the breaks`).test(await body()), await body());
+  check("ahead set: whoever has the breaks breaks first", await sees(new RegExp(`${FRIEND} to break`)));
+  check("ahead set: the standing is above the balls, and the buttons still fit",
+        await page.eval(`(() => { const r = q => document.querySelector(q).getBoundingClientRect();
+          return r('.nn-race__standing').bottom <= r('.nn-race__entry').top && r('.nn-race__handicap').bottom <= r('.nn-race__entry').top
+            && r('.nn-play__commit').bottom <= innerHeight + 1; })()`));
+
+  await click(".nn-play__menu", "/carey wins this rack/");
+  check("ahead set: a rack can be given to a player", await sees(new RegExp(`${FRIEND} 2 up`)), await body());
+  check("ahead set: the menu closes after that", await page.eval(`!document.querySelector('.nn-play__more').open`));
+  await sleep(900);
+  await page.eval(`document.querySelectorAll('.nn-race__ball')[0].click()`);
+  await click(".nn-race", "/^Broke/");
+  await sleep(900);
+  await page.eval(`document.querySelectorAll('.nn-race__ball')[5].click()`);
+  await click(".nn-race", "/^Made 6/");
+  check("ahead set: the 6 wins the rack for the player who was given it",
+        await sees(new RegExp(`${FRIEND} 3 up`)) && await sees(new RegExp(`${FRIEND} to break`)), await body());
+
+  await click(".nn-play__menu", "/Change handicap notes/");
+  await sleep(500);
+  await set("#race-note-edit", "Last one <b>buys</b>");
+  await click(".nn-race__note-actions", "/Save/");
+  check("ahead set: notes can be changed, and stay plain text", await sees(/Last one <b>buys<\/b>/), await body());
+
+  await click(".nn-play__menu", `/${FRIEND} wins this rack/`);
+  check("ahead set: it says when a player needs one", await sees(new RegExp(`${FRIEND} 4 up · ${FRIEND} needs one`)), await body());
+  await click(".nn-play__menu", `/${FRIEND} wins this rack/`);
+  check("ahead set: it ends at the lead", await sees(new RegExp(`${FRIEND} won 5 ahead, 1–6`)), await body());
 }
 
 /** A friend sweats a race against the ghost. */

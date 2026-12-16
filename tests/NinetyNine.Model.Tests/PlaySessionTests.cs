@@ -88,6 +88,105 @@ public class PlaySessionTests
         ScoreOf(session, racks).WinningSeat.Should().Be(0);
     }
 
+    // ── Ahead sets ───────────────────────────────────────────────────────────
+
+    private static PlaySession AheadSet(int mine, int theirs, int onTheWire = 0)
+    {
+        var session = Session(GameDiscipline.TenBall, Player(mine), Player(theirs) with { StartingScore = onTheWire });
+        session.Format = SessionFormat.Ahead;
+        return session;
+    }
+
+    /// <summary>Plays racks won by the given seats, in order.</summary>
+    private static List<Rack> WonBy(PlaySession session, params int[] winners)
+    {
+        var racks = new List<Rack>();
+        foreach (var seat in winners) PlayRack(session, racks, Conceded((seat + 1) % 2));
+        return racks;
+    }
+
+    [Fact]
+    public void AnAheadSet_IsWonByTheLead_NotByTheRacksWon()
+    {
+        var session = AheadSet(3, 3);
+        session.Validate().Should().BeNull();
+
+        ScoreOf(session, WonBy(session, 0, 1, 0, 1, 0, 1, 0, 1)).WinningSeat.Should().BeNull("four racks each is even");
+        ScoreOf(session, WonBy(session, 0, 1, 0, 1, 0, 0)).WinningSeat.Should().BeNull("4-2 is only two ahead");
+
+        var won = ScoreOf(session, WonBy(session, 0, 1, 1, 1, 1));
+        won.Scores.Should().Equal(1, 4);
+        won.WinningSeat.Should().Be(1);
+    }
+
+    [Fact]
+    public void AnAheadSet_CanNeedADifferentLeadFromEachSide()
+    {
+        var session = AheadSet(5, 2);
+        ScoreOf(session, WonBy(session, 0, 0, 0, 0)).WinningSeat.Should().BeNull();
+        ScoreOf(session, WonBy(session, 0, 0, 0, 0, 0)).WinningSeat.Should().Be(0);
+        ScoreOf(session, WonBy(session, 1, 1)).WinningSeat.Should().Be(1);
+    }
+
+    [Fact]
+    public void AnAheadSet_CountsGamesOnTheWire()
+    {
+        var session = AheadSet(3, 3, onTheWire: 2);
+        session.Validate().Should().BeNull();
+        ScoreOf(session, WonBy(session, 1)).WinningSeat.Should().Be(1);
+        ScoreOf(session, WonBy(session, 0, 0, 0, 0)).WinningSeat.Should().BeNull("4-2 is only two ahead");
+
+        AheadSet(3, 3, onTheWire: 3).Validate()!.Code.Should().Be("BadTarget");
+    }
+
+    [Fact]
+    public void AnAheadSet_NeedsTwoSides_AGivenLead_AndAGameCountedInRacks()
+    {
+        var alone = Session(GameDiscipline.TenBall, Player(3));
+        alone.Format = SessionFormat.Ahead;
+        alone.Validate()!.Code.Should().Be("BadTarget");
+
+        var open = Session(GameDiscipline.TenBall, Player(), Player());
+        open.Format = SessionFormat.Ahead;
+        open.Validate()!.Code.Should().Be("BadTarget");
+
+        var points = Session(GameDiscipline.StraightPool, Player(50), Player(50));
+        points.Format = SessionFormat.Ahead;
+        points.Validate()!.Code.Should().Be("BadFormat");
+    }
+
+    [Fact]
+    public void TheBreaks_BelongToOneSide_WhoeverWins()
+    {
+        foreach (var winnerBreaks in new[] { true, false })
+        {
+            var session = Session(GameDiscipline.NineBall, Player(), Player() with { HasTheBreaks = true });
+            session.Options = session.Options with { WinnerBreaks = winnerBreaks };
+            session.Validate().Should().BeNull();
+            ScoreOf(session, []).NextBreakingSeat.Should().Be(1);
+            ScoreOf(session, WonBy(session, 0)).NextBreakingSeat.Should().Be(1);
+            ScoreOf(session, WonBy(session, 0, 1, 0)).NextBreakingSeat.Should().Be(1);
+        }
+
+        Session(GameDiscipline.NineBall, Player() with { HasTheBreaks = true }, Player() with { HasTheBreaks = true })
+            .Validate()!.Code.Should().Be("BadBreaker");
+    }
+
+    [Fact]
+    public void ASpot_ReachesTheRack_AndHasToSuitTheGame()
+    {
+        var out6 = new SpotBalls { Balls = [6, 7, 8] };
+        var session = Session(GameDiscipline.NineBall, Player(3), Player(3) with { Spot = out6 });
+        session.Validate().Should().BeNull();
+        var racks = new List<Rack>();
+        PlayRack(session, racks, BreakShot(), Pocketed(1, 6)).EndReason.Should().Be(RackEndReason.SpotBall);
+
+        foreach (var bad in new[] { new SpotBalls { Balls = [9] }, new SpotBalls { Balls = [8, 8] }, new SpotBalls { Last = 1 }, new SpotBalls { Last = 9 } })
+            Session(GameDiscipline.NineBall, Player(), Player() with { Spot = bad }).Validate()!.Code.Should().Be("BadSpot");
+        Session(GameDiscipline.EightBall, Player(), Player() with { Spot = out6 }).Validate()!.Code.Should().Be("BadSpot");
+        Session(GameDiscipline.NineBall, Player(), new Seat { IsGhost = true, Spot = out6 }).Validate()!.Code.Should().Be("BadSpot");
+    }
+
     [Fact]
     public void AStartingScore_Counts()
     {

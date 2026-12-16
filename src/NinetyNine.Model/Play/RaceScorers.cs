@@ -8,6 +8,7 @@ internal sealed class MoneyBallScorer(RackSetup setup) : RackScorer(setup)
 {
     private bool IsTenBall => Setup.Discipline == GameDiscipline.TenBall;
     private int MoneyBall => Rules.BallsRacked;
+    private SpotBalls? Spot => Shooter < Setup.Spots.Count ? Setup.Spots[Shooter] : null;
 
     protected override void OnBreak(TableEvent e, BreakOutcome outcome)
     {
@@ -23,6 +24,13 @@ internal sealed class MoneyBallScorer(RackSetup setup) : RackScorer(setup)
                 TakeBall(MoneyBall);
                 AddToTurn(MoneyBall, 0);
                 ShooterWins(e, TurnEndReason.RackCleared, RackEndReason.WinningBall);
+                return;
+            }
+
+            // A wild ball does on the break whatever the 9 would do.
+            if (!IsTenBall && Options.NineOnBreakWins && Spot is { } spot && e.Balls.Any(spot.Balls.Contains))
+            {
+                ShooterWins(e, TurnEndReason.RackCleared, RackEndReason.SpotBall);
                 return;
             }
         }
@@ -68,16 +76,19 @@ internal sealed class MoneyBallScorer(RackSetup setup) : RackScorer(setup)
         for (var i = 0; i < e.Balls.Count; i++)
         {
             var ball = e.Balls[i];
-            if (ball == MoneyBall && IsTenBall && State.BallsOnTable.Count > 1)
-                continue; // An early 10 is spotted and the shooter carries on.
+            var early = ball == MoneyBall && IsTenBall && State.BallsOnTable.Count > 1;
+            var spot = Spot is { } given
+                && (given.Balls.Contains(ball) || State.BallsOnTable.Count <= given.Last);
+            if (early && !spot) continue; // An early 10 is spotted and the shooter carries on.
 
             TakeBall(ball);
             AddToTurn(ball, 0);
-            if (ball != MoneyBall) continue;
+            if (ball != MoneyBall && !spot) continue;
 
             if (i < e.Balls.Count - 1)
-                throw Refuse("AfterTheWin", $"The {MoneyBall} ends the rack, so nothing can follow it.");
-            ShooterWins(e, TurnEndReason.RackCleared, RackEndReason.WinningBall);
+                throw Refuse("AfterTheWin", $"The {ball} ends the rack, so nothing can follow it.");
+            ShooterWins(e, TurnEndReason.RackCleared,
+                ball == MoneyBall && !early ? RackEndReason.WinningBall : RackEndReason.SpotBall);
             return;
         }
 

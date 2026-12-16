@@ -4,7 +4,7 @@
 
 @* Start any race from the Play page. *@
 <section class="nn-start__section nn-start-race" aria-labelledby="nn-start-race-title">
-    <h2 class="nn-start__heading" id="nn-start-race-title">Play a race</h2>
+    <h2 class="nn-start__heading" id="nn-start-race-title">Play a race or an ahead set</h2>
 
     @if (_error is not null)
     {
@@ -46,14 +46,22 @@
         }
 
         <label class="nn-start__field">
-            <span class="form-label">@(_handicap ? "Your race" : "Race to")</span>
+            <span class="form-label">Play</span>
+            <select class="form-select" id="race-format" @bind="_format" @bind:after="SetLengths">
+                <option value="@SessionFormat.Race">A race</option>
+                <option value="@SessionFormat.Ahead">An ahead set</option>
+            </select>
+        </label>
+
+        <label class="nn-start__field">
+            <span class="form-label">@(Ahead ? (_handicap ? "You win at (ahead)" : "Games ahead") : _handicap ? "Your race" : "Race to")</span>
             <input class="form-control" type="number" min="1" max="99" inputmode="numeric" @bind="_mine" />
         </label>
 
         @if (_handicap)
         {
             <label class="nn-start__field">
-                <span class="form-label">Their race</span>
+                <span class="form-label">@(Ahead ? "They win at (ahead)" : "Their race")</span>
                 <input class="form-control" type="number" min="1" max="99" inputmode="numeric" @bind="_theirs" />
             </label>
         }
@@ -93,11 +101,73 @@
         </label>
     </div>
 
+    @if (Ahead)
+    {
+        <p class="form-text" id="race-length">
+            Play until somebody is that many games ahead.@(LengthHint() is { } hint ? $" {hint}" : "")
+        </p>
+    }
+
     <div class="nn-start-race__checks">
         <label class="nn-start__check">
-            <input type="checkbox" @bind="_handicap" />
-            <span>Handicap <small>(@(RaceText.CountsBalls(_game) ? "different balls or races" : "different races, such as 7 and 5"))</small></span>
+            <input type="checkbox" id="race-handicap" @bind="_handicap" />
+            <span>Handicap <small>(weight, spots and notes)</small></span>
         </label>
+        @if (_handicap)
+        {
+            <fieldset class="nn-start-race__weight">
+                <legend class="visually-hidden">Handicap</legend>
+                @if (_opponent != "ghost")
+                {
+                    <div class="nn-start-race__fields">
+                        <label class="nn-start__field">
+                            <span class="form-label">Who gets the weight</span>
+                            <select class="form-select" id="race-weight" @bind="_weightIsMine">
+                                <option value="false">They do</option>
+                                <option value="true">I do</option>
+                            </select>
+                        </label>
+                        <label class="nn-start__field">
+                            <span class="form-label">Games on the wire</span>
+                            <input class="form-control" id="race-wire" type="number" min="0" max="98" inputmode="numeric" @bind="_wire" />
+                        </label>
+                        @if (RaceText.SpotsFor(_game) is { Count: > 0 } spots)
+                        {
+                            <label class="nn-start__field">
+                                <span class="form-label">Spot</span>
+                                <select class="form-select" id="race-spot" @bind="_spot">
+                                    <option value="-1">None</option>
+                                    @for (var i = 0; i < spots.Count; i++)
+                                    {
+                                        <option value="@i">@spots[i].Label</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                    </div>
+                    <label class="nn-start__check">
+                        <input type="checkbox" id="race-breaks" @bind="_theBreaks" />
+                        <span>And the breaks <small>(they go with the weight, every rack)</small></span>
+                    </label>
+                }
+
+                <label class="nn-start__field">
+                    <span class="form-label">Notes</span>
+                    <textarea class="form-control" id="race-note" rows="3" maxlength="@PlaySessionService.MaxNote"
+                              placeholder="Anything else you agreed" @bind="_note"></textarea>
+                </label>
+                <div class="nn-start-race__ideas" role="group" aria-label="Add to the notes">
+                    @foreach (var idea in RaceText.NoteIdeas(_game))
+                    {
+                        <button type="button" @onclick="() => AddToNote(idea)">@idea</button>
+                    }
+                </div>
+                <p class="form-text">
+                    The app doesn&rsquo;t score the notes. If one decides a rack, use &ldquo;wins this rack&rdquo; in
+                    the race&rsquo;s menu. Friends who sweat the race can read them.
+                </p>
+            </fieldset>
+        }
         @if (_opponent == "ghost")
         {
             <label class="nn-start__check">
@@ -107,19 +177,22 @@
         }
         else
         {
-            <label class="nn-start__check">
-                <input type="checkbox" @bind="_theyBreak" />
-                <span>They break first</span>
-            </label>
-            <label class="nn-start__check">
-                <input type="checkbox" @bind="_winnerBreaks" />
-                <span>Winner breaks <small>(otherwise the break alternates)</small></span>
-            </label>
+            @if (!(_handicap && _theBreaks))
+            {
+                <label class="nn-start__check">
+                    <input type="checkbox" @bind="_theyBreak" />
+                    <span>They break first</span>
+                </label>
+                <label class="nn-start__check">
+                    <input type="checkbox" @bind="_winnerBreaks" />
+                    <span>Winner breaks <small>(otherwise the break alternates)</small></span>
+                </label>
+            }
         }
     </div>
 
     <button type="button" class="btn btn-primary nn-start__go nn-start-race__go" disabled="@_starting" @onclick="StartAsync">
-        Start race
+        @(Ahead ? "Start ahead set" : "Start race")
     </button>
     <p class="form-text"><a href="/races">All my races</a></p>
 </section>
@@ -135,7 +208,13 @@
     private int? _mine = 5;
     private int? _theirs = 5;
     private TableSize _table;
+    private SessionFormat _format;
     private bool _handicap;
+    private bool _weightIsMine;
+    private int? _wire;
+    private int _spot = -1;
+    private bool _theBreaks;
+    private string? _note;
     private int? _myBalls;
     private int? _theirBalls;
     private OwedBalls _owed;
@@ -152,8 +231,41 @@
 
     protected override void OnInitialized() => _table = Table;
 
+    private bool Ahead => _format == SessionFormat.Ahead;
+
+    private void SetLengths() => _mine = _theirs = Ahead ? RaceText.UsualLead(_game) : 5;
+
+    private void AddToNote(string idea) =>
+        _note = string.IsNullOrWhiteSpace(_note) ? idea : $"{_note.TrimEnd()}\n{idea}";
+
+    /// <summary>
+    /// An ahead set between even players is a fair random walk, so it lasts
+    /// one side's distance times the other's on average.
+    /// </summary>
+    private string? LengthHint()
+    {
+        var weight = _handicap && _opponent != "ghost" ? _wire ?? 0 : 0;
+        var mine = _mine - (_weightIsMine ? weight : -weight);
+        var theirs = (_handicap ? _theirs : _mine) + (_weightIsMine ? weight : -weight);
+        return mine * theirs is > 1 and var racks && mine > 0 ? $"Evenly matched, that's about {racks} racks." : null;
+    }
+
+    private SeatHandicap? Weight(bool mine)
+    {
+        if (!_handicap || _opponent == "ghost" || mine != _weightIsMine) return null;
+        var spots = RaceText.SpotsFor(_game);
+        return new SeatHandicap
+        {
+            GamesOnTheWire = _wire ?? 0,
+            HasTheBreaks = _theBreaks,
+            Spot = _spot >= 0 && _spot < spots.Count ? spots[_spot].Spot : null,
+        };
+    }
+
     private void GameChanged()
     {
+        if (Ahead) SetLengths();
+        _spot = -1;
         _myBalls = _theirBalls = RuleSet.For(_game).DefaultRackTarget;
         if (_opponent == "ghost" && !RuleSet.For(_game).AllowsGhost)
             _opponent = Friends.Count > 0 ? Friends[0].PlayerId.ToString() : "guest";
@@ -174,10 +286,14 @@
             Opponent = ghost ? OpponentKind.Ghost : friend is null ? OpponentKind.Guest : OpponentKind.Friend,
             FriendId = friend,
             GuestName = _guest,
+            Format = _format,
             MyTarget = _mine,
             OpponentTarget = _handicap ? _theirs : null,
             MyRackTarget = _handicap && RaceText.CountsBalls(_game) ? _myBalls : null,
             OpponentRackTarget = _handicap && RaceText.CountsBalls(_game) ? _theirBalls : null,
+            MyHandicap = Weight(mine: true),
+            OpponentHandicap = Weight(mine: false),
+            HandicapNote = _handicap ? _note : null,
             OpponentBreaksFirst = _theyBreak,
             Options = RuleSet.For(_game).DefaultOptions with
             {

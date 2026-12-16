@@ -54,6 +54,8 @@ public static class Credits
                     "One Pocket: owed balls, fouls and handicaps"),
                 new("2026 Rules", "Derby City Classic", "https://www.derbycityclassic.com/pages/rules",
                     "Options for One Pocket and 9-Ball Banks"),
+                new("Ahead sets and 9-ball spots", "AzBilliards members",
+                    Azb + "threads/ahead-games-vs-sets-vs-single-games.97497/", "How ahead sets are played and what spots are called"),
                 new("Rotation games played on a pool table, US20140243108A1", "Joseph E. Tucker",
                     "https://patents.google.com/patent/US20140243108", "American Rotation, from its inventor's patent application"),
                 new("American Rotation rules change, 2014", "Joe Tucker, on AzBilliards",

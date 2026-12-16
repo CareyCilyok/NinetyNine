@@ -14,6 +14,17 @@ public enum OpponentKind
     Guest = 3,
 }
 
+/// <summary>Weight given to one side that the engine can score.</summary>
+public sealed record SeatHandicap
+{
+    public int GamesOnTheWire { get; init; }
+    public bool HasTheBreaks { get; init; }
+    public SpotBalls? Spot { get; init; }
+
+    public static SeatHandicap Of(Seat seat) =>
+        new() { GamesOnTheWire = seat.StartingScore, HasTheBreaks = seat.HasTheBreaks, Spot = seat.Spot };
+}
+
 /// <summary>What a new session is.</summary>
 public sealed record StartSessionRequest
 {
@@ -24,7 +35,9 @@ public sealed record StartSessionRequest
     public Guid? FriendId { get; init; }
     public string? GuestName { get; init; }
 
-    /// <summary>Racks or points the caller needs. Null plays on until somebody stops.</summary>
+    public SessionFormat Format { get; init; }
+
+    /// <summary>Racks or points the caller needs, or the lead in an ahead set. Null plays on until somebody stops.</summary>
     public int? MyTarget { get; init; }
 
     /// <summary>Racks or points the opponent needs. Null means the same as the caller.</summary>
@@ -35,6 +48,12 @@ public sealed record StartSessionRequest
 
     /// <summary>Balls that win the opponent a rack. Null uses the game's own.</summary>
     public int? OpponentRackTarget { get; init; }
+
+    public SeatHandicap? MyHandicap { get; init; }
+    public SeatHandicap? OpponentHandicap { get; init; }
+
+    /// <summary>What was agreed that the settings cannot say. Plain text, never scored.</summary>
+    public string? HandicapNote { get; init; }
 
     public bool OpponentBreaksFirst { get; init; }
 
@@ -99,6 +118,14 @@ public interface IPlaySessionService
     /// </summary>
     Task<ServiceResult<SessionView>> UndoAsync(
         Guid callerId, Guid sessionId, Guid rackId, long rackVersion, CancellationToken ct = default);
+
+    /// <summary>
+    /// Changes the handicap note while the session is being played. Either
+    /// player may. An empty note removes it. <c>NoteTooLong</c> past
+    /// <see cref="PlaySessionService.MaxNote"/> characters.
+    /// </summary>
+    Task<ServiceResult<SessionView>> SetNoteAsync(
+        Guid callerId, Guid sessionId, string? note, CancellationToken ct = default);
 
     /// <summary>
     /// Ends an open-ended session, keeping its finished racks. Nobody wins.

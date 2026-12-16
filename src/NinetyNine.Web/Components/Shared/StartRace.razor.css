@@ -55,3 +55,34 @@
     min-height: 3.5rem;
     font-weight: 700;
 }
+
+.nn-start-race__weight {
+    display: grid;
+    gap: var(--nn-space-3);
+    min-width: 0;
+    margin: 0 0 var(--nn-space-2);
+    padding: var(--nn-space-3);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-md);
+}
+
+.nn-start-race__weight .form-text {
+    margin: 0;
+}
+
+.nn-start-race__ideas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--nn-space-2);
+}
+
+.nn-start-race__ideas button {
+    min-height: var(--nn-touch-target);
+    padding: 0 var(--nn-space-3);
+    background: none;
+    border: 1px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    color: var(--nn-text-primary);
+    font: inherit;
+    font-size: var(--nn-text-sm);
+}

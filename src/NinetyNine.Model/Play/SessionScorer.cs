@@ -62,6 +62,7 @@ public static class SessionScorer
             Seats = session.Seats.Count,
             GhostSeat = session.GhostSeat,
             BreakingSeat = before.NextBreakingSeat,
+            Spots = [.. session.Seats.Select(s => s.Spot)],
             RackTargets = [.. session.Seats.Select(s => s.RackTarget)],
             CarriedPoints = carries ? before.Scores : [],
             PointTargets = carries ? [.. session.Seats.Select(s => s.Target)] : [],
@@ -76,9 +77,9 @@ public static class SessionScorer
 
         // Two sides can only pass their targets in the same rack in a points
         // game, and the engine has already said who got there first.
-        if (rack.WinningSeat is { } first && scores[first] >= session.Seats[first].Target) return first;
+        if (rack.WinningSeat is { } first && session.HasWon(first, scores)) return first;
         for (var seat = 0; seat < scores.Length; seat++)
-            if (scores[seat] >= session.Seats[seat].Target)
+            if (session.HasWon(seat, scores))
                 return seat;
         return null;
     }
@@ -86,6 +87,7 @@ public static class SessionScorer
     private static int NextBreaker(PlaySession session, SessionPart part, Rack? last, int rackNumber)
     {
         if (session.GhostSeat is not null || session.Seats.Count == 1) return part.FirstBreakingSeat;
+        if (session.Seats.FindIndex(s => s.HasTheBreaks) is >= 0 and var given) return given;
         if (session.Options.WinnerBreaks && last?.WinningSeat is { } winner) return winner;
         if (session.Options.WinnerBreaks && last is null) return part.FirstBreakingSeat;
 

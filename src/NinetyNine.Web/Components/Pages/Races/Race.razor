@@ -41,7 +41,7 @@ else
         <header class="nn-play__top">
             <div class="nn-play__where">
                 <h1 class="nn-play__frame">
-                    @(over ? "Race over" : $"Rack {_view.ActiveRack!.RackNumber}")
+                    @(over ? (_view.Session.Format == SessionFormat.Ahead ? "Set over" : "Race over") : $"Rack {_view.ActiveRack!.RackNumber}")
                 </h1>
                 <p class="nn-play__meta">
                     @RaceText.Game(_view.Part.Discipline) &middot; @RaceText.Race(_view.Session) &middot; @TableSizes.Label(_view.Session.Table.Size)
@@ -54,13 +54,20 @@ else
                 <img src="icons/nn/feedback.svg" alt="" />
             </button>
 
-            <details class="nn-play__more">
+            @* Keyed so that it closes once something in it has been pressed. *@
+            <details class="nn-play__more" @key="(_view.ActiveRack?.RackId, _view.ActiveRack?.Version, _menuKey)">
                 <summary aria-label="Race options">&#8943;</summary>
                 <div class="nn-play__menu">
                     <a href="/races">All my races</a>
                     <SweatSwitch PlayerId="_viewerId" />
                     @if (!over)
                     {
+                        @for (var i = 0; i < _view.Session.Seats.Count && !Alone; i++)
+                        {
+                            var winner = i;
+                            <button type="button" @onclick="() => RecordAsync(Conceded(Other(winner)))">@NameOf(winner) wins this rack</button>
+                        }
+                        <button type="button" @onclick="EditNote">@(_view.Session.HandicapNote is null ? "Add handicap notes" : "Change handicap notes")</button>
                         <button type="button" @onclick="FinishAsync">Stop here, keep the racks</button>
                         @if (CountsBalls)
                         {
@@ -114,12 +121,34 @@ else
                     </li>
                 }
             </ul>
+            @if (RaceText.Standing(_view, _names) is { } standing)
+            {
+                <p class="nn-race__rule nn-race__standing">@standing</p>
+            }
+            @if (CountsBalls)
+            {
+                <p class="nn-race__rule">@RaceText.OwedRule(_view.Session.Options)</p>
+            }
+            @if (_editingNote)
+            {
+                <div class="nn-race__note-edit">
+                    <label for="race-note-edit">Handicap notes</label>
+                    <textarea class="form-control" id="race-note-edit" rows="4" maxlength="@PlaySessionService.MaxNote" @bind="_note"></textarea>
+                    <div class="nn-race__note-actions">
+                        <button type="button" class="nn-play__secondary" @onclick="() => _editingNote = false">Cancel</button>
+                        <button type="button" class="btn btn-primary" @onclick="SaveNoteAsync">Save notes</button>
+                    </div>
+                </div>
+            }
+            else if (Handicap is { Length: > 0 } handicap)
+            {
+                @* One line until it is opened, so the balls keep their room. *@
+                <details class="nn-race__handicap">
+                    <summary>@handicap.Replace("\n", " · ")</summary>
+                    <p>@handicap</p>
+                </details>
+            }
         </div>
-
-        @if (CountsBalls)
-        {
-            <p class="nn-race__rule">@RaceText.OwedRule(_view.Session.Options)</p>
-        }
 
         <div class="nn-play__notice" role="status" aria-live="polite">
             @if (_error is not null)
@@ -243,6 +272,9 @@ else
     private bool _loading = true;
     private bool _busy;
     private bool _confirmAbandon;
+    private bool _editingNote;
+    private string? _note;
+    private int _menuKey;
     private string? _error;
 
     /// <summary>Balls tapped but not recorded yet, in the order they were tapped.</summary>
@@ -282,6 +314,31 @@ else
     {
         _error = null;
         if (!_picked.Remove(ball)) _picked.Add(ball);
+    }
+
+    /// <summary>What was given, then the notes, on lines of their own.</summary>
+    private string Handicap => RaceText.HandicapAndNotes(_view!, _names);
+
+    private void EditNote()
+    {
+        _note = _view!.Session.HandicapNote;
+        _editingNote = true;
+        _menuKey++;
+    }
+
+    private async Task SaveNoteAsync()
+    {
+        var result = await Sessions.SetNoteAsync(_viewerId, SessionId, _note);
+        if (result.Success)
+        {
+            _view = result.Value!;
+            _editingNote = false;
+            _error = null;
+        }
+        else
+        {
+            _error = result.ErrorMessage;
+        }
     }
 
     // ── What can be pressed ──────────────────────────────────────────────────
@@ -437,6 +494,10 @@ else
                 : player!.PlayerId is null ? OpponentKind.Guest : OpponentKind.Friend,
             FriendId = player?.PlayerId,
             GuestName = player?.GuestName,
+            Format = session.Format,
+            HandicapNote = session.HandicapNote,
+            MyHandicap = SeatHandicap.Of(session.Seats[me]),
+            OpponentHandicap = them is null ? null : SeatHandicap.Of(them),
             MyTarget = session.Seats[me].Target,
             OpponentTarget = them?.Target,
             MyRackTarget = session.Seats[me].RackTarget,

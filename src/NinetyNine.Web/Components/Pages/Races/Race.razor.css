@@ -137,3 +137,59 @@
     font-size: var(--nn-text-sm);
     color: var(--nn-text-secondary);
 }
+
+.nn-race__rule {
+    margin-top: var(--nn-space-1);
+}
+
+.nn-race__standing {
+    font-size: var(--nn-text-base);
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-race__handicap {
+    position: relative;
+    margin-top: var(--nn-space-1);
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-race__handicap summary {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.nn-race__handicap p,
+.nn-race__note-edit {
+    position: absolute;
+    z-index: var(--nn-z-dropdown);
+    inset-inline: 0;
+    margin: var(--nn-space-1) 0 0;
+    padding: var(--nn-space-3);
+    background-color: var(--nn-surface-raised);
+    border: 1px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    box-shadow: var(--nn-shadow-md);
+    color: var(--nn-text-primary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.nn-play__strip {
+    position: relative;
+}
+
+.nn-race__note-edit {
+    display: grid;
+    gap: var(--nn-space-2);
+    white-space: normal;
+}
+
+.nn-race__note-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--nn-space-2);
+}

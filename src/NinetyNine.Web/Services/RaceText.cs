@@ -35,13 +35,104 @@ public static class RaceText
 
     public static string Balls(IEnumerable<int> balls) => string.Join(", ", balls);
 
-    /// <summary>"Race to 5", "Race 7–5", or nothing for an open session.</summary>
+    /// <summary>"Race to 5", "Race 7–5", "5 ahead", or that it has no end.</summary>
     public static string Race(PlaySession session)
     {
         var targets = session.Seats.Select(s => s.Target).ToList();
         if (targets.Any(t => t is null)) return "No limit";
+        if (session.Format == SessionFormat.Ahead)
+            return $"{string.Join("–", targets.Distinct().Count() == 1 ? targets.Take(1) : targets)} ahead";
         return targets.Distinct().Count() == 1 ? $"Race to {targets[0]}" : $"Race {string.Join("–", targets)}";
     }
+
+    /// <summary>"tom 2 up", "Even", or null where the lead does not decide it.</summary>
+    public static string? Standing(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
+    {
+        var session = view.Session;
+        if (session.Format != SessionFormat.Ahead) return null;
+
+        var scores = view.Score.Scores;
+        var lead = scores[0] - scores[1];
+        var text = lead == 0 ? "Even" : $"{Name(session.Seats[lead > 0 ? 0 : 1], accounts)} {Math.Abs(lead)} up";
+        if (session.Status != SessionStatus.InProgress) return text;
+
+        // Either side can be one away when they need different leads.
+        for (var seat = 0; seat < 2; seat++)
+            if (session.Seats[seat].Target - (seat == 0 ? lead : -lead) == 1)
+                text += $" · {Name(session.Seats[seat], accounts)} needs one";
+        return text;
+    }
+
+    /// <summary>"eli gets the 6 out and the breaks", or null when nobody was given anything.</summary>
+    public static string? Handicap(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
+    {
+        var given = view.Session.Seats
+            .Select(seat => (seat, weight: Weight(seat, RuleSet.For(view.Part.Discipline).BallsRacked).ToList()))
+            .Where(x => x.weight.Count > 0)
+            .Select(x => $"{Name(x.seat, accounts)} gets {Join(x.weight)}")
+            .ToList();
+        return given.Count == 0 ? null : string.Join("; ", given);
+    }
+
+    /// <summary>What was given, then the players' notes on lines of their own. Empty when there is neither.</summary>
+    public static string HandicapAndNotes(SessionView view, IReadOnlyDictionary<Guid, string> accounts) =>
+        string.Join("\n", new[] { Handicap(view, accounts), view.Session.HandicapNote }.Where(t => !string.IsNullOrEmpty(t)));
+
+    private static IEnumerable<string> Weight(Seat seat, int moneyBall)
+    {
+        if (seat.StartingScore > 0) yield return $"{seat.StartingScore} on the wire";
+        if (seat.Spot is { } spot) yield return Spot(spot, moneyBall);
+        if (seat.HasTheBreaks) yield return "the breaks";
+    }
+
+    private static string Join(IReadOnlyList<string> parts) =>
+        parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts.SkipLast(1))} and {parts[^1]}";
+
+    /// <summary>A spot the way players say it: "the 6 out", "the 8", "the last 3".</summary>
+    public static string Spot(SpotBalls spot, int moneyBall)
+    {
+        var parts = new List<string>();
+        var balls = spot.Balls.Order().ToList();
+        var unbroken = balls.Count > 1 && balls[^1] == moneyBall - 1 && balls[^1] - balls[0] == balls.Count - 1;
+        if (balls.Count > 0) parts.Add(unbroken ? $"the {balls[0]} out" : $"the {Balls(balls)}");
+        if (spot.Last is { } last) parts.Add($"the last {last}");
+        return Join(parts);
+    }
+
+    /// <summary>The spots to offer at 9-ball and 10-ball, with what each one means. Empty for other games.</summary>
+    public static IReadOnlyList<(string Label, SpotBalls Spot)> SpotsFor(GameDiscipline game)
+    {
+        if (game is not (GameDiscipline.NineBall or GameDiscipline.TenBall)) return [];
+        var money = RuleSet.For(game).BallsRacked;
+        var spots = new List<(string, SpotBalls)> { ($"The {money - 1} (wild)", new() { Balls = [money - 1] }) };
+        for (var low = money - 2; low >= money - 4; low--)
+        {
+            var balls = Enumerable.Range(low, money - low).ToList();
+            spots.Add(($"The {low} out ({Join([.. balls.Append(money).Select(b => b.ToString())])} win)", new() { Balls = balls }));
+        }
+        spots.Add(($"Just the {money - 2} (wild)", new() { Balls = [money - 2] }));
+        spots.Add(("The last 2 (any ball wins once 2 are left)", new() { Last = 2 }));
+        spots.Add(("The last 3 (any ball wins once 3 are left)", new() { Last = 3 }));
+        return spots;
+    }
+
+    /// <summary>Things players agree that only they can apply, to drop into the notes.</summary>
+    public static IReadOnlyList<string> NoteIdeas(GameDiscipline game)
+    {
+        string[] own = game switch
+        {
+            GameDiscipline.NineBall => ["Call 8: it wins only if it's called", "Ball in hand after the break"],
+            GameDiscipline.TenBall => ["Call 9: it wins only if it's called", "Ball in hand after the break"],
+            GameDiscipline.EightBall => ["Banks the 8", "Last-pocket 8", "One ball off", "Slop counts"],
+            GameDiscipline.NineBallBanks or GameDiscipline.BankPool =>
+                ["Kicks count", "Combos count", "Can shoot them straight in"],
+            _ => [],
+        };
+        return [.. own, "Ball in hand once a rack", "Rack your own", "No jump cues"];
+    }
+
+    /// <summary>The usual length of an ahead set: shorter where one rack takes longer.</summary>
+    public static int UsualLead(GameDiscipline game) => CountsBalls(game) ? 3 : 5;
 
     /// <summary>What is happening at the table, in a line.</summary>
     public static string AtTheTable(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
@@ -65,6 +156,10 @@ public static class RaceText
     public static string Result(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
     {
         var scores = string.Join("–", view.Score.Scores);
+        if (view.Session.Format == SessionFormat.Ahead)
+            return view.Session.WinningSeat is { } ahead
+                ? $"{Name(view.Session.Seats[ahead], accounts)} {(view.Session.Seats[ahead].IsGhost ? "wins" : "won")} {view.Session.Seats[ahead].Target} ahead, {scores}"
+                : $"Stopped: {Standing(view, accounts)}, {scores}";
         return view.Session.WinningSeat is { } winner
             ? $"{Name(view.Session.Seats[winner], accounts)} {(view.Session.Seats[winner].IsGhost ? "wins" : "won")} {scores}"
             : $"Stopped at {scores}";

@@ -268,7 +268,84 @@ public class RackEngineTests
         Play(Ghost(GameDiscipline.NineBall, hard), BreakShot(BreakOutcome.Scratch)).WinningSeat.Should().Be(1);
     }
 
+    // ── Spots at 9-ball and 10-ball ──────────────────────────────────────────
+
+    private static RackSetup Spotted(GameDiscipline game, SpotBalls spot) => Setup(game) with { Spots = [null, spot] };
+
+    [Fact]
+    public void TheSixOut_WinsForThePlayerWhoHasIt_AndNotForTheOther()
+    {
+        var setup = Spotted(GameDiscipline.NineBall, new SpotBalls { Balls = [6, 7, 8] });
+
+        Won(Play(setup, BreakShot(), Pocketed(1, 7)), 1, RackEndReason.SpotBall);
+        Won(Play(setup, BreakShot(), Pocketed(9)), 1, RackEndReason.WinningBall);
+        Refused("AfterTheWin", setup, BreakShot(), Pocketed(6, 7));
+
+        var theirs = Play(setup, BreakShot(BreakOutcome.Legal, 1), Pocketed(2, 6, 7));
+        theirs.IsOver.Should().BeFalse("seat 0 gave the spot and does not have it");
+        Won(Play(setup, BreakShot(BreakOutcome.Legal, 1), Pocketed(6), Missed(), Pocketed(8)), 1, RackEndReason.SpotBall);
+    }
+
+    [Fact]
+    public void AWildBall_OnTheBreak_DoesWhatTheNineWould()
+    {
+        var setup = Spotted(GameDiscipline.NineBall, new SpotBalls { Balls = [8] }) with { BreakingSeat = 1 };
+        Won(Play(setup, BreakShot(BreakOutcome.Legal, 8)), 1, RackEndReason.SpotBall);
+        Play(setup, BreakShot(BreakOutcome.Scratch, 8)).IsOver.Should().BeFalse();
+
+        var spotted = setup with { Options = setup.Options with { NineOnBreakWins = false } };
+        Play(spotted, BreakShot(BreakOutcome.Legal, 8)).IsOver.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(GameDiscipline.NineBall)]
+    [InlineData(GameDiscipline.TenBall)]
+    public void TheLastThree_WinsOnAnyBall_OnceThreeAreLeft(GameDiscipline game)
+    {
+        var setup = Spotted(game, new SpotBalls { Last = 3 });
+        var fourLeft = Enumerable.Range(1, RuleSet.For(game).BallsRacked - 4).ToArray();
+        var next = fourLeft.Length + 1;
+
+        Play(setup, BreakShot(), Pocketed(fourLeft), Pocketed(next)).IsOver.Should().BeFalse("four were left");
+        Won(Play(setup, BreakShot(), Pocketed(fourLeft), Pocketed(next, next + 1)), 1, RackEndReason.SpotBall);
+
+        // Seat 0 gets there first but has no spot.
+        Play(setup, BreakShot(BreakOutcome.Legal, 1), Pocketed([.. fourLeft.Skip(1), next, next + 1]))
+            .IsOver.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TheLastThree_AtTenBall_CountsAnEarlyTen()
+    {
+        var setup = Spotted(GameDiscipline.TenBall, new SpotBalls { Last = 3 });
+        Won(Play(setup, BreakShot(), Pocketed(1, 2, 3, 4, 5, 6, 7), Pocketed(10)), 1, RackEndReason.SpotBall);
+    }
+
+    [Fact]
+    public void RunningOut_IsStillARunOut_WithASpot() =>
+        Won(Play(Spotted(GameDiscipline.NineBall, new SpotBalls { Balls = [8] }), BreakShot(), RanOut()),
+            1, RackEndReason.WinningBall);
+
     // ── One Pocket ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public void OnePocket_AtTenSeven_TheFirstBallIsSpotted_SoTheRackAlwaysHasAWinner()
+    {
+        var setup = Setup(GameDiscipline.OnePocket) with { RackTargets = [10, 7] };
+
+        var one = Play(setup, BreakCount(1));
+        one.Scores[0].Should().Be(1);
+        one.CountOnTable.Should().Be(15, "the first ball counts and is spotted");
+        Play(setup, BreakCount(2)).CountOnTable.Should().Be(14);
+        Play(setup, BreakCount(1), Fouled()).CountOnTable.Should().Be(15, "there was no ball of theirs to spot");
+        Play(setup, BreakCount(2), Fouled()).CountOnTable.Should().Be(15);
+
+        // Nine and six is every ball but one, and that one wins for either.
+        TableEvent[] close = [BreakCount(9), Missed(), PocketedCount(6), Missed()];
+        Play(setup, close).CountOnTable.Should().Be(1);
+        Won(Play(setup, [.. close, PocketedCount(1)]), 0, RackEndReason.TargetReached);
+        Won(Play(setup, [.. close, Missed(), PocketedCount(1)]), 1, RackEndReason.TargetReached);
+    }
 
     [Fact]
     public void OnePocket_AtNineSeven_ADebtIsRepaidFirst_AndABallInTheWrongPocketWinsItForTheOpponent()

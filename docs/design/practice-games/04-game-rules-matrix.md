@@ -202,6 +202,9 @@ Not researched; these are the owner's rules as recorded in `CLAUDE.md` and the
 - **3+ players [not verified]:** not normally. Scotch doubles exists.
 - **Solo form [not verified]:** none standard; players drill moves and kicks instead.
 
+**Built 2026-12-15:** when the targets add up to more than 16, as at 10-7, the engine spots the first
+extra balls of the player who needs more. Banks refuses such a handicap: no rule for it was found.
+
 ### 1.6 Bank pool: 9-Ball Banks and full-rack banks (WPA §13; DCC)
 
 - **Balls [read WPA §13.2]:** short rack (nine balls in a 9-ball diamond, **target 5**) or full
@@ -601,3 +604,20 @@ targets and races; table size and pocket class.
 10. Banks and One Pocket negative limit: none (WPA) or −5 (Derby City)? **Decided 2026-12-15:** no limit by default; cancelling and a limit of five are separate options.
 11. 14.1 runs across re-racks: is one `Rack` per 14.1 game acceptable (item 12 in §4)?
 12. Snooker and three-cushion: keep declared, or remove from planning entirely?
+
+## Ahead sets and spots (2026-12-15)
+
+From the `poolplayer` agent and AzBilliards threads
+([ahead sets](https://forums.azbilliards.com/threads/ahead-games-vs-sets-vs-single-games.97497/),
+[spots](https://forums.azbilliards.com/goto/post?id=4611753),
+[the 7 out](https://forums.azbilliards.com/goto/post?id=1784822)). Forum usage, not a rulebook; players
+should check it.
+
+- **Ahead set:** play until one side leads by N. Between even players it lasts about N x N racks.
+  Different leads (10 and 8) are the same as 9 ahead with one on the wire. An unfinished set has no winner.
+- **"The 6 out":** the 6, 7, 8 and 9 all win for the player who has it. **"The 8"** alone is wild: any
+  legal pot. **"Call 8"** wins only if called, so it is a note.
+- **"The last 3":** any legal ball wins once three are left. Some players mean the 7, 8 and 9 instead.
+- **"And the break":** usually every rack; some mean only the first.
+- **"The 7"** and **"orange crush"** mean different things in different rooms, so the app names the balls.
+- A spot ball made by the other player, or on a foul, is gone.

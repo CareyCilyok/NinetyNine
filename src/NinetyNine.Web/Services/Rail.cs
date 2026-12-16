@@ -168,6 +168,10 @@ public sealed class RailPlaySessionService(IPlaySessionService inner, Rail rail)
         Guid callerId, Guid sessionId, Guid rackId, long rackVersion, CancellationToken ct = default) =>
         Announce(await inner.UndoAsync(callerId, sessionId, rackId, rackVersion, ct));
 
+    public async Task<ServiceResult<SessionView>> SetNoteAsync(
+        Guid callerId, Guid sessionId, string? note, CancellationToken ct = default) =>
+        Announce(await inner.SetNoteAsync(callerId, sessionId, note, ct));
+
     public Task<ServiceResult> FinishAsync(Guid callerId, Guid sessionId, CancellationToken ct = default) =>
         EndAsync(callerId, sessionId, () => inner.FinishAsync(callerId, sessionId, ct), ct);
 

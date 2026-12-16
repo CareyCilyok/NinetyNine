@@ -255,6 +255,13 @@ Rules for working on it:
 - **Owed balls** (One Pocket, banks) have two separate options, owner decision 2026-12-15:
   `OwedBallsCancel` and `OwedBallsLose`. Both off is the default (no limit). Never tie them together.
   The screen always names the rule in play. `CountEntry.razor` is the entry for games that count balls.
+- **Ahead sets** (`PlaySession.Format = Ahead`): won by the lead, not the racks won. `Seat.Target` is the
+  lead that seat needs. `PlaySession.HasWon` is the one test for both formats. Say "5 ahead", "tom 2 up",
+  "Even", "needs one"; never "race" or "on the hill" for one.
+- **Handicaps** the engine scores live on `Seat`: `StartingScore` (games on the wire), `HasTheBreaks`,
+  `Spot` (9-ball and 10-ball winning balls, "the 6 out", "the last 3"), `Target` and `RackTarget`.
+  Everything else goes in `PlaySession.HandicapNote`: plain text, 300 characters, never scored, readable
+  by the rail. A rack decided by a note is recorded as `Conceded` from the menu ("tom wins this rack").
 - An event never says who shot: the engine derives it. Never trust a seat sent by a client.
 - A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.
 - Where published rules differ, add a `SessionOptions` value and store it with the session. Don't

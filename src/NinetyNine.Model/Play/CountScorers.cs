@@ -12,12 +12,25 @@ internal abstract class OwedBallScorer(RackSetup setup) : RackScorer(setup)
 
     protected bool HasReachedTarget(int seat) => State.Scores[seat] >= TargetFor(seat);
 
+    /// <summary>
+    /// When the two targets add up to more than the rack allows, as at 10-7,
+    /// the player who needs more spots that many of their first balls
+    /// (OnePocket.org 9.3). They still count.
+    /// </summary>
+    private int SpottedFirst(int seat)
+    {
+        if (Setup.Seats != 2) return 0;
+        var extra = TargetFor(0) + TargetFor(1) - (Rules.BallsRacked + 1);
+        return extra > 0 && TargetFor(seat) > TargetFor(1 - seat) ? extra : 0;
+    }
+
     protected void Score(int seat, int count)
     {
         for (var i = 0; i < count; i++)
         {
-            // A ball that pays a debt goes back on the table.
-            if (State.Scores[seat] >= 0) State.CountOnTable--;
+            // A ball that pays a debt goes back on the table, and so do the
+            // first few of a target the rack is too small for.
+            if (State.Scores[seat] >= SpottedFirst(seat)) State.CountOnTable--;
             State.Scores[seat]++;
         }
 
@@ -33,7 +46,7 @@ internal abstract class OwedBallScorer(RackSetup setup) : RackScorer(setup)
     protected override void OnFoul(TableEvent e, FoulKind kind)
     {
         var third = CountFoul(e);
-        var spotted = State.Scores[Shooter] > 0;
+        var spotted = State.Scores[Shooter] > SpottedFirst(Shooter);
         State.Scores[Shooter]--;
         CurrentTurn.Points--;
         if (spotted) State.CountOnTable = Math.Min(State.CountOnTable + 1, Rules.BallsRacked);

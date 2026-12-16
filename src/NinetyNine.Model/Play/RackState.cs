@@ -36,6 +36,9 @@ public enum RackEndReason
 
     /// <summary>The player did not run out against the ghost.</summary>
     GhostWon = 7,
+
+    /// <summary>9-ball and 10-ball: a ball the winner had been spotted went down.</summary>
+    SpotBall = 8,
 }
 
 /// <summary>What the engine needs to know before the first shot of a rack.</summary>
@@ -54,6 +57,9 @@ public sealed record RackSetup
 
     /// <summary>Target inside this rack for each seat, such as 9 and 7 in One Pocket.</summary>
     public IReadOnlyList<int?> RackTargets { get; init; } = [];
+
+    /// <summary>Extra winning balls each seat was given.</summary>
+    public IReadOnlyList<SpotBalls?> Spots { get; init; } = [];
 
     /// <summary>Points each seat brought into this rack, where points carry over.</summary>
     public IReadOnlyList<int> CarriedPoints { get; init; } = [];

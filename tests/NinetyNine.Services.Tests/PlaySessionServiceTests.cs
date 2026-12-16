@@ -188,7 +188,9 @@ public class PlaySessionServiceTests
 
     [Theory]
     [InlineData(GameDiscipline.OnePocket, 9, 7, true)]
-    [InlineData(GameDiscipline.OnePocket, 10, 7, false)]
+    [InlineData(GameDiscipline.OnePocket, 10, 7, true)]
+    [InlineData(GameDiscipline.OnePocket, 9, 9, false)]
+    [InlineData(GameDiscipline.OnePocket, 16, 2, false)]
     [InlineData(GameDiscipline.NineBallBanks, 6, 4, true)]
     [InlineData(GameDiscipline.NineBallBanks, 6, 5, false)]
     [InlineData(GameDiscipline.BankPool, null, null, true)]
@@ -212,6 +214,55 @@ public class PlaySessionServiceTests
         stored.Seats.Select(s => s.RackTarget).Should().Equal(mine, theirs);
         stored.Options.OwedBallsCancel.Should().BeTrue();
         stored.Options.OwedBallsLose.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task AnAheadSet_WithWeight_RunsToTheLead_AndUndoReopensIt()
+    {
+        var view = await Start(Friend(2) with
+        {
+            Format = SessionFormat.Ahead,
+            OpponentHandicap = new SeatHandicap
+            {
+                GamesOnTheWire = 1,
+                HasTheBreaks = true,
+                Spot = new SpotBalls { Balls = [6, 7, 8] },
+            },
+            HandicapNote = "  Ball in hand once a rack \u202E ",
+        });
+        view.Session.HandicapNote.Should().Be("Ball in hand once a rack");
+        view.Score.Scores.Should().Equal(0, 1);
+
+        view = await Record(view, Conceded(1));                      // 1-1
+        view.ActiveRack!.BreakingSeat.Should().Be(1, "they were given the breaks");
+        view = await Record(view, Conceded(1));                      // 2-1: one ahead
+        view.Session.Status.Should().Be(SessionStatus.InProgress);
+        view = await Record(view, BreakShot(BreakOutcome.Legal, 6)); // the spot: 2-2
+        view.Racks.Single(r => r.RackNumber == 3).EndReason.Should().Be(RackEndReason.SpotBall);
+        view = await Record(view, Conceded(1));
+        view = await Record(view, Conceded(1));                      // 4-2: two ahead
+
+        view.Session.WinningSeat.Should().Be(0);
+        view.Score.Scores.Should().Equal(4, 2);
+        (await Undo(view)).Session.Status.Should().Be(SessionStatus.InProgress);
+    }
+
+    [Fact]
+    public async Task TheHandicapNote_CanBeChangedByEitherPlayer_WhilePlaying()
+    {
+        var view = await Start(Friend(1));
+        var id = view.Session.SessionId;
+
+        (await _service.SetNoteAsync(_friend, id, "Last-pocket 8")).Success.Should().BeTrue();
+        (await _service.SetNoteAsync(Guid.NewGuid(), id, "mine now")).ErrorCode.Should().Be("SessionNotFound");
+        (await _service.SetNoteAsync(_me, id, new string('x', PlaySessionService.MaxNote + 1)))
+            .ErrorCode.Should().Be("NoteTooLong");
+        view = (await _service.GetAsync(_me, id)).Value!;
+        view.Session.HandicapNote.Should().Be("Last-pocket 8");
+
+        (await _service.SetNoteAsync(_me, id, "  ")).Value!.Session.HandicapNote.Should().BeNull();
+        await Record(view, BreakShot(BreakOutcome.Legal, 9));
+        (await _service.SetNoteAsync(_me, id, "after the fact")).ErrorCode.Should().Be("SessionMovedOn");
     }
 
     [Fact]
