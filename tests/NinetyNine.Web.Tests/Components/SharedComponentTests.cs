@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Components;
 using NinetyNine.Model;
 using NinetyNine.Web.Components.Shared;
@@ -15,6 +16,15 @@ namespace NinetyNine.Web.Tests.Components;
 /// </summary>
 public class SharedComponentTests : BunitContext
 {
+    private readonly PictureService _pictures;
+
+    public SharedComponentTests()
+    {
+        (var service, _pictures) = PictureService.Create();
+        Services.AddMemoryCache();
+        Services.AddSingleton(service);
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════
     // PlayerBadge
     // ═══════════════════════════════════════════════════════════════════════════
@@ -26,8 +36,7 @@ public class SharedComponentTests : BunitContext
 
         var cut = Render<PlayerBadge>(p => p
             .Add(x => x.PlayerId, playerId)
-            .Add(x => x.DisplayName, "AliceWonder")
-            .Add(x => x.AvatarUrl, (string?)null));
+            .Add(x => x.DisplayName, "AliceWonder"));
 
         cut.Find(".player-badge-name").TextContent.Should().Be("AliceWonder");
     }
@@ -39,8 +48,7 @@ public class SharedComponentTests : BunitContext
 
         var cut = Render<PlayerBadge>(p => p
             .Add(x => x.PlayerId, playerId)
-            .Add(x => x.DisplayName, "Bob")
-            .Add(x => x.AvatarUrl, (string?)null));
+            .Add(x => x.DisplayName, "Bob"));
 
         var link = cut.Find("a.player-badge");
         link.GetAttribute("href").Should().Be(
@@ -53,8 +61,7 @@ public class SharedComponentTests : BunitContext
     {
         var cut = Render<PlayerBadge>(p => p
             .Add(x => x.PlayerId, Guid.NewGuid())
-            .Add(x => x.DisplayName, "Carol")
-            .Add(x => x.AvatarUrl, (string?)null));
+            .Add(x => x.DisplayName, "Carol"));
 
         var link = cut.Find("a[aria-label]");
         link.GetAttribute("aria-label").Should().Contain("Carol",
@@ -62,15 +69,14 @@ public class SharedComponentTests : BunitContext
     }
 
     [Fact]
-    public void PlayerBadge_RendersAvatarImage_WhenUrlProvided()
+    public void PlayerBadge_ShowsThePicture_WhenTheViewerMaySeeIt()
     {
+        _pictures.MaySee = (_, _) => true;
         var cut = Render<PlayerBadge>(p => p
             .Add(x => x.PlayerId, Guid.NewGuid())
-            .Add(x => x.DisplayName, "Dave")
-            .Add(x => x.AvatarUrl, "/api/avatars/dave-id"));
+            .Add(x => x.DisplayName, "Dave"));
 
-        cut.Find("img").GetAttribute("src").Should().Be("/api/avatars/dave-id?s=64",
-            "when avatar URL is set, an img element should be rendered");
+        cut.Find("img").GetAttribute("src").Should().StartWith("/api/avatars/").And.EndWith("&s=64");
     }
 
     // ═══════════════════════════════════════════════════════════════════════════

@@ -125,7 +125,6 @@
                             <li class="nn-community-detail__member-row" role="listitem">
                                 <PlayerBadge PlayerId="@req.PlayerId"
                                              DisplayName="@(requester?.DisplayName ?? "Unknown")"
-                                             AvatarUrl="@(requester?.Avatar is not null ? $"/api/avatars/{req.PlayerId}" : null)"
                                              AvatarSizePx="40" />
                                 <div class="nn-community-detail__member-actions">
                                     <EditForm Model="_requestIdModel" method="post"
@@ -171,7 +170,6 @@
                             <li class="nn-community-detail__member-row" role="listitem">
                                 <PlayerBadge PlayerId="@m.PlayerId"
                                              DisplayName="@m.DisplayName"
-                                             AvatarUrl="@m.AvatarUrl"
                                              AvatarSizePx="40" />
                                 <span class="nn-community-detail__member-role nn-community-detail__member-role--@m.Role.ToString().ToLowerInvariant()">
                                     @(m.Role == CommunityRole.Owner ? "Owner"

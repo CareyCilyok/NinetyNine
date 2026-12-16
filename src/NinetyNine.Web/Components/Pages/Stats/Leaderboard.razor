@@ -134,7 +134,6 @@
                             <td class="nn-leaderboard__cell-player">
                                 <PlayerBadge PlayerId="@entry.PlayerId"
                                              DisplayName="@entry.DisplayName"
-                                             AvatarUrl="@entry.AvatarUrl"
                                              AvatarSizePx="24" />
                             </td>
                             <td class="nn-leaderboard__cell-games">@entry.GamesPlayed</td>
@@ -177,9 +176,7 @@
                    aria-label="Rank @currentRank: @entry.DisplayName — @entry.AverageScore.ToString("F1") average, best @entry.BestScore">
                     <div class="nn-leaderboard__card-header">
                         <span class="nn-leaderboard__card-rank">#@currentRank</span>
-                        <AvatarImage AvatarUrl="@entry.AvatarUrl"
-                                     DisplayName="@entry.DisplayName"
-                                     SizePx="32" />
+                        <PlayerAvatar PlayerId="entry.PlayerId" Name="@entry.DisplayName" SizePx="32" />
                         <span class="nn-leaderboard__card-name">@entry.DisplayName</span>
                     </div>
                     <div class="nn-leaderboard__card-stats">

@@ -202,7 +202,11 @@ async function main() {
     `(document.querySelector(${JSON.stringify(sel)})?.textContent || '').replace(/\\s+/g, ' ').trim()`);
   const readPending = () => text('.nn-play__finish');
   const readFrame = () => text('.nn-play__frame');
-  const click = (expr) => cdp.eval(`(${expr}).click()`);
+  // The page is drawn twice: once as HTML, then again when its circuit takes over.
+  const click = async (expr) => {
+    await cdp.waitFor(() => cdp.eval(`!!(${expr})`), 5000);
+    return cdp.eval(`(${expr}).click()`);
+  };
   const until = async (re, read = readPending) => {
     await cdp.waitFor(async () => re.test(await read()), 12000);
     return read();
@@ -1027,7 +1031,12 @@ async function avatarChecks(page) {
   const friend = await secondBrowser();
   await friend.goto(`${BASE}/mock/signin-as?displayName=${FRIEND}&returnUrl=/friends`);
   check("avatar: a friend sees it in their list",
-        await friend.waitFor(() => friend.eval(`[...document.querySelectorAll('.nn-avatar__img')].some(i => i.naturalWidth > 0)`), 10000));
+        // What a viewer may see is remembered for a minute, so look again until it has run out.
+        await friend.waitFor(async () => {
+          if (await friend.eval(`[...document.querySelectorAll('main .nn-avatar__img')].some(i => i.naturalWidth > 0)`)) return true;
+          await friend.goto(`${BASE}/friends`);
+          return false;
+        }, 75000));
   check("avatar: people without a picture get their initials",
         await friend.eval(`[...document.querySelectorAll('main .nn-avatar')].some(a => !a.querySelector('img') && a.querySelector('text')?.textContent.trim().length > 0)`));
   const src = mine[2].replace(/&s=\d+/, "");

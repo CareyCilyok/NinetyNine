@@ -417,7 +417,8 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 Use `Shared/PlayerAvatar` (from a player id) wherever a person is named, or `AvatarStack` for a table of
 them, at the size the spot needs: 24 to 32 in lists and scoring, 40 on cards, 72 at the top of a page.
 It is decorative, because the name is beside it. `AvatarImage` draws the initials underneath always, so a
-missing or hidden picture needs no script. Pictures are served at 64, 128, 256 or as stored (`?s=`); the
+missing or hidden picture needs no script. **Never build a picture's address from `Player.Avatar`**: that tells
+someone a hidden picture exists. `PlayerAvatar` asks `GetProfileForViewerAsync`, and caches per viewer. Pictures are served at 64, 128, 256 or as stored (`?s=`); the
 endpoint decides who may see one and checks that before any cache.
 
 ### Community message boards

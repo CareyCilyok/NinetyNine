@@ -6,7 +6,6 @@ namespace NinetyNine.Services.Models;
 public record LeaderboardEntry(
     Guid PlayerId,
     string DisplayName,
-    string? AvatarUrl,
     int GamesPlayed,
     double AverageScore,
     int BestScore);

@@ -786,14 +786,12 @@ public sealed class CommunityService(
             var player = await players.GetByIdAsync(row.PlayerId, ct);
             if (player is null) continue;
 
-            var avatarUrl = player.Avatar is not null ? $"/api/avatars/{player.PlayerId}" : null;
 
             if (isViewerMember)
             {
                 result.Add(new CommunityMemberView(
                     player.PlayerId,
                     player.DisplayName,
-                    avatarUrl,
                     row.Role,
                     row.JoinedAt));
             }
@@ -803,7 +801,6 @@ public sealed class CommunityService(
                 result.Add(new CommunityMemberView(
                     player.PlayerId,
                     player.DisplayName,
-                    avatarUrl,
                     CommunityRole.Member,
                     JoinedAt: null));
             }

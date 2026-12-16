@@ -71,14 +71,9 @@ public sealed class StatisticsService(
             var player = await playerRepository.GetByIdAsync(playerId, ct);
             if (player is null || player.RetiredAt is not null) continue;
 
-            string? avatarUrl = player.Avatar is not null
-                ? $"/api/avatars/{playerId}"
-                : null;
-
             entries.Add(new LeaderboardEntry(
                 PlayerId: playerId,
                 DisplayName: player.DisplayName,
-                AvatarUrl: avatarUrl,
                 GamesPlayed: games.Count,
                 AverageScore: Math.Round(games.Average(g => (double)g.TotalScore), 2),
                 BestScore: games.Max(g => g.TotalScore)));
@@ -149,14 +144,9 @@ public sealed class StatisticsService(
             var player = await playerRepository.GetByIdAsync(playerId, ct);
             if (player is null || player.RetiredAt is not null) continue;
 
-            string? avatarUrl = player.Avatar is not null
-                ? $"/api/avatars/{playerId}"
-                : null;
-
             entries.Add(new LeaderboardEntry(
                 PlayerId: playerId,
                 DisplayName: player.DisplayName,
-                AvatarUrl: avatarUrl,
                 GamesPlayed: games.Count,
                 AverageScore: Math.Round(games.Average(g => (double)g.TotalScore), 2),
                 BestScore: games.Max(g => g.TotalScore)));

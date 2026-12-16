@@ -80,7 +80,6 @@
                             <div class="nn-friends-page__row-who">
                                 <PlayerBadge PlayerId="@friend.PlayerId"
                                              DisplayName="@friend.DisplayName"
-                                             AvatarUrl="@(friend.Avatar is not null ? $"/api/avatars/{friend.PlayerId}" : null)"
                                              AvatarSizePx="40" />
                             </div>
                             <div class="nn-friends-page__row-actions">
@@ -167,7 +166,6 @@
                                 <div class="nn-friends-page__row-who">
                                     <PlayerBadge PlayerId="@req.FromPlayerId"
                                                  DisplayName="@(sender?.DisplayName ?? "Unknown")"
-                                                 AvatarUrl="@(sender?.Avatar is not null ? $"/api/avatars/{req.FromPlayerId}" : null)"
                                                  AvatarSizePx="40" />
                                     @if (!string.IsNullOrWhiteSpace(req.Message))
                                     {
@@ -217,7 +215,6 @@
                                 <div class="nn-friends-page__row-who">
                                     <PlayerBadge PlayerId="@req.ToPlayerId"
                                                  DisplayName="@(recipient?.DisplayName ?? "Unknown")"
-                                                 AvatarUrl="@(recipient?.Avatar is not null ? $"/api/avatars/{req.ToPlayerId}" : null)"
                                                  AvatarSizePx="40" />
                                 </div>
                                 <div class="nn-friends-page__row-actions">
@@ -278,7 +275,6 @@
                                     <div class="nn-friends-page__row-who">
                                         <PlayerBadge PlayerId="@hit.PlayerId"
                                                      DisplayName="@hit.DisplayName"
-                                                     AvatarUrl="@(hit.Avatar is not null ? $"/api/avatars/{hit.PlayerId}" : null)"
                                                      AvatarSizePx="40" />
                                         <FriendshipStateChip State="rel" />
                                     </div>

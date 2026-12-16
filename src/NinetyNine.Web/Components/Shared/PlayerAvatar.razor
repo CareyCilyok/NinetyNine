@@ -1,18 +1,21 @@
 @using Microsoft.Extensions.Caching.Memory
 @using NinetyNine.Web.Auth
-@inject IPlayerRepository PlayerRepository
+@inject IPlayerService PlayerService
 @inject IMemoryCache Cache
 
 @* A player's picture, from their id. Use this anywhere a person is named. It
    sits next to their name, so a screen reader is not told twice. Guests and
-   the ghost have no account and get their initials. Whether this viewer may
-   see the picture is the endpoint's decision, not this component's. *@
+   the ghost have no account and get their initials. A picture this
+   viewer may not see looks the same as none: the page must not give away that
+   it exists. The endpoint checks again before it sends one. *@
 <AvatarImage AvatarUrl="@_url" DisplayName="@Name" SizePx="@SizePx" Decorative />
 
 @code {
     [Parameter, EditorRequired] public Guid? PlayerId { get; set; }
     [Parameter, EditorRequired] public string Name { get; set; } = "";
     [Parameter] public int SizePx { get; set; } = 32;
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
     private Guid? _loaded;
     private string? _url;
@@ -21,15 +24,18 @@
     {
         if (_loaded == PlayerId) return;
         _loaded = PlayerId;
-        _url = PlayerId is { } id ? await UrlAsync(id) : null;
+        _url = PlayerId is { } id ? await UrlAsync(id, await ViewerAsync()) : null;
     }
 
-    // Lists name the same people over and over. The key changes with the
-    // picture, so a new one shows at once; an upload also clears this.
-    private Task<string?> UrlAsync(Guid id) => Cache.GetOrCreateAsync(AvatarEndpoint.CacheKey(id), async entry =>
+    private async Task<Guid?> ViewerAsync() =>
+        AuthState is not null && Guid.TryParse((await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value, out var id) ? id : null;
+
+    // Lists name the same people over and over. The answer belongs to one
+    // viewer, so the viewer is part of the key.
+    private Task<string?> UrlAsync(Guid id, Guid? viewer) => Cache.GetOrCreateAsync(AvatarEndpoint.CacheKey(id, viewer), async entry =>
     {
         entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
-        return (await PlayerRepository.GetByIdAsync(id)) is { RetiredAt: null, Avatar.StorageKey: { Length: > 0 } key }
+        return (await PlayerService.GetProfileForViewerAsync(id, viewer)) is { IsRetired: false, Avatar.StorageKey: { Length: > 0 } key }
             ? $"/api/avatars/{id}?v={Uri.EscapeDataString(key)}"
             : null;
     });

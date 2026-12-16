@@ -58,8 +58,8 @@ public static class AvatarEndpoint
     /// <summary>The smallest size that covers <paramref name="px"/> pixels, or the stored one.</summary>
     public static int SizeFor(int px) => Sizes.FirstOrDefault(s => s >= px, AvatarService.MaxDimensionPx);
 
-    /// <summary>Where <c>PlayerAvatar</c> remembers a player's picture address.</summary>
-    public static string CacheKey(Guid playerId) => $"avatar-url:{playerId:N}";
+    /// <summary>Where <c>PlayerAvatar</c> remembers what one viewer may see of a player's picture.</summary>
+    public static string CacheKey(Guid playerId, Guid? viewerId) => $"avatar-url:{playerId:N}:{viewerId:N}";
 
     public static void Map(WebApplication app)
     {
@@ -178,7 +178,7 @@ public static class AvatarEndpoint
                     "Avatar upload rejected for player {PlayerId}: {ErrorCode}", playerId, result.ErrorCode);
             }
 
-            cache.Remove(CacheKey(playerId));
+            cache.Remove(CacheKey(playerId, playerId));
             return Back(result.Success ? Status.Updated : ToStatus(result.ErrorCode));
         })
         .RequireAuthorization()
@@ -205,7 +205,7 @@ public static class AvatarEndpoint
             }
 
             await playerService.RemoveAvatarAsync(playerId, ct);
-            cache.Remove(CacheKey(playerId));
+            cache.Remove(CacheKey(playerId, playerId));
             return Back(Status.Removed);
         })
         .RequireAuthorization()

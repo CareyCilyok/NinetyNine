@@ -298,6 +298,5 @@ public sealed record CommunityUpdate(
 public sealed record CommunityMemberView(
     Guid PlayerId,
     string DisplayName,
-    string? AvatarUrl,
     CommunityRole Role,
     DateTime? JoinedAt);
