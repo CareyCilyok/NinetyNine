@@ -33,6 +33,7 @@ public static class NinetyNineIndexes
         await EnsureGameIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsureRackIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsurePlaySessionIndexes(context, cancellationToken).ConfigureAwait(false);
+        await EnsureCommunityMessageIndexes(context, cancellationToken).ConfigureAwait(false);
 
         // Friends + Communities — plan Sprint 0 S0.3 (15 indexes) + Sprint 2 S2.1 (5 more)
         await EnsureFriendshipIndexes(context, cancellationToken).ConfigureAwait(false);
@@ -388,6 +389,20 @@ public static class NinetyNineIndexes
                     .Descending(s => s.StartedAt),
                 new CreateIndexOptions { Name = "idx_play_sessions_player_startedAt" }),
             cancellationToken: cancellationToken);
+
+    /// <summary>A board newest first, and one author's recent messages for the hourly limit.</summary>
+    private static Task EnsureCommunityMessageIndexes(INinetyNineDbContext context, CancellationToken cancellationToken) =>
+        context.CommunityMessages.Indexes.CreateManyAsync(
+        [
+            new(Builders<CommunityMessage>.IndexKeys
+                    .Ascending(m => m.CommunityId)
+                    .Descending(m => m.PostedAt),
+                new CreateIndexOptions { Name = "idx_community_messages_community_postedAt" }),
+            new(Builders<CommunityMessage>.IndexKeys
+                    .Ascending(m => m.AuthorId)
+                    .Descending(m => m.PostedAt),
+                new CreateIndexOptions { Name = "idx_community_messages_author_postedAt" }),
+        ], cancellationToken);
 
     // ── Sprint 9 S9.1 indexes ──────────────────────────────────────
 

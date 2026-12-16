@@ -37,7 +37,8 @@ public class VenueServiceAffiliationTests(MongoFixture fixture)
         var delivery = new ConsoleNotificationDeliveryService(NullLogger<ConsoleNotificationDeliveryService>.Instance);
         var notifSvc = new NotificationService(notifications, players, delivery, NullLogger<NotificationService>.Instance);
         var communityService = new CommunityService(
-            communities, members, invites, joins, players, venues, xfers, notifSvc,
+            communities, members, invites, joins, players, venues, xfers,
+            new CommunityMessageRepository(ctx), notifSvc,
             NullLogger<CommunityService>.Instance);
 
         return (venueService, players, venues, communityService);

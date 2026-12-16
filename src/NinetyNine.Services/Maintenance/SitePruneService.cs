@@ -349,6 +349,8 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
         await db.FriendRequests.DeleteManyAsync(r => ids.Contains(r.FromPlayerId) || ids.Contains(r.ToPlayerId), ct);
         await db.CommunityMembers.DeleteManyAsync(
             m => ids.Contains(m.PlayerId) || communityIds.Contains(m.CommunityId), ct);
+        await db.CommunityMessages.DeleteManyAsync(
+            m => ids.Contains(m.AuthorId) || communityIds.Contains(m.CommunityId), ct);
         await db.CommunityInvitations.DeleteManyAsync(
             i => ids.Contains(i.InvitedPlayerId) || ids.Contains(i.InvitedByPlayerId) || communityIds.Contains(i.CommunityId), ct);
         await db.CommunityJoinRequests.DeleteManyAsync(

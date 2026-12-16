@@ -263,15 +263,15 @@
 
     // ── Save form model ─────────────────────────────────────────────────
     [SupplyParameterFromForm(FormName = "save-venue")]
-    private SaveVenueModel _saveModel { get; set; } = new();
+    private SaveVenueModel _saveModel { get; set => field = value ?? new(); } = new();
 
     // ── Delete form model ───────────────────────────────────────────────
     [SupplyParameterFromForm(FormName = "delete-venue")]
-    private DeleteVenueModel _deleteModel { get; set; } = new();
+    private DeleteVenueModel _deleteModel { get; set => field = value ?? new(); } = new();
 
     // ── Community affiliation form model ────────────────────────────────
     [SupplyParameterFromForm(FormName = "set-venue-affiliation")]
-    private AffiliationModel _affiliationModel { get; set; } = new();
+    private AffiliationModel _affiliationModel { get; set => field = value ?? new(); } = new();
 
     // ── Page state ──────────────────────────────────────────────────────
     private bool _isNew;

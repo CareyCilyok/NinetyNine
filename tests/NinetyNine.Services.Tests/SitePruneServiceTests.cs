@@ -41,6 +41,7 @@ public class SitePruneServiceTests(MongoFixture fixture)
         new MatchRepository(ctx, NullLogger<MatchRepository>.Instance),
         new FeedbackRepository(ctx, NullLogger<FeedbackRepository>.Instance),
         new FeedbackNoteRepository(ctx),
+        new CommunityMessageRepository(ctx),
         NullLogger<DataSeeder>.Instance,
         new PasswordHasher<Player>());
 
@@ -152,6 +153,7 @@ public class SitePruneServiceTests(MongoFixture fixture)
         names.Should().NotContain(n => SiteMaintenanceService.Classify(n) == AccountKind.Mock);
         (await Count(ctx.Games)).Should().Be(0);
         (await Count(ctx.Matches)).Should().Be(0);
+        (await Count(ctx.CommunityMessages)).Should().Be(0);
         (await Count(ctx.Communities)).Should().Be(2);
     }
 

@@ -40,6 +40,9 @@ public interface ICommunityMemberRepository
     /// <summary>Removes a membership. Idempotent.</summary>
     Task RemoveAsync(Guid communityId, Guid playerId, CancellationToken ct = default);
 
+    /// <summary>Notes when a member last read the message board.</summary>
+    Task MarkMessagesReadAsync(Guid communityId, Guid playerId, DateTime at, CancellationToken ct = default);
+
     /// <summary>Number of members currently in a community.</summary>
     Task<long> CountMembersAsync(Guid communityId, CancellationToken ct = default);
 

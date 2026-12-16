@@ -20,6 +20,7 @@ public sealed class CommunityService(
     IPlayerRepository players,
     IVenueRepository venues,
     IOwnershipTransferRepository transfers,
+    ICommunityMessageRepository messages,
     INotificationService notificationService,
     ILogger<CommunityService> logger) : ICommunityService
 {
@@ -201,6 +202,7 @@ public sealed class CommunityService(
         // the community is gone.
         await members.RemoveAllFromCommunityAsync(communityId, ct);
         await venues.ClearCommunityAffiliationsAsync(communityId, ct);
+        await messages.DeleteByCommunityAsync(communityId, ct);
         await communities.DeleteAsync(communityId, ct);
 
         logger.LogInformation("Deleted community {CommunityId}", communityId);

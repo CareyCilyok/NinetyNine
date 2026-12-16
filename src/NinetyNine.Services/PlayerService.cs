@@ -23,6 +23,7 @@ public sealed partial class PlayerService(
     IPlayerBlockRepository playerBlockRepository,
     IPlaySessionRepository playSessionRepository,
     IRackRepository rackRepository,
+    ICommunityMessageRepository communityMessageRepository,
     IConfiguration configuration,
     ILogger<PlayerService> logger)
     : IPlayerService
@@ -393,6 +394,9 @@ public sealed partial class PlayerService(
             if (block is not null)
                 await playerBlockRepository.DeleteAsync(block.BlockId, ct);
         }
+
+        // Cascade: remove what they wrote on community boards.
+        await communityMessageRepository.DeleteByAuthorAsync(playerId, ct);
 
         // Cascade: remove solo sessions and those against guests. One shared
         // with another account is that player's record too, like a game.

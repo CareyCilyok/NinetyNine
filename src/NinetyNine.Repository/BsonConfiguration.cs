@@ -61,6 +61,7 @@ public static class BsonConfiguration
         RegisterFriendRequestClassMap();
         RegisterCommunityClassMap();
         RegisterCommunityMembershipClassMap();
+        RegisterCommunityMessageClassMap();
         RegisterCommunityInvitationClassMap();
         RegisterCommunityJoinRequestClassMap();
 
@@ -377,6 +378,20 @@ public static class BsonConfiguration
             cm.GetMemberMap(m => m.InvitedByPlayerId)
               .SetSerializer(new NullableSerializer<Guid>(
                   new GuidSerializer(BsonType.String)));
+        });
+    }
+
+    private static void RegisterCommunityMessageClassMap()
+    {
+        if (BsonClassMap.IsClassMapRegistered(typeof(CommunityMessage))) return;
+
+        BsonClassMap.RegisterClassMap<CommunityMessage>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIdMember(cm.GetMemberMap(m => m.MessageId));
+            cm.GetMemberMap(m => m.MessageId).SetSerializer(new GuidSerializer(BsonType.String));
+            cm.GetMemberMap(m => m.CommunityId).SetSerializer(new GuidSerializer(BsonType.String));
+            cm.GetMemberMap(m => m.AuthorId).SetSerializer(new GuidSerializer(BsonType.String));
         });
     }
 

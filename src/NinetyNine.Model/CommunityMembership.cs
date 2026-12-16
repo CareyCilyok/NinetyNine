@@ -33,6 +33,9 @@ public class CommunityMembership
     /// community-creation time.
     /// </summary>
     public Guid? InvitedByPlayerId { get; set; }
+
+    /// <summary>When this member last opened the message board, or null if never.</summary>
+    public DateTime? MessagesReadAt { get; set; }
 }
 
 /// <summary>

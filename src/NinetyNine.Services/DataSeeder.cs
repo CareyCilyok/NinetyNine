@@ -26,6 +26,7 @@ public sealed partial class DataSeeder(
     IMatchRepository matchRepository,
     IFeedbackRepository feedbackRepository,
     IFeedbackNoteRepository feedbackNoteRepository,
+    ICommunityMessageRepository communityMessageRepository,
     ILogger<DataSeeder> logger,
     IPasswordHasher<Player> passwordHasher) : IDataSeeder
 {
@@ -254,6 +255,9 @@ public sealed partial class DataSeeder(
         var communityChange = await ReconcileSeededCommunityAsync(ct, globalId);
         var (mockCommunitiesCreated, mockCommunityMembersAdded) =
             await ReconcileMockCommunitiesAsync(ct, globalId);
+        var mockMessagesAdded = await ReconcileMockMessagesAsync(ct);
+        if (mockMessagesAdded > 0)
+            logger.LogInformation("Seeded {Count} mock community message(s)", mockMessagesAdded);
 
         // Backfill any orphan community whose ParentCommunityId is still
         // null (legacy upgrade path: pre-v0.8.0 docs had no parent at all).

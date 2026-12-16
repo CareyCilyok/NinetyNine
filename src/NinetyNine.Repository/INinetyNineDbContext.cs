@@ -46,6 +46,9 @@ public interface INinetyNineDbContext
     /// <summary>Matches and solo play on shared racks. NinetyNine games are not here.</summary>
     IMongoCollection<PlaySession> PlaySessions { get; }
 
+    /// <summary>Messages on community boards.</summary>
+    IMongoCollection<CommunityMessage> CommunityMessages { get; }
+
     /// <summary>Feedback items players have flagged (collection <c>feedback_items</c>).</summary>
     IMongoCollection<FeedbackItem> FeedbackItems { get; }
 

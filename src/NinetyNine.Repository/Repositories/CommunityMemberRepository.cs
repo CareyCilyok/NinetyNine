@@ -86,4 +86,10 @@ public sealed class CommunityMemberRepository(
                 result.DeletedCount, communityId);
         return result.DeletedCount;
     }
+
+    public Task MarkMessagesReadAsync(Guid communityId, Guid playerId, DateTime at, CancellationToken ct = default) =>
+        _collection.UpdateOneAsync(
+            m => m.CommunityId == communityId && m.PlayerId == playerId,
+            Builders<CommunityMembership>.Update.Set(m => m.MessagesReadAt, at),
+            cancellationToken: ct);
 }

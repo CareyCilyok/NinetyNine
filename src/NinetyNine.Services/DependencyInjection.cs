@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IMatchService, MatchService>();
         services.AddScoped<IPlaySessionService, PlaySessionService>();
         services.AddScoped<ISweatService, SweatService>();
+        services.AddScoped<ICommunityMessageService, CommunityMessageService>();
 
         return services;
     }

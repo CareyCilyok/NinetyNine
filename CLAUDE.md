@@ -311,6 +311,10 @@ and the sidebar host). See the `blazor_form_patterns` memory file: `[SupplyParam
 is for flat-scalar models in static SSR; a model with nested `List<T>` properties binds to `null`
 on the initial GET and needs `InteractiveServer` with a plain field instead.
 
+**A page with more than one form** must declare each model as
+`{ get; set => field = value ?? new(); } = new();`. A post sets the models of the forms that were not
+sent to null, and an `EditForm` with a null model is a 500 (DEF-035). `FormBindingTests` checks it.
+
 ### Service results
 
 Services return `ServiceResult` / `ServiceResult<T>` records carrying a stable PascalCase
@@ -365,6 +369,15 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
   A new way to save a score needs nothing extra; a second server would need a backplane.
 - A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
 - The shooter sees "2 on the rail" and nothing else. No pop-ups and no messages during play.
+
+### Community message boards
+
+Members post and read on the community's page (`Shared/CommunityBoard.razor`); new messages show on
+the home page. `ICommunityMessageService` enforces it all: members only, even in a public community;
+authors delete their own messages, the owner or an admin any; 20 an hour; blocked players hidden both
+ways. Text is plain text, cleaned by `FeedbackService.Clean` and never rendered as markup or links.
+`CommunityMembership.MessagesReadAt` is the read marker. Deleting an account or a community deletes
+its messages. No notifications are sent.
 
 ### Home
 
@@ -566,7 +579,7 @@ Last tag is **v0.12.0**. Everything below has shipped. Deferred work — includi
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
 `ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`, `feedback_items`,
 `feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions` (both empty until the
-next game ships), and the GridFS bucket `feedback_files`.
+next game ships), `community_messages`, and the GridFS bucket `feedback_files`.
 
 **Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
 venues plus the named friends-and-family accounts in `IDataSeeder.BetaTesterDisplayNames`, no
@@ -587,7 +600,7 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-034. Open: **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-035. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`) and **DEF-021** (player emails in production logs), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden) and the open part of **DEF-029** (the match detail page
 is readable by any signed-in player). The UX review backlog is in

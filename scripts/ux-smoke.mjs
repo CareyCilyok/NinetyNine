@@ -468,6 +468,8 @@ async function main() {
   }
 
   await sweatChecks(cdp);
+  await formChecks(cdp);
+  await boardChecks(cdp);
   ws.close();
 }
 
@@ -489,6 +491,73 @@ async function secondBrowser() {
   await page.send("Page.enable");
   await page.send("Runtime.enable");
   return page;
+}
+
+/** Pages with several forms: a post must not trip over the forms it did not send. */
+async function formChecks(page) {
+  const submit = (selector, value) => page.eval(`(() => {
+    const box = document.querySelector('${selector}');
+    if (!box) return false;
+    box.value = '${value}';
+    box.form.querySelector('button[type=submit]').click();
+    return true;
+  })()`);
+  const says = (pattern) => page.waitFor(() => page.eval(`${pattern}.test(document.querySelector('main')?.innerText ?? '')`), 10000);
+
+  await page.goto(`${BASE}/friends?tab=find`);
+  await submit("#search-query", "rookie_brad");
+  check("friends: searching for a player finds them", await says(/rookie_brad/));
+
+  await page.goto(`${BASE}/communities`);
+  const url = await page.eval(`[...document.querySelectorAll('a[href*="communities/"]')].find(a => /Pocket Sports/.test(a.textContent))?.getAttribute('href')`);
+  await page.goto(new URL(url, `${BASE}/`).href);
+  await submit("#invite-display-name", "nobody_by_this_name");
+  check("community: inviting answers instead of failing", await says(/no player|not found|No such/i),
+        (await page.eval(`document.body.innerText`)).slice(0, 120));
+}
+
+/** Two members of a community, one board. */
+async function boardChecks(writer) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  await writer.goto(`${BASE}/communities`);
+  const url = await writer.eval(`[...document.querySelectorAll('a[href*="communities/"]')].find(a => /Pocket Sports/.test(a.textContent))?.getAttribute('href')`);
+  if (!url) { check("board: Pocket Sports is listed", false); return; }
+  const path = new URL(url, `${BASE}/`).pathname;
+  const list = (page) => page.eval(`document.querySelector('.nn-board-messages__list')?.innerText ?? ''`);
+
+  // Markup has to come out as the characters that were typed.
+  const text = `smoke ${Date.now()} <b>not bold</b>`;
+  await writer.goto(`${BASE}${path}`);
+  await writer.eval(`(() => {
+    const box = document.querySelector('#message-body');
+    box.value = ${JSON.stringify(text)};
+    box.form.querySelector('button').click();
+  })()`);
+  check("board: a message is posted and shown as typed",
+        await writer.waitFor(async () => (await list(writer)).includes(text), 10000), await list(writer));
+  check("board: markup in a message is never rendered",
+        await writer.eval(`!document.querySelector('.nn-board-messages__list b')`));
+
+  const reader = await secondBrowser();
+  await reader.goto(`${BASE}/mock/signin-as?displayName=${FRIEND}&returnUrl=/`);
+  check("home: a new message shows for the other member",
+        await reader.waitFor(() => reader.eval(`document.querySelector('.nn-mine')?.innerText.includes(${JSON.stringify(text)})`), 10000));
+  await reader.goto(`${BASE}${path}`);
+  check("board: the other member reads it, and cannot delete it",
+        (await list(reader)).includes(text)
+        && await reader.eval(`![...document.querySelectorAll('.nn-board-messages__list li')].find(li => li.innerText.includes(${JSON.stringify(text)})).querySelector('button')`));
+  await reader.goto(`${BASE}/`);
+  check("home: once read, it is not new any more",
+        await reader.eval(`!document.querySelector('.nn-mine').innerText.includes(${JSON.stringify(text)})`));
+
+  const stranger = await secondBrowser();
+  await stranger.goto(`${BASE}/mock/signin-as?displayName=rookie_brad&returnUrl=${path}`);
+  check("board: someone who is not a member does not see it",
+        await stranger.eval(`!document.body.innerText.includes(${JSON.stringify(text)})`));
+
+  await writer.eval(`[...document.querySelectorAll('.nn-board-messages__list li')].find(li => li.innerText.includes(${JSON.stringify(text)})).querySelector('button').click()`);
+  check("board: the author can delete it",
+        await writer.waitFor(async () => !(await list(writer)).includes(text), 10000));
 }
 
 /** One player scores; a friend in another browser sweats it. */

@@ -1108,3 +1108,22 @@ player's card in place of the single score strip.
 Not done: sequential (race-to / best-of) matches are still hidden (DEF-030); the match
 detail page and `Games/Details` still use the old `ScoreCardGrid` components; on a laptop
 the board shows one expanded card at a time, not all of them.
+
+---
+
+## DEF-035 — Pages with several forms answered some or all posts with a 500
+
+**Status:** Fixed 2026-12-15.
+**Severity:** High. Finding a friend, inviting a player to a community and changing a member's role
+all failed on the live site.
+
+**Cause.** A post fills in only the form that was sent. The framework then sets every other
+`[SupplyParameterFromForm]` property on the page to null, over its `= new()` initializer. An
+`EditForm` given a null model throws, so the response to the post failed.
+
+**Why nothing caught it.** Component tests render but do not post, and the browser smoke test posted
+none of these forms.
+
+**Fix.** Those properties are now `{ get; set => field = value ?? new(); } = new();`.
+`FormBindingTests` fails for any component with two or more form models that does not do this, and
+`ux-smoke.mjs` searches for a friend, invites to a community and posts a message.

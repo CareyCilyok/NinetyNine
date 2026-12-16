@@ -123,10 +123,10 @@ else
     [Parameter] public Guid MatchId { get; set; }
 
     [SupplyParameterFromForm]
-    private EmptyModel _dismissModel { get; set; } = new();
+    private EmptyModel _dismissModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm(FormName = "abandon-match")]
-    private EmptyModel _abandonModel { get; set; } = new();
+    private EmptyModel _abandonModel { get; set => field = value ?? new(); } = new();
 
     private MatchDetail? _detail;
     private Game? _currentGame;

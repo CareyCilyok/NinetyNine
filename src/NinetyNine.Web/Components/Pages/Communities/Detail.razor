@@ -107,6 +107,11 @@
                 </div>
             </header>
 
+            @if (_isMember && _viewerId is { } reader)
+            {
+                <CommunityBoard CommunityId="CommunityId" CommunityName="@_community!.Name" ViewerId="reader" />
+            }
+
             @* ── Owner/Admin: pending join requests ────────────────── *@
             @if (_isOwnerOrAdmin && _pendingJoinRequests.Count > 0)
             {
@@ -366,25 +371,25 @@
     public string? Flash { get; set; }
 
     [SupplyParameterFromForm]
-    private EmptyModel _joinModel { get; set; } = new();
+    private EmptyModel _joinModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm]
-    private EmptyModel _leaveModel { get; set; } = new();
+    private EmptyModel _leaveModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm(FormName = "invite-to-community")]
-    private InviteModel _inviteModel { get; set; } = new();
+    private InviteModel _inviteModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm]
-    private RequestIdModel _requestIdModel { get; set; } = new();
+    private RequestIdModel _requestIdModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm]
-    private RoleChangeModel _roleChangeModel { get; set; } = new();
+    private RoleChangeModel _roleChangeModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm(FormName = "initiate-transfer")]
-    private TransferModel _transferModel { get; set; } = new();
+    private TransferModel _transferModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm]
-    private TransferResponseModel _transferResponseModel { get; set; } = new();
+    private TransferResponseModel _transferResponseModel { get; set => field = value ?? new(); } = new();
 
     private Guid? _viewerId;
     private Community? _community;

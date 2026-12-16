@@ -83,6 +83,9 @@ public sealed class NinetyNineDbContext : INinetyNineDbContext
     public IMongoCollection<PlaySession> PlaySessions =>
         _database.GetCollection<PlaySession>("play_sessions");
 
+    public IMongoCollection<CommunityMessage> CommunityMessages =>
+        _database.GetCollection<CommunityMessage>("community_messages");
+
     public IMongoCollection<FeedbackItem> FeedbackItems =>
         _database.GetCollection<FeedbackItem>("feedback_items");
 

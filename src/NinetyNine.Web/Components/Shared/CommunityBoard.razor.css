@@ -1,0 +1,69 @@
+.nn-board-messages {
+    margin-bottom: var(--nn-space-6);
+    scroll-margin-top: var(--nn-space-6);
+}
+
+.nn-board-messages h2 {
+    margin: 0 0 var(--nn-space-3);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-board-messages ::deep .nn-board-messages__write {
+    display: grid;
+    gap: var(--nn-space-2);
+    justify-items: start;
+    margin-bottom: var(--nn-space-5);
+}
+
+.nn-board-messages__empty {
+    color: var(--nn-text-secondary);
+}
+
+.nn-board-messages__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-board-messages__list li {
+    padding: var(--nn-space-3) 0;
+    border-top: 1px solid var(--nn-border-subtle);
+}
+
+.nn-board-messages__by,
+.nn-board-messages__body {
+    margin: 0;
+}
+
+.nn-board-messages__by {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--nn-space-1) var(--nn-space-3);
+    align-items: baseline;
+    font-weight: 600;
+}
+
+.nn-board-messages__by time {
+    font-size: var(--nn-text-sm);
+    font-weight: 400;
+    color: var(--nn-text-secondary);
+}
+
+.nn-board-messages__body {
+    margin-top: var(--nn-space-1);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--nn-text-primary);
+}
+
+.nn-board-messages ::deep .nn-board-messages__delete {
+    min-height: var(--nn-touch-target);
+}
+
+.nn-board-messages__more {
+    display: flex;
+    gap: var(--nn-space-4);
+    margin: var(--nn-space-3) 0 0;
+}

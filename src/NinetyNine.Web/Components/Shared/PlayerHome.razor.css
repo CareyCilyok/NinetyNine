@@ -118,3 +118,12 @@
     font-family: var(--nn-font-mono);
     font-weight: 700;
 }
+
+.nn-mine__list--messages p {
+    margin: 0 0 var(--nn-space-3);
+    overflow-wrap: anywhere;
+}
+
+.nn-mine__list--messages .nn-mine__when {
+    margin-left: var(--nn-space-3);
+}

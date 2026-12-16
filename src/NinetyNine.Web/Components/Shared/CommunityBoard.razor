@@ -1,0 +1,105 @@
+@inject ICommunityMessageService MessageService
+@inject NavigationManager Navigation
+
+@* A community's message board, for its members. Static, with plain form
+   posts. What people write is only ever shown as text. *@
+<section class="nn-board-messages" id="messages" aria-labelledby="nn-board-messages-title">
+    <h2 id="nn-board-messages-title">Messages</h2>
+
+    @if (_error is not null)
+    {
+        <div class="alert alert-danger" role="alert">@_error</div>
+    }
+
+    @if (Before is null)
+    {
+        <EditForm Model="_form" FormName="post-message" OnValidSubmit="PostAsync" class="nn-board-messages__write">
+            <label class="form-label" for="message-body">Write to @CommunityName</label>
+            <InputTextArea id="message-body" class="form-control" rows="3"
+                           maxlength="@CommunityMessage.MaxBodyLength" @bind-Value="_form.Body" />
+            <button type="submit" class="btn btn-primary">Post</button>
+        </EditForm>
+    }
+
+    @if (_page is { Messages.Count: 0 })
+    {
+        <p class="nn-board-messages__empty">
+            @(Before is null ? "Nobody has posted yet. Go first." : "No older messages.")
+        </p>
+    }
+    else if (_page is not null)
+    {
+        <ol class="nn-board-messages__list">
+            @foreach (var view in _page.Messages)
+            {
+                <li @key="view.Message.MessageId">
+                    <p class="nn-board-messages__by">
+                        <a href="players/@view.Message.AuthorId">@view.AuthorName</a>
+                        <time datetime="@view.Message.PostedAt.ToString("O")">@view.Message.PostedAt.ToString("MMM d, HH:mm") UTC</time>
+                    </p>
+                    <p class="nn-board-messages__body">@view.Message.Body</p>
+                    @if (view.CanDelete)
+                    {
+                        <EditForm Model="_delete" FormName="@($"delete-message-{view.Message.MessageId}")" OnValidSubmit="DeleteAsync">
+                            <input type="hidden" name="_delete.MessageId" value="@view.Message.MessageId" />
+                            <button type="submit" class="btn btn-ghost btn-sm nn-board-messages__delete"
+                                    aria-label="Delete @view.AuthorName's message">Delete</button>
+                        </EditForm>
+                    }
+                </li>
+            }
+        </ol>
+    }
+
+    <p class="nn-board-messages__more">
+        @if (Before is not null)
+        {
+            <a href="communities/@CommunityId#messages">Newest messages</a>
+        }
+        @if (_page?.OlderThan is { } older)
+        {
+            <a href="communities/@CommunityId?before=@older.Ticks#messages">Older messages</a>
+        }
+    </p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid CommunityId { get; set; }
+    [Parameter, EditorRequired] public string CommunityName { get; set; } = "";
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    [SupplyParameterFromQuery] public long? Before { get; set; }
+    // A post fills in only its own form; the framework sets the others to null.
+    [SupplyParameterFromForm(FormName = "post-message")] private PostForm _form { get; set => field = value ?? new(); } = new();
+    [SupplyParameterFromForm] private DeleteForm _delete { get; set => field = value ?? new(); } = new();
+
+    private sealed class PostForm { public string? Body { get; set; } }
+    private sealed class DeleteForm { public Guid MessageId { get; set; } }
+
+    private BoardPage? _page;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // A made-up value in the address is the same as none.
+        DateTime? before = Before is { } ticks && ticks > 0 && ticks <= DateTime.MaxValue.Ticks
+            ? new DateTime(ticks, DateTimeKind.Utc)
+            : null;
+        _page = (await MessageService.GetPageAsync(ViewerId, CommunityId, before)).Value;
+        if (before is null) await MessageService.MarkReadAsync(ViewerId, CommunityId);
+    }
+
+    private async Task PostAsync()
+    {
+        var result = await MessageService.PostAsync(ViewerId, CommunityId, _form.Body);
+        if (result.Success) Navigation.NavigateTo($"/communities/{CommunityId}#messages");
+        else _error = result.ErrorMessage;
+    }
+
+    private async Task DeleteAsync()
+    {
+        var result = await MessageService.DeleteAsync(ViewerId, CommunityId, _delete.MessageId);
+        if (result.Success) Navigation.NavigateTo($"/communities/{CommunityId}#messages");
+        else _error = result.ErrorMessage;
+    }
+}

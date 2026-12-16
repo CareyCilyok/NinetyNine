@@ -301,10 +301,10 @@
 
 @code {
     [SupplyParameterFromForm(FormName = "edit-profile")]
-    private EditProfileModel _model { get; set; } = new();
+    private EditProfileModel _model { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm(FormName = "dismiss-migration-banner")]
-    private EmptyModel _dismissModel { get; set; } = new();
+    private EmptyModel _dismissModel { get; set => field = value ?? new(); } = new();
 
     /// <summary>Outcome of an avatar POST, set by AvatarEndpoint's redirect.</summary>
     [SupplyParameterFromQuery(Name = "avatar")]

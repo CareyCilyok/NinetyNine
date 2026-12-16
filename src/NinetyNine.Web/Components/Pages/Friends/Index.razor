@@ -328,19 +328,19 @@
     public string? Flash { get; set; }
 
     [SupplyParameterFromForm(FormName = "find-friends")]
-    private SearchModel _searchModel { get; set; } = new();
+    private SearchModel _searchModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm]
-    private TargetPlayerIdModel _sendModel { get; set; } = new();
+    private TargetPlayerIdModel _sendModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm]
-    private RequestIdModel _requestIdModel { get; set; } = new();
+    private RequestIdModel _requestIdModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm]
-    private TargetPlayerIdModel _removeModel { get; set; } = new();
+    private TargetPlayerIdModel _removeModel { get; set => field = value ?? new(); } = new();
 
     [SupplyParameterFromForm]
-    private InvitationIdModel _invitationIdModel { get; set; } = new();
+    private InvitationIdModel _invitationIdModel { get; set => field = value ?? new(); } = new();
 
     private Guid? _viewerId;
     private List<Player> _friends = [];

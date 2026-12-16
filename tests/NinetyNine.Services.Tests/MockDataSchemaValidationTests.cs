@@ -39,6 +39,7 @@ public class MockDataSchemaValidationTests
     [InlineData("mock-games")]
     [InlineData("mock-matches")]
     [InlineData("mock-feedback")]
+    [InlineData("mock-messages")]
     public void DataFile_ValidatesAgainstSchema(string baseName)
     {
         var (dataPath, schemaPath) = LocateSeedDataPaths(baseName);
@@ -58,6 +59,24 @@ public class MockDataSchemaValidationTests
                 CollectErrors(result));
             Assert.Fail(
                 $"{baseName}.json failed schema validation against {baseName}.schema.json:\n  - {errors}");
+        }
+    }
+
+    [Fact]
+    public void MessagesSnapshot_IsByMembersOfEachCommunity()
+    {
+        using var messages = JsonDocument.Parse(File.ReadAllText(LocateSeedDataPaths("mock-messages").Item1));
+        using var communities = JsonDocument.Parse(File.ReadAllText(LocateSeedDataPaths("mock-communities").Item1));
+        var members = communities.RootElement.GetProperty("communities").EnumerateArray().ToDictionary(
+            c => c.GetProperty("name").GetString()!,
+            c => c.GetProperty("memberDisplayNames").EnumerateArray().Select(m => m.GetString()).ToHashSet());
+
+        foreach (var message in messages.RootElement.GetProperty("messages").EnumerateArray())
+        {
+            members[message.GetProperty("communityName").GetString()!]
+                .Should().Contain(message.GetProperty("authorDisplayName").GetString());
+            var body = message.GetProperty("body").GetString()!;
+            NinetyNine.Services.Feedback.FeedbackService.Clean(body).Should().Be(body, "the board would store it as it is");
         }
     }
 

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mock-messages.schema.json",
+  "title": "Mock Messages",
+  "description": "Mock community messages for the Development seed. Each is posted by a mock player who belongs to that mock community (see mock-communities.json); none is by a real person. Mirrors NinetyNine.Model.CommunityMessage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["messages"],
+  "properties": {
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["communityName", "authorDisplayName", "body", "hoursAgo"],
+        "properties": {
+          "communityName": { "type": "string", "minLength": 1 },
+          "authorDisplayName": { "type": "string", "minLength": 1 },
+          "body": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Plain text." },
+          "hoursAgo": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

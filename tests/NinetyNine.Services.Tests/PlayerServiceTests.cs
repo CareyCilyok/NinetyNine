@@ -29,7 +29,8 @@ public class PlayerServiceTests(MongoFixture fixture)
         return new PlayerService(playerRepo, avatarStore, avatarSvc,
             friends, members, communities, blocks,
             new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance),
-            new RackRepository(ctx, NullLogger<RackRepository>.Instance), config,
+            new RackRepository(ctx, NullLogger<RackRepository>.Instance),
+            new CommunityMessageRepository(ctx), config,
             NullLogger<PlayerService>.Instance);
     }
 

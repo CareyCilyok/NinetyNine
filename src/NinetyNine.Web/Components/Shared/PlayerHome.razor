@@ -5,6 +5,7 @@
 @inject ICommunityService CommunityService
 @inject ICommunityInvitationRepository InvitationRepository
 @inject IPollService PollService
+@inject ICommunityMessageService MessageService
 @inject IVoteRepository VoteRepository
 @inject ILogger<PlayerHome> Logger
 
@@ -74,6 +75,23 @@
             </section>
         }
 
+        @if (_boards.Count > 0)
+        {
+            <section class="nn-mine__card" aria-labelledby="nn-mine-messages">
+                <h2 id="nn-mine-messages">New messages</h2>
+                <ul class="nn-mine__list nn-mine__list--messages">
+                    @foreach (var board in _boards)
+                    {
+                        <li>
+                            <a href="communities/@board.Community.CommunityId#messages">@board.Community.Name</a>
+                            <span class="nn-mine__when">@NewMessages(board.Count)</span>
+                            <p>@board.Latest.AuthorName: @Preview(board.Latest.Message.Body)</p>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
         <section class="nn-mine__card" aria-labelledby="nn-mine-friends">
             <h2 id="nn-mine-friends">Friends&rsquo; latest games</h2>
             @if (_friendGames.Count == 0)
@@ -122,6 +140,7 @@
     private Dictionary<Guid, string> _friends = [];
     private IReadOnlyList<Game> _friendGames = [];
     private readonly List<Waiting> _waiting = [];
+    private IReadOnlyList<UnreadBoard> _boards = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -133,6 +152,7 @@
         await Try(LoadFriendsAsync);
         await Try(LoadRequestsAsync);
         await Try(LoadPollsAsync);
+        await Try(async () => _boards = await MessageService.ListUnreadAsync(ViewerId));
     }
 
     private async Task Try(Func<Task> load)
@@ -185,6 +205,19 @@
                     && await VoteRepository.GetByPollAndPlayerAsync(poll.PollId, ViewerId) is null)
                     _waiting.Add(new($"Vote in {community.Name}: {poll.Title}", $"communities/{community.CommunityId}"));
         }
+    }
+
+    private static string NewMessages(int n) => n switch
+    {
+        1 => "1 new",
+        >= ICommunityMessageService.MaxUnreadCount => $"{ICommunityMessageService.MaxUnreadCount}+ new",
+        _ => $"{n} new",
+    };
+
+    private static string Preview(string body)
+    {
+        var line = body.ReplaceLineEndings(" ");
+        return line.Length <= 120 ? line : line[..119] + "…";
     }
 
     private static string FormLine(PracticeProgress progress) => progress.Trend switch

@@ -40,7 +40,8 @@ public class CommunityServiceTests(MongoFixture fixture)
         var delivery = new ConsoleNotificationDeliveryService(NullLogger<ConsoleNotificationDeliveryService>.Instance);
         var notifSvc = new NotificationService(notifications, players, delivery, NullLogger<NotificationService>.Instance);
         var svc = new CommunityService(
-            communities, members, invites, joins, players, venues, xfers, notifSvc,
+            communities, members, invites, joins, players, venues, xfers,
+            new CommunityMessageRepository(ctx), notifSvc,
             NullLogger<CommunityService>.Instance);
         return (svc, players, venues, members);
     }

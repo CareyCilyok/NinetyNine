@@ -46,9 +46,10 @@ public class MockDataSnapshotRegen
         var (players, communities, games, matches) =
             MockDataExporter.WriteSnapshot(outputDir);
         var feedback = MockDataExporter.WriteFeedbackSnapshot(outputDir);
+        var messages = MockDataExporter.WriteMessagesSnapshot(outputDir);
 
         // Sanity: each file should exist and be non-empty.
-        foreach (var path in new[] { players, communities, games, matches, feedback })
+        foreach (var path in new[] { players, communities, games, matches, feedback, messages })
         {
             File.Exists(path).Should().BeTrue($"{path} should be written");
             new FileInfo(path).Length.Should().BeGreaterThan(100,

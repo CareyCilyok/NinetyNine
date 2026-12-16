@@ -79,6 +79,7 @@ public static class DependencyInjection
         // racks collection stays empty until a non-NinetyNine discipline ships.
         services.AddScoped<IRackRepository, RackRepository>();
         services.AddScoped<IPlaySessionRepository, PlaySessionRepository>();
+        services.AddScoped<ICommunityMessageRepository, CommunityMessageRepository>();
 
         return services;
     }

@@ -30,6 +30,7 @@ public static class MockDataExporter
     private const string GamesFileName = "mock-games.json";
     private const string MatchesFileName = "mock-matches.json";
     private const string FeedbackFileName = "mock-feedback.json";
+    private const string MessagesFileName = "mock-messages.json";
 
     /// <summary>
     /// Writes <c>mock-feedback.json</c> under <paramref name="outputDir"/> from
@@ -65,6 +66,18 @@ public static class MockDataExporter
     }
 
     private sealed record MockFeedbackFile(MockFeedbackRecord[] Feedback);
+
+    /// <summary>Writes the mock community messages. Returns the file's path.</summary>
+    public static string WriteMessagesSnapshot(string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var path = Path.Combine(outputDir, MessagesFileName);
+        File.WriteAllText(path, JsonSerializer.Serialize(
+            new MockMessagesFile(MockDataTemplates.Messages), MockDataSnapshot.JsonOptions));
+        return path;
+    }
+
+    private sealed record MockMessagesFile(MockMessageTemplate[] Messages);
 
     private sealed record MockFeedbackRecord(
         int Ordinal,
@@ -302,6 +315,10 @@ internal sealed record MockCommunityTemplate(
 /// <summary>One note in a mock feedback conversation.</summary>
 internal sealed record MockFeedbackNote(bool FromSubmitter, string Body, bool Internal = false);
 
+/// <summary>A message a mock member posted on a mock community's board.</summary>
+internal sealed record MockMessageTemplate(
+    string CommunityName, string AuthorDisplayName, string Body, int HoursAgo);
+
 /// <summary>
 /// One mock feedback item. The submitter is an index into
 /// <see cref="MockDataTemplates.Amateurs"/>, so mock feedback only ever
@@ -434,6 +451,24 @@ internal static class MockDataTemplates
             "Players who specifically love the P&B 9-frame Ninety-Nine format. Discussion of break strategies, Efren-mode runouts, and scoresheet trivia.",
             ["b_doug", "b_marco", "ap_dom", "a_sarah", "bp_anh",
              "pro_efren", "pro_gorst", "pro_hohmann"]),
+    ];
+
+    /// <summary>
+    /// Messages for the mock communities, each by one of that community's own
+    /// members. None is by a real person.
+    /// </summary>
+    public static readonly MockMessageTemplate[] Messages =
+    [
+        new("Rocket City Pool League", "b_chris", "Tables at Bumpers are booked for Thursday. Doubles first, then singles.", 70),
+        new("Rocket City Pool League", "danny_c", "Can I bring a friend who's never played league?", 66),
+        new("Rocket City Pool League", "b_chris", "Bring them. We'll find them a partner.", 65),
+        new("Rocket City Pool League", "c_marie", "Running ten minutes late tonight.\nStart without me.", 3),
+        new("North AL Aces", "a_sarah", "Who's driving to the tournament on the 20th? I have two seats.", 30),
+        new("North AL Aces", "bp_sam", "I'll take one.", 28),
+        new("99-Ball Devotees", "ap_dom", "First 80 tonight. The break finally held up for all nine.", 20),
+        new("99-Ball Devotees", "b_marco", "Nice. Standard or Efren?", 19),
+        new("99-Ball Devotees", "ap_dom", "Standard. Efren is still beating me up.", 18),
+        new("Mosconi Cup Watch Party", "bp_dale", "Is everyone still good for Saturday?", 8),
     ];
 
     /// <summary>The display name of the mock amateur a feedback template belongs to.</summary>
