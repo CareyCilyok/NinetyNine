@@ -21,6 +21,8 @@ public sealed partial class PlayerService(
     ICommunityMemberRepository communityMemberRepository,
     ICommunityRepository communityRepository,
     IPlayerBlockRepository playerBlockRepository,
+    IPlaySessionRepository playSessionRepository,
+    IRackRepository rackRepository,
     IConfiguration configuration,
     ILogger<PlayerService> logger)
     : IPlayerService
@@ -391,6 +393,11 @@ public sealed partial class PlayerService(
             if (block is not null)
                 await playerBlockRepository.DeleteAsync(block.BlockId, ct);
         }
+
+        // Cascade: remove solo sessions and those against guests. One shared
+        // with another account is that player's record too, like a game.
+        foreach (var sessionId in await playSessionRepository.DeleteUnsharedAsync(playerId, ct))
+            await rackRepository.DeleteBySessionAsync(sessionId, ct);
 
         logger.LogInformation(
             "Account deleted for player {PlayerId} ({DisplayName}). " +

@@ -60,4 +60,12 @@ public sealed class PlaySessionRepository(
         logger.LogInformation("Deleting play session {SessionId}", sessionId);
         await _collection.DeleteOneAsync(s => s.SessionId == sessionId, ct);
     }
+
+    public async Task<IReadOnlyList<Guid>> DeleteUnsharedAsync(Guid playerId, CancellationToken ct = default)
+    {
+        var mine = await _collection.Find(HasSeat(playerId)).ToListAsync(ct);
+        var ids = mine.Where(s => s.PlayerIds.All(id => id == playerId)).Select(s => s.SessionId).ToList();
+        if (ids.Count > 0) await _collection.DeleteManyAsync(s => ids.Contains(s.SessionId), ct);
+        return ids;
+    }
 }

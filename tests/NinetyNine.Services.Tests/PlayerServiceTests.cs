@@ -27,7 +27,9 @@ public class PlayerServiceTests(MongoFixture fixture)
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Security:EmailHashKey"] = "test-key" })
             .Build();
         return new PlayerService(playerRepo, avatarStore, avatarSvc,
-            friends, members, communities, blocks, config,
+            friends, members, communities, blocks,
+            new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance),
+            new RackRepository(ctx, NullLogger<RackRepository>.Instance), config,
             NullLogger<PlayerService>.Instance);
     }
 
@@ -247,5 +249,40 @@ public class PlayerServiceTests(MongoFixture fixture)
         var repo = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
         var updated = await repo.GetByIdAsync(player.PlayerId);
         updated!.Avatar.Should().BeNull("avatar ref should be cleared after removal");
+    }
+
+    [Fact]
+    public async Task ExecuteDelete_RemovesSoloSessions_AndKeepsOnesSharedWithAnotherAccount()
+    {
+        var svc = CreateService(out var ctx);
+        var player = await svc.RegisterAsync("LeavingSoon", "Mock", "mock-sub-sessions");
+        var sessions = new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance);
+        var racks = new RackRepository(ctx, NullLogger<RackRepository>.Instance);
+
+        async Task<PlaySession> Add(Seat opponent)
+        {
+            var session = new PlaySession
+            {
+                Seats = [new Seat { Players = [new SeatPlayer { PlayerId = player.PlayerId }] }, opponent],
+                Parts = [new SessionPart { Discipline = GameDiscipline.NineBall }],
+            };
+            await sessions.CreateAsync(session);
+            await racks.CreateAsync(new Rack { SessionId = session.SessionId, RackNumber = 1 });
+            return session;
+        }
+
+        var ghost = await Add(new Seat { IsGhost = true });
+        var guest = await Add(new Seat { Players = [new SeatPlayer { GuestName = "Sam" }] });
+        var shared = await Add(new Seat { Players = [new SeatPlayer { PlayerId = Guid.NewGuid() }] });
+
+        (await svc.ExecuteDeleteAsync(player.PlayerId)).Success.Should().BeTrue();
+
+        foreach (var gone in new[] { ghost, guest })
+        {
+            (await sessions.GetByIdAsync(gone.SessionId)).Should().BeNull();
+            (await racks.GetBySessionAsync(gone.SessionId)).Should().BeEmpty();
+        }
+        (await sessions.GetByIdAsync(shared.SessionId)).Should().NotBeNull();
+        (await racks.GetBySessionAsync(shared.SessionId)).Should().ContainSingle();
     }
 }

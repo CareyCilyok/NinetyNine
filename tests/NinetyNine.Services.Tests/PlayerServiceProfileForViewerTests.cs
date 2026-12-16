@@ -44,7 +44,9 @@ public class PlayerServiceProfileForViewerTests(MongoFixture fixture)
             .Build();
         var svc = new PlayerService(
             players, avatarStore, avatarSvc,
-            friends, members, communities, blocks, config,
+            friends, members, communities, blocks,
+            new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance),
+            new RackRepository(ctx, NullLogger<RackRepository>.Instance), config,
             NullLogger<PlayerService>.Instance);
 
         return (svc, players, friends, members, communities);

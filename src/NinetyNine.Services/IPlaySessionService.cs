@@ -1,0 +1,114 @@
+using NinetyNine.Model;
+
+namespace NinetyNine.Services;
+
+/// <summary>Who plays against the person starting a session.</summary>
+public enum OpponentKind
+{
+    /// <summary>Nobody: practice racks with no winner to beat.</summary>
+    None = 0,
+    Ghost = 1,
+    Friend = 2,
+
+    /// <summary>Someone at the table without an account.</summary>
+    Guest = 3,
+}
+
+/// <summary>What a new session is.</summary>
+public sealed record StartSessionRequest
+{
+    public required GameDiscipline Discipline { get; init; }
+    public required TableSpec Table { get; init; }
+    public Guid? VenueId { get; init; }
+    public OpponentKind Opponent { get; init; }
+    public Guid? FriendId { get; init; }
+    public string? GuestName { get; init; }
+
+    /// <summary>Racks or points the caller needs. Null plays on until somebody stops.</summary>
+    public int? MyTarget { get; init; }
+
+    /// <summary>Racks or points the opponent needs. Null means the same as the caller.</summary>
+    public int? OpponentTarget { get; init; }
+
+    public bool OpponentBreaksFirst { get; init; }
+
+    /// <summary>House rules. Null uses the game's published defaults.</summary>
+    public SessionOptions? Options { get; init; }
+}
+
+/// <summary>A session as the scoring screen needs it.</summary>
+/// <param name="Session">The session.</param>
+/// <param name="Racks">Its racks, in order.</param>
+/// <param name="Score">The score after the finished racks.</param>
+/// <param name="ActiveRack">The rack being played, or null when the session is over.</param>
+/// <param name="State">Where that rack stands.</param>
+public sealed record SessionView(
+    PlaySession Session,
+    IReadOnlyList<Rack> Racks,
+    SessionScore Score,
+    Rack? ActiveRack,
+    RackState? State)
+{
+    public SessionPart Part => Session.Parts[0];
+    public bool CanUndo => Session.Status != SessionStatus.Abandoned && Racks.Any(r => r.Events.Count > 0);
+}
+
+/// <summary>A player's results at one game, on one size of table, against one kind of opponent.</summary>
+/// <param name="RunOuts">Racks the player won in their first turn after the break, or straight from it.</param>
+public sealed record RackRecord(
+    GameDiscipline Discipline, TableSize Size, bool AgainstGhost, int Racks, int Won, int RunOuts);
+
+/// <summary>
+/// Matches and ghost races scored by <see cref="RackEngine"/>.
+///
+/// <para>
+/// Only someone with a seat can see or change a session. Anything else gets
+/// <c>SessionNotFound</c>, the same as a session that does not exist.
+/// </para>
+/// </summary>
+public interface IPlaySessionService
+{
+    /// <summary>
+    /// Starts a session and its first rack. Error codes: <c>NotAFriend</c>,
+    /// and those of <see cref="PlaySession.Validate"/>.
+    /// </summary>
+    Task<ServiceResult<SessionView>> StartAsync(
+        Guid callerId, StartSessionRequest request, CancellationToken ct = default);
+
+    Task<ServiceResult<SessionView>> GetAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Records one event on the rack being played. <paramref name="rackId"/>
+    /// and <paramref name="rackVersion"/> say which state the caller was
+    /// looking at: <c>SessionMovedOn</c> means it has changed since. A code
+    /// from <see cref="RackProblem"/> means the rules refuse the event.
+    /// </summary>
+    Task<ServiceResult<SessionView>> RecordAsync(
+        Guid callerId, Guid sessionId, Guid rackId, long rackVersion, TableEvent tableEvent,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Takes back the last event, reopening the rack before or the whole
+    /// session if that is where it was.
+    /// </summary>
+    Task<ServiceResult<SessionView>> UndoAsync(
+        Guid callerId, Guid sessionId, Guid rackId, long rackVersion, CancellationToken ct = default);
+
+    /// <summary>
+    /// Ends an open-ended session, keeping its finished racks. Nobody wins.
+    /// A session with no finished rack is deleted instead.
+    /// </summary>
+    Task<ServiceResult> FinishAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
+
+    /// <summary>Deletes a session and its racks.</summary>
+    Task<ServiceResult> AbandonAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<PlaySession>> ListInProgressAsync(Guid callerId, CancellationToken ct = default);
+
+    /// <summary>The caller's sessions with their scores, newest first.</summary>
+    Task<IReadOnlyList<SessionView>> ListAsync(
+        Guid callerId, int skip = 0, int limit = 20, CancellationToken ct = default);
+
+    /// <summary>The caller's finished racks, never mixing table sizes.</summary>
+    Task<IReadOnlyList<RackRecord>> GetRecordsAsync(Guid callerId, CancellationToken ct = default);
+}

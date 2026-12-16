@@ -39,6 +39,9 @@ public sealed class PrunePlan
     public List<Game> GamesToRemove { get; } = [];
     public List<Match> MatchesToRemove { get; } = [];
 
+    /// <summary>Sessions of the other games in which a removed account has a seat.</summary>
+    public List<Guid> SessionsToRemove { get; } = [];
+
     public List<Friendship> FriendshipsToRemove { get; } = [];
     public List<(Friendship Old, Guid Friend)> FriendshipsToInherit { get; } = [];
 
@@ -149,6 +152,10 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
         plan.MatchesToRemove.AddRange(
             matches.Where(m => m.PlayerIds.Any(id => removed.Contains(id) || clearGames.Contains(id))));
         foreach (var id in plan.MatchesToRemove.SelectMany(m => m.GameIds)) plan.GameIds.Add(id);
+
+        var sessions = await db.PlaySessions.Find(FilterDefinition<PlaySession>.Empty).ToListAsync(ct);
+        plan.SessionsToRemove.AddRange(
+            sessions.Where(s => s.PlayerIds.Any(plan.RemovedIds.Contains)).Select(s => s.SessionId));
         foreach (var g in games.Where(g => removed.Contains(g.PlayerId) || clearGames.Contains(g.PlayerId)))
             plan.GameIds.Add(g.GameId);
         plan.GamesToRemove.AddRange(games.Where(g => plan.GameIds.Contains(g.GameId)));
@@ -332,6 +339,10 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
         await db.Matches.DeleteManyAsync(m => matchIds.Contains(m.MatchId), ct);
         await db.Games.DeleteManyAsync(g => gameIds.Contains(g.GameId), ct);
 
+        var sessionIds = plan.SessionsToRemove;
+        await db.Racks.DeleteManyAsync(r => sessionIds.Contains(r.SessionId), ct);
+        await db.PlaySessions.DeleteManyAsync(s => sessionIds.Contains(s.SessionId), ct);
+
         // 3. Social records. Inherited memberships were re-pointed above, so
         //    the filters below no longer match them.
         await db.Friendships.DeleteManyAsync(f => ids.Contains(f.PlayerAId) || ids.Contains(f.PlayerBId), ct);
@@ -398,7 +409,7 @@ public sealed class SitePruneService(INinetyNineDbContext db, IAvatarStore avata
         var removedIds = plan.RemovedIds;
         var keptPlayersGames = plan.GamesToRemove.Where(g => !removedIds.Contains(g.PlayerId)).ToList();
         sb.AppendLine();
-        sb.AppendLine($"GAMES REMOVED ({plan.GamesToRemove.Count}), MATCHES REMOVED ({plan.MatchesToRemove.Count})");
+        sb.AppendLine($"GAMES REMOVED ({plan.GamesToRemove.Count}), MATCHES REMOVED ({plan.MatchesToRemove.Count}), SESSIONS REMOVED ({plan.SessionsToRemove.Count})");
         sb.AppendLine($"  of removed accounts: {plan.GamesToRemove.Count - keptPlayersGames.Count}");
         sb.AppendLine($"  of accounts that stay: {keptPlayersGames.Count}");
         foreach (var g in keptPlayersGames.OrderBy(g => g.WhenPlayed))

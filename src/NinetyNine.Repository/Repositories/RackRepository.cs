@@ -30,6 +30,12 @@ public sealed class RackRepository(INinetyNineDbContext context, ILogger<RackRep
         return results.AsReadOnly();
     }
 
+    public async Task<IReadOnlyList<Rack>> GetBySessionsAsync(
+        IReadOnlyCollection<Guid> sessionIds, CancellationToken ct = default) =>
+        await _collection.Find(Builders<Rack>.Filter.In(r => r.SessionId, sessionIds))
+            .SortBy(r => r.RackNumber)
+            .ToListAsync(ct);
+
     public async Task<Rack?> GetActiveForSessionAsync(
         Guid sessionId, CancellationToken ct = default)
     {
@@ -83,6 +89,9 @@ public sealed class RackRepository(INinetyNineDbContext context, ILogger<RackRep
             rack.RackId, expected);
         return false;
     }
+
+    public async Task DeleteAsync(Guid rackId, CancellationToken ct = default) =>
+        await _collection.DeleteOneAsync(r => r.RackId == rackId, ct);
 
     public async Task DeleteBySessionAsync(Guid sessionId, CancellationToken ct = default)
     {

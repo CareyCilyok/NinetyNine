@@ -1,0 +1,224 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using NinetyNine.Model;
+using NinetyNine.Repository;
+using NinetyNine.Repository.Repositories;
+using static NinetyNine.Model.TableEvent;
+
+namespace NinetyNine.Services.Tests;
+
+/// <summary>Matches and ghost races through the service and a real database.</summary>
+[Collection(MongoCollection.Name)]
+[Trait("Category", "Integration")]
+public class PlaySessionServiceTests
+{
+    private readonly PlaySessionService _service;
+    private readonly RackRepository _racks;
+    private readonly Guid _me = Guid.NewGuid();
+    private readonly Guid _friend = Guid.NewGuid();
+
+    public PlaySessionServiceTests(MongoFixture fixture)
+    {
+        var ctx = fixture.CreateDbContext();
+        var players = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
+        var friendships = new FriendshipRepository(ctx, NullLogger<FriendshipRepository>.Instance);
+        var friends = new FriendService(
+            friendships,
+            new FriendRequestRepository(ctx, NullLogger<FriendRequestRepository>.Instance),
+            players,
+            new PlayerBlockRepository(ctx, NullLogger<PlayerBlockRepository>.Instance),
+            new NotificationService(
+                new NotificationRepository(ctx, NullLogger<NotificationRepository>.Instance), players,
+                new ConsoleNotificationDeliveryService(NullLogger<ConsoleNotificationDeliveryService>.Instance),
+                NullLogger<NotificationService>.Instance),
+            NullLogger<FriendService>.Instance);
+        ctx.Friendships.InsertOne(Friendship.Create(_me, _friend, _me, default));
+
+        _racks = new RackRepository(ctx, NullLogger<RackRepository>.Instance);
+        _service = new PlaySessionService(
+            new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance),
+            _racks, friends, NullLogger<PlaySessionService>.Instance);
+    }
+
+    private static StartSessionRequest Ghost(int? target = null, TableSize size = TableSize.NineFoot) => new()
+    {
+        Discipline = GameDiscipline.NineBall,
+        Table = new TableSpec { Size = size },
+        Opponent = OpponentKind.Ghost,
+        MyTarget = target,
+    };
+
+    private StartSessionRequest Friend(int target) => Ghost(target) with
+    {
+        Opponent = OpponentKind.Friend,
+        FriendId = _friend,
+    };
+
+    private async Task<SessionView> Start(StartSessionRequest request)
+    {
+        var result = await _service.StartAsync(_me, request);
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        return result.Value!;
+    }
+
+    private async Task<SessionView> Record(SessionView view, params TableEvent[] events)
+    {
+        foreach (var e in events)
+        {
+            var result = await _service.RecordAsync(
+                _me, view.Session.SessionId, view.ActiveRack!.RackId, view.ActiveRack.Version, e);
+            result.Success.Should().BeTrue(result.ErrorMessage);
+            view = result.Value!;
+        }
+        return view;
+    }
+
+    private async Task<SessionView> Undo(SessionView view)
+    {
+        var rack = view.ActiveRack ?? view.Racks[^1];
+        var result = await _service.UndoAsync(_me, view.Session.SessionId, rack.RackId, rack.Version);
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        return result.Value!;
+    }
+
+    [Fact]
+    public async Task AGhostRace_RacksTheNextOne_AndEndsAtTheTarget()
+    {
+        var view = await Start(Ghost(target: 2));
+        view.ActiveRack!.RackNumber.Should().Be(1);
+
+        view = await Record(view, BreakShot(), RanOut());
+        view.ActiveRack!.RackNumber.Should().Be(2);
+        view.State!.Phase.Should().Be(RackPhase.Break);
+        view.Score.Scores.Should().Equal(1, 0);
+
+        view = await Record(view, BreakShot(), Missed(), BreakShot(), RanOut());
+        view.Session.Status.Should().Be(SessionStatus.Completed);
+        view.Session.WinningSeat.Should().Be(0);
+        view.ActiveRack.Should().BeNull();
+        view.Score.Scores.Should().Equal(2, 1);
+    }
+
+    [Fact]
+    public async Task Undo_ReopensAFinishedSession_ThenTheRackBefore()
+    {
+        var view = await Record(await Start(Ghost(target: 2)), BreakShot(), RanOut(), BreakShot(), RanOut());
+        view.Session.Status.Should().Be(SessionStatus.Completed);
+
+        view = await Undo(view);
+        view.Session.Status.Should().Be(SessionStatus.InProgress);
+        view.Session.WinningSeat.Should().BeNull();
+        view.ActiveRack!.RackNumber.Should().Be(2);
+
+        view = await Undo(await Undo(view)); // the second break, then the first run-out
+        view.ActiveRack!.RackNumber.Should().Be(1);
+        view.Racks.Should().ContainSingle("the empty second rack is gone");
+        view.Score.Scores.Should().Equal(0, 0);
+
+        // Play goes on as if nothing had happened.
+        view = await Record(view, RanOut(), BreakShot(), RanOut());
+        view.Session.WinningSeat.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ADoubleTap_RecordsOnce()
+    {
+        var view = await Record(await Start(Ghost()), BreakShot());
+        var (session, rack) = (view.Session.SessionId, view.ActiveRack!);
+
+        var first = await _service.RecordAsync(_me, session, rack.RackId, rack.Version, RanOut());
+        var second = await _service.RecordAsync(_me, session, rack.RackId, rack.Version, RanOut());
+
+        first.Success.Should().BeTrue();
+        second.ErrorCode.Should().Be("SessionMovedOn");
+        (await _service.GetAsync(_me, session)).Value!.Score.Scores.Should().Equal(1, 0);
+    }
+
+    [Fact]
+    public async Task TwoTapsAtTheSameMoment_RecordOnce()
+    {
+        var view = await Record(await Start(Ghost()), BreakShot());
+        var rack = view.ActiveRack!;
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ =>
+            _service.RecordAsync(_me, view.Session.SessionId, rack.RackId, rack.Version, RanOut())));
+
+        results.Count(r => r.Success).Should().Be(1);
+        var after = (await _service.GetAsync(_me, view.Session.SessionId)).Value!;
+        after.Score.Scores.Should().Equal(1, 0);
+        after.Racks.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task AnEventTheRulesRefuse_ChangesNothing()
+    {
+        var view = await Start(Ghost());
+        var result = await _service.RecordAsync(
+            _me, view.Session.SessionId, view.ActiveRack!.RackId, view.ActiveRack.Version, RanOut());
+
+        result.ErrorCode.Should().Be("OutOfOrder");
+        (await _racks.GetByIdAsync(view.ActiveRack.RackId))!.Events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task OnlySomeoneWithASeat_CanSeeOrScoreIt()
+    {
+        var view = await Start(Friend(3));
+        var id = view.Session.SessionId;
+        var stranger = Guid.NewGuid();
+
+        (await _service.GetAsync(_friend, id)).Success.Should().BeTrue();
+        (await _service.GetAsync(stranger, id)).ErrorCode.Should().Be("SessionNotFound");
+        (await _service.RecordAsync(stranger, id, view.ActiveRack!.RackId, 0, BreakShot()))
+            .ErrorCode.Should().Be("SessionNotFound");
+        (await _service.UndoAsync(stranger, id, view.ActiveRack.RackId, 0)).ErrorCode.Should().Be("SessionNotFound");
+        (await _service.AbandonAsync(stranger, id)).ErrorCode.Should().Be("SessionNotFound");
+        (await _service.FinishAsync(stranger, id)).ErrorCode.Should().Be("SessionNotFound");
+    }
+
+    [Fact]
+    public async Task AnOpponent_IsAFriendOrANamedGuest()
+    {
+        (await _service.StartAsync(_me, Friend(3) with { FriendId = Guid.NewGuid() }))
+            .ErrorCode.Should().Be("NotAFriend");
+        (await _service.StartAsync(_me, Ghost() with { Opponent = OpponentKind.Guest, GuestName = "  " }))
+            .ErrorCode.Should().Be("BadPlayer");
+        (await _service.StartAsync(_me, Ghost() with { Opponent = OpponentKind.Guest, GuestName = "Sam" }))
+            .Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Finish_KeepsFinishedRacks_AndAnUnplayedSessionIsDeleted()
+    {
+        var played = await Record(await Start(Ghost()), BreakShot(), RanOut(), BreakShot());
+        (await _service.FinishAsync(_me, played.Session.SessionId)).Success.Should().BeTrue();
+
+        var after = (await _service.GetAsync(_me, played.Session.SessionId)).Value!;
+        after.Session.Status.Should().Be(SessionStatus.Completed);
+        after.Session.WinningSeat.Should().BeNull();
+        after.Racks.Should().ContainSingle();
+        (await _service.AbandonAsync(_me, played.Session.SessionId)).ErrorCode.Should().Be("SessionFinished");
+
+        var unplayed = await Start(Ghost());
+        (await _service.FinishAsync(_me, unplayed.Session.SessionId)).Success.Should().BeTrue();
+        (await _service.GetAsync(_me, unplayed.Session.SessionId)).ErrorCode.Should().Be("SessionNotFound");
+    }
+
+    [Fact]
+    public async Task Records_NeverMixTableSizes_OrTheGhostWithPeople()
+    {
+        await Record(await Start(Ghost(size: TableSize.NineFoot)), BreakShot(), RanOut(), BreakShot(), Missed());
+        await Record(await Start(Ghost(size: TableSize.SevenFoot)), BreakShot(), RanOut());
+        await Record(await Start(Friend(5)), BreakShot(), Missed(), Missed(), RanOut());
+
+        var records = await _service.GetRecordsAsync(_me);
+
+        records.Should().BeEquivalentTo(
+        [
+            new RackRecord(GameDiscipline.NineBall, TableSize.NineFoot, true, 2, 1, 1),
+            new RackRecord(GameDiscipline.NineBall, TableSize.SevenFoot, true, 1, 1, 1),
+            // Against the friend: a dry break, then a loss in the third inning.
+            new RackRecord(GameDiscipline.NineBall, TableSize.NineFoot, false, 1, 0, 0),
+        ]);
+        (await _service.GetRecordsAsync(_friend)).Should().ContainSingle().Which.Won.Should().Be(1);
+    }
+}

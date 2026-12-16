@@ -42,6 +42,7 @@ public static class DependencyInjection
 
         // Sprint 10 S10.2
         services.AddScoped<IMatchService, MatchService>();
+        services.AddScoped<IPlaySessionService, PlaySessionService>();
 
         return services;
     }

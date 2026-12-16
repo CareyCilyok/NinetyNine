@@ -20,6 +20,9 @@ public interface IRackRepository
     /// <summary>Every rack of a session, in <see cref="Rack.RackNumber"/> order.</summary>
     Task<IReadOnlyList<Rack>> GetBySessionAsync(Guid sessionId, CancellationToken ct = default);
 
+    /// <summary>The racks of several sessions, in no particular session order.</summary>
+    Task<IReadOnlyList<Rack>> GetBySessionsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct = default);
+
     /// <summary>
     /// The session's live rack — the one with no <see cref="Rack.CompletedAt"/>.
     /// Null when the session is between racks or finished.
@@ -38,5 +41,6 @@ public interface IRackRepository
     /// </summary>
     Task<bool> TryUpdateAsync(Rack rack, CancellationToken ct = default);
 
+    Task DeleteAsync(Guid rackId, CancellationToken ct = default);
     Task DeleteBySessionAsync(Guid sessionId, CancellationToken ct = default);
 }
