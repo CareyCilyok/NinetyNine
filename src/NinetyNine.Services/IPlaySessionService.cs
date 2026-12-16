@@ -75,13 +75,27 @@ public sealed record SessionView(
     RackState? State)
 {
     public SessionPart Part => Session.Parts[0];
+    /// <summary>
+    /// The score as it stands now: in a game played to points, the rack being
+    /// played counts as it goes.
+    /// </summary>
+    public IReadOnlyList<int> Totals =>
+        State is { } state && RuleSet.For(Part.Discipline).Scoring == SessionScoring.Points
+            ? [.. Score.Scores.Zip(state.Scores, (before, now) => before + now)]
+            : Score.Scores;
+
     public bool CanUndo => Session.Status != SessionStatus.Abandoned && Racks.Any(r => r.Events.Count > 0);
 }
 
 /// <summary>A player's results at one game, on one size of table, against one kind of opponent.</summary>
 /// <param name="RunOuts">Racks the player won in their first turn after the break, or straight from it.</param>
+/// <param name="PointsPerRack">
+/// Average points from a finished rack, in games played to points. Their racks
+/// have no winner, so <paramref name="Won"/> is zero and means nothing.
+/// </param>
 public sealed record RackRecord(
-    GameDiscipline Discipline, TableSize Size, bool AgainstGhost, int Racks, int Won, int RunOuts);
+    GameDiscipline Discipline, TableSize Size, bool AgainstGhost, int Racks, int Won, int RunOuts,
+    double? PointsPerRack = null);
 
 /// <summary>
 /// Matches and ghost races scored by <see cref="RackEngine"/>.

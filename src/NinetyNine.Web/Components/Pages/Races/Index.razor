@@ -42,7 +42,7 @@
                                         <span class="nn-races__hint">against @(r.AgainstGhost ? "the ghost" : "people")</span>
                                     </th>
                                     <td>@r.Racks</td>
-                                    <td>@RaceText.Percent(r.Won, r.Racks)</td>
+                                    <td>@(r.PointsPerRack is { } points ? $"{points:0.0} of {RuleSet.For(r.Discipline).RackValue} points" : RaceText.Percent(r.Won, r.Racks))</td>
                                     <td>@RaceText.Percent(r.RunOuts, r.Racks)</td>
                                 </tr>
                             }
@@ -51,6 +51,7 @@
                 </div>
                 <p class="nn-races__hint">
                     Tables of different sizes are never mixed. A run-out is a rack won in your first turn.
+                    American Rotation racks have no winner, so they show your average points.
                 </p>
             </section>
         }
@@ -63,7 +64,7 @@
                     <li>
                         <a href="/race/@race.Session.SessionId">
                             <span class="nn-races__who">@string.Join(" v ", race.Session.Seats.Select(s => RaceText.Name(s, _names)))</span>
-                            <span class="nn-races__score">@string.Join("–", race.Score.Scores)</span>
+                            <span class="nn-races__score">@string.Join("–", race.Totals)</span>
                         </a>
                         <span class="nn-races__hint">
                             @RaceText.Game(race.Part.Discipline) &middot; @RaceText.Race(race.Session) &middot; @TableSizes.Label(race.Session.Table.Size)

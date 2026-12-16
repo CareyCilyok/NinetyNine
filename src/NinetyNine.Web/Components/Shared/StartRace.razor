@@ -45,6 +45,8 @@
             </label>
         }
 
+        @if (!ToPoints)
+        {
         <label class="nn-start__field">
             <span class="form-label">Play</span>
             <select class="form-select" id="race-format" @bind="_format" @bind:after="SetLengths">
@@ -52,17 +54,18 @@
                 <option value="@SessionFormat.Ahead">An ahead set</option>
             </select>
         </label>
+        }
 
         <label class="nn-start__field">
-            <span class="form-label">@(Ahead ? (_handicap ? "You win at (ahead)" : "Games ahead") : _handicap ? "Your race" : "Race to")</span>
-            <input class="form-control" type="number" min="1" max="99" inputmode="numeric" @bind="_mine" />
+            <span class="form-label">@(Ahead ? (_handicap ? "You win at (ahead)" : "Games ahead") : ToPoints ? (_handicap ? "Points you need" : "Points to win") : _handicap ? "Your race" : "Race to")</span>
+            <input class="form-control" id="race-length-mine" type="number" min="1" max="999" inputmode="numeric" @bind="_mine" />
         </label>
 
         @if (_handicap)
         {
             <label class="nn-start__field">
-                <span class="form-label">@(Ahead ? "They win at (ahead)" : "Their race")</span>
-                <input class="form-control" type="number" min="1" max="99" inputmode="numeric" @bind="_theirs" />
+                <span class="form-label">@(Ahead ? "They win at (ahead)" : ToPoints ? "Points they need" : "Their race")</span>
+                <input class="form-control" type="number" min="1" max="999" inputmode="numeric" @bind="_theirs" />
             </label>
         }
 
@@ -128,7 +131,7 @@
                             </select>
                         </label>
                         <label class="nn-start__field">
-                            <span class="form-label">Games on the wire</span>
+                            <span class="form-label">@(ToPoints ? "Points" : "Games") on the wire</span>
                             <input class="form-control" id="race-wire" type="number" min="0" max="98" inputmode="numeric" @bind="_wire" />
                         </label>
                         @if (RaceText.SpotsFor(_game) is { Count: > 0 } spots)
@@ -163,7 +166,7 @@
                     }
                 </div>
                 <p class="form-text">
-                    The app doesn&rsquo;t score the notes. If one decides a rack, use &ldquo;wins this rack&rdquo; in
+                    The app doesn&rsquo;t score the notes. If one decides @(ToPoints ? "the game" : "a rack"), use &ldquo;@(ToPoints ? "wins the game" : "wins this rack")&rdquo; in
                     the race&rsquo;s menu. Friends who sweat the race can read them.
                 </p>
             </fieldset>
@@ -183,10 +186,13 @@
                     <input type="checkbox" @bind="_theyBreak" />
                     <span>They break first</span>
                 </label>
-                <label class="nn-start__check">
-                    <input type="checkbox" @bind="_winnerBreaks" />
-                    <span>Winner breaks <small>(otherwise the break alternates)</small></span>
-                </label>
+                @if (!ToPoints)
+                {
+                    <label class="nn-start__check">
+                        <input type="checkbox" @bind="_winnerBreaks" />
+                        <span>Winner breaks <small>(otherwise the break alternates)</small></span>
+                    </label>
+                }
             }
         }
     </div>
@@ -209,6 +215,7 @@
     private int? _theirs = 5;
     private TableSize _table;
     private SessionFormat _format;
+    private bool _wasToPoints;
     private bool _handicap;
     private bool _weightIsMine;
     private int? _wire;
@@ -233,7 +240,9 @@
 
     private bool Ahead => _format == SessionFormat.Ahead;
 
-    private void SetLengths() => _mine = _theirs = Ahead ? RaceText.UsualLead(_game) : 5;
+    private bool ToPoints => RaceText.PlaysToPoints(_game);
+
+    private void SetLengths() => _mine = _theirs = Ahead ? RaceText.UsualLead(_game) : RaceText.UsualRace(_game);
 
     private void AddToNote(string idea) =>
         _note = string.IsNullOrWhiteSpace(_note) ? idea : $"{_note.TrimEnd()}\n{idea}";
@@ -264,7 +273,10 @@
 
     private void GameChanged()
     {
-        if (Ahead) SetLengths();
+        // Keep a length somebody typed, unless it was for another kind of game.
+        if (ToPoints) _format = SessionFormat.Race;
+        if (Ahead || ToPoints != _wasToPoints) SetLengths();
+        _wasToPoints = ToPoints;
         _spot = -1;
         _myBalls = _theirBalls = RuleSet.For(_game).DefaultRackTarget;
         if (_opponent == "ghost" && !RuleSet.For(_game).AllowsGhost)
@@ -297,7 +309,7 @@
             OpponentBreaksFirst = _theyBreak,
             Options = RuleSet.For(_game).DefaultOptions with
             {
-                WinnerBreaks = !ghost && _winnerBreaks,
+                WinnerBreaks = !ghost && !ToPoints && _winnerBreaks,
                 NoBallInHandAfterBreak = ghost && _hardGhost,
                 GhostWinsOnBreakScratch = ghost && _hardGhost,
                 OwedBallsCancel = RaceText.CountsBalls(_game) && _owed is (OwedBalls.Cancel or OwedBalls.Both),

@@ -240,8 +240,8 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | `Rack` as an ordered list of `TableEvent`s, `RackEngine`, `RuleSet` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61), American Rotation, and the ghost |
 | `racks` and `play_sessions` collections, repositories, indexes | done |
 | `IPlaySessionService`, account deletion and `--prune` for sessions | done |
-| Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks and full-rack banks, against a friend, a guest or (where it makes sense) the ghost |
-| Screens for American Rotation, rotation (61) and straight pool | **not built** |
+| Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks and American Rotation, against a friend, a guest or (where it makes sense) the ghost |
+| Screens for rotation (61) and straight pool | **not built** |
 | Mock races for the Development seed | **not built** |
 | Shot drills, exams | **not built** (phases 3 and 7) |
 | The engine's rules | **not yet checked by someone who plays each game** |
@@ -262,6 +262,10 @@ Rules for working on it:
   `Spot` (9-ball and 10-ball winning balls, "the 6 out", "the last 3"), `Target` and `RackTarget`.
   Everything else goes in `PlaySession.HandicapNote`: plain text, 300 characters, never scored, readable
   by the rail. A rack decided by a note is recorded as `Conceded` from the menu ("tom wins this rack").
+- **American Rotation is played to points** (`SessionScoring.Points`): its racks have no winner, a
+  concession gives up the whole game, and `/races` shows average points a rack. Show
+  `SessionView.Totals`, never `Score.Scores`, which leaves out the rack being played. Balls on a missed
+  call or a safety sit in `RackState.PointsWaiting` until somebody takes the next shot.
 - An event never says who shot: the engine derives it. Never trust a seat sent by a client.
 - A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.
 - Where published rules differ, add a `SessionOptions` value and store it with the session. Don't

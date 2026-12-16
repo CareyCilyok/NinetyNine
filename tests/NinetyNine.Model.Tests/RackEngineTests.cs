@@ -642,6 +642,8 @@ public class RackEngineTests
         ];
 
         Play(setup, events).Scores.Should().Equal([2, 0], "nobody owns them until the choice is made");
+        Play(setup, events).PointsWaiting.Should().Be(3);
+        Play(setup, [.. events, Chose(TableChoice.Play)]).PointsWaiting.Should().Be(0);
         Play(setup, [.. events, Chose(TableChoice.Play)]).Scores.Should().Equal(2, 3);
         Play(setup, [.. events, Chose(TableChoice.PassBack)]).Scores.Should().Equal(5, 0);
     }

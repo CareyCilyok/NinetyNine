@@ -132,6 +132,26 @@ public class RaceTextTests
     }
 
     [Fact]
+    public void AmericanRotation_IsSaidInPoints()
+    {
+        const GameDiscipline game = GameDiscipline.AmericanRotation;
+        RaceText.PlaysToPoints(game).Should().BeTrue();
+        RaceText.Games.Where(RaceText.PlaysToPoints).Should().Equal(game);
+        RaceText.Worth(game, [1, 10, 11, 15]).Should().Be(6);
+        RuleSet.For(game).RackValue.Should().Be(20);
+        RaceText.UsualRace(game).Should().Be(50);
+
+        var session = Ahead(0, 0, 50, 40).Session;
+        session.Format = SessionFormat.Race;
+        session.Parts = [new SessionPart { Discipline = game }];
+        RaceText.Race(session).Should().Be("Race 50–40 points");
+
+        RaceText.Choice(TableChoice.Play, "Bob", 3).Should().Be("Take the shot, and the 3 points");
+        RaceText.Choice(TableChoice.PassBack, "Bob", 1).Should().Be("Make Bob shoot, and give up the 1 point");
+        RaceText.Choice(TableChoice.PassBack, "Bob").Should().Be("Make Bob shoot");
+    }
+
+    [Fact]
     public void Handicaps_SetTheBallsEachSideNeeds()
     {
         var view = View(new SessionOptions(), BreakCount(0));

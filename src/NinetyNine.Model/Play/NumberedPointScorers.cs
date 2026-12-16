@@ -92,9 +92,6 @@ internal sealed class RotationScorer(RackSetup setup) : RackScorer(setup)
 /// </summary>
 internal sealed class AmericanRotationScorer(RackSetup setup) : RackScorer(setup)
 {
-    /// <summary>Points from balls that fell on a missed call or a safety.</summary>
-    private int _unclaimed;
-
     protected override void OnBreak(TableEvent e, BreakOutcome outcome)
     {
         switch (outcome)
@@ -133,7 +130,7 @@ internal sealed class AmericanRotationScorer(RackSetup setup) : RackScorer(setup
 
         // The balls stay down and go to whoever takes the next shot, which the
         // other player now decides.
-        _unclaimed = e.Balls.Sum(Rules.BallValue);
+        State.PointsWaiting = e.Balls.Sum(Rules.BallValue);
         foreach (var ball in e.Balls) TakeBall(ball);
 
         if (Setup.Seats == 1 || State.BallsOnTable.Count == 0)
@@ -148,7 +145,7 @@ internal sealed class AmericanRotationScorer(RackSetup setup) : RackScorer(setup
 
     protected override void OnChoice(TableChoice choice)
     {
-        if (_unclaimed > 0) Claim(choice == TableChoice.PassBack ? Other : Shooter);
+        if (State.PointsWaiting > 0) Claim(choice == TableChoice.PassBack ? Other : Shooter);
     }
 
     protected override void OnFoul(TableEvent e, FoulKind kind)
@@ -171,8 +168,8 @@ internal sealed class AmericanRotationScorer(RackSetup setup) : RackScorer(setup
 
     private void Claim(int seat)
     {
-        State.Scores[seat] += _unclaimed;
-        _unclaimed = 0;
+        State.Scores[seat] += State.PointsWaiting;
+        State.PointsWaiting = 0;
         FinishIfDone(seat);
     }
 

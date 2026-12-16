@@ -193,3 +193,9 @@
     grid-template-columns: 1fr 1fr;
     gap: var(--nn-space-2);
 }
+
+.nn-race__racks small {
+    font-size: var(--nn-text-sm);
+    font-weight: 400;
+    color: var(--nn-text-secondary);
+}

@@ -473,6 +473,7 @@ async function main() {
   await raceChecks(cdp);
   await countChecks(cdp);
   await aheadChecks(cdp);
+  await rotationChecks(cdp);
   await raceSweatChecks(cdp);
   ws.close();
 }
@@ -744,6 +745,72 @@ async function aheadChecks(page) {
   check("ahead set: it says when a player needs one", await sees(new RegExp(`${FRIEND} 4 up · ${FRIEND} needs one`)), await body());
   await click(".nn-play__menu", `/${FRIEND} wins this rack/`);
   check("ahead set: it ends at the lead", await sees(new RegExp(`${FRIEND} won 5 ahead, 1–6`)), await body());
+}
+
+/** American Rotation: points that carry over, and balls that wait for an owner. */
+async function rotationChecks(page) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const body = () => page.eval(`document.querySelector('.nn-race')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await body()), ms);
+  const totals = () => page.eval(`[...document.querySelectorAll('.nn-race__racks')].map(x => x.innerText.trim()).join(' ')`);
+  const scores = (want) => page.waitFor(async () => (await totals()) === want, 8000);
+  const click = async (scope, pattern) => {
+    await sleep(900);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('${scope} button')].find(x => ${pattern}.test((x.innerText || x.textContent).trim())); b?.click(); return !!b; })()`);
+  };
+  const tap = async (...balls) => {
+    await sleep(900);
+    for (const b of balls) {
+      await page.eval(`document.querySelectorAll('.nn-race__ball')[${b - 1}].click()`);
+      await sleep(250);
+    }
+  };
+  const choose = async (selector, text) => {
+    await page.eval(`(() => { const s = document.querySelector('${selector}');
+      s.value = [...s.options].find(o => o.text === ${JSON.stringify(text)}).value;
+      s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await sleep(500);
+  };
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await page.goto(`${BASE}/play`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await choose("#race-game", "American Rotation");
+  await choose("#race-opponent", FRIEND);
+  check("american rotation: it is played to points, with no ahead set",
+        await page.eval(`document.querySelector('#race-length-mine').value === '50' && !document.querySelector('#race-format')`));
+  await page.eval(`document.querySelector('.nn-start-race__go').click()`);
+  await sees(/Rack 1/i, 15000);
+
+  await tap(12);
+  await click(".nn-race", "/^Broke: 12 down \\(\\+2\\)$/");
+  check("american rotation: the breaker has ball in hand, and the 12 counts two",
+        await sees(/carey at the table, ball in hand, on the 1/) && await scores("2/50 0/50"), await body());
+
+  await tap(1, 13);
+  check("american rotation: the buttons fit the phone with balls tapped",
+        await page.eval(`(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect();
+          const e = document.querySelector('.nn-race__entry'); return r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1; })()`));
+  await click(".nn-race", "/^Not called$/");
+  check("american rotation: balls on a missed call wait for an owner",
+        await sees(/3 points to whoever shoots next/) && await scores("2/50 0/50"), await body());
+  await click(".nn-race", "/^Make carey shoot, and give up the 3 points$/");
+  check("american rotation: passing the shot passes the points", await scores("5/50 0/50"), await body());
+
+  await tap(2);
+  await click(".nn-race", "/^Scratched$/");
+  await click(".nn-race", "/^Fell on the foul$/");
+  check("american rotation: a ball on a foul goes to the other player",
+        await scores("5/50 1/50") && await sees(new RegExp(`${FRIEND} at the table, ball in hand`)), await body());
+  await click(".nn-race", "/^Ran out/");
+  check("american rotation: the points carry into the next rack",
+        await sees(/Rack 2/i) && await scores("5/50 15/50") && await sees(new RegExp(`${FRIEND} to break`)), await body());
+
+  await click(".nn-play__menu", "/carey wins the game/");
+  check("american rotation: giving it up gives up the game", await sees(/carey won 5–15/), await body());
+  await page.goto(`${BASE}/races`);
+  check("american rotation: results show points a rack, not racks won",
+        await page.waitFor(() => page.eval(`/American Rotation[^]*of 20 points/.test(document.querySelector('main').innerText)`), 8000));
 }
 
 /** A friend sweats a race against the ghost. */

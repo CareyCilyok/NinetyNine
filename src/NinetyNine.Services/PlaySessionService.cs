@@ -218,7 +218,7 @@ public sealed class PlaySessionService(
 
     public async Task<IReadOnlyList<RackRecord>> GetRecordsAsync(Guid callerId, CancellationToken ct = default)
     {
-        var played = new List<(GameDiscipline Game, TableSize Size, bool Ghost, bool Won, bool RanOut)>();
+        var played = new List<(GameDiscipline Game, TableSize Size, bool Ghost, bool Won, bool RanOut, int? Points)>();
         var mine = await sessions.GetForPlayerAsync(callerId, 0, RecordWindow, ct);
         var bySession = await RacksOfAsync(mine, ct);
         foreach (var session in mine)
@@ -227,20 +227,34 @@ public sealed class PlaySessionService(
             if (session.Seats.Count < 2) continue;
             var mySeat = SeatOf(session, callerId);
 
+            var rules = RuleSet.For(session.Parts[0].Discipline);
+
             foreach (var rack in bySession[session.SessionId])
             {
                 if (!rack.IsComplete) continue;
+                if (rules.Scoring == SessionScoring.Points)
+                {
+                    // The last rack stops at the winning point, so only whole
+                    // racks can be compared.
+                    if (rack.EndReason != RackEndReason.Cleared) continue;
+                    var points = rack.ScoreForSeat(mySeat);
+                    played.Add((rack.Discipline, session.Table.Size, false, false,
+                        points == rules.RackValue && rack.Turns.Count == 1, points));
+                    continue;
+                }
+
                 var won = rack.WinningSeat == mySeat;
                 played.Add((rack.Discipline, session.Table.Size, session.GhostSeat is not null, won,
                     won && rack.EndReason is (RackEndReason.WinningBall or RackEndReason.TargetReached)
-                        && rack.Turns.Count(t => t.Seat == mySeat) == 1));
+                        && rack.Turns.Count(t => t.Seat == mySeat) == 1, null));
             }
         }
 
         return played
             .GroupBy(r => (r.Game, r.Size, r.Ghost))
             .Select(g => new RackRecord(
-                g.Key.Game, g.Key.Size, g.Key.Ghost, g.Count(), g.Count(r => r.Won), g.Count(r => r.RanOut)))
+                g.Key.Game, g.Key.Size, g.Key.Ghost, g.Count(), g.Count(r => r.Won), g.Count(r => r.RanOut),
+                g.Average(r => r.Points)))
             .OrderByDescending(r => r.Racks)
             .ToList();
     }

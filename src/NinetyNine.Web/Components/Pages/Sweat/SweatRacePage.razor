@@ -24,6 +24,7 @@
     else
     {
         var view = _race.View;
+        var toPoints = RaceText.PlaysToPoints(view.Part.Discipline);
         var counts = RaceText.CountsBalls(view.Part.Discipline);
         <h1 aria-live="polite" aria-atomic="true">@RaceText.AtTheTable(view, _race.Names)</h1>
         <p class="nn-sweat-race__meta">
@@ -32,7 +33,7 @@
             <RailCount TableId="_race.Id" />
         </p>
 
-        <ul class="nn-sweat-race__score" aria-label="Racks won">
+        <ul class="nn-sweat-race__score" aria-label="Score">
             @for (var i = 0; i < view.Session.Seats.Count; i++)
             {
                 var up = view.State?.SeatToAct == i;
@@ -42,12 +43,18 @@
                         @RaceText.Name(view.Session.Seats[i], _race.Names)
                         @if (RaceText.Group(view.State, i) is { } group) { <small>@group</small> }
                         @if (balls is { } n) { <small>@Math.Max(0, n) of @RaceText.RackTarget(view, i) balls</small> }
+                        @if (toPoints && view.State is { } rack) { <small>@rack.Scores[i] this rack</small> }
                         @if (RaceText.Owes(view, i) is { } owes) { <small class="nn-sweat-race__owes">@owes</small> }
                     </span>
-                    <span class="nn-sweat-race__racks">@view.Score.Scores[i]</span>
+                    <span class="nn-sweat-race__racks">@view.Totals[i]</span>
                 </li>
             }
         </ul>
+
+        @if (view.State is { PointsWaiting: > 0 } waiting)
+        {
+            <p role="status">@RaceText.Points(waiting.PointsWaiting) to whoever shoots next.</p>
+        }
 
         @if (RaceText.Standing(view, _race.Names) is { } standing)
         {
@@ -138,6 +145,8 @@
 
     private string RackLine(Rack rack)
     {
+        if (RaceText.PlaysToPoints(rack.Discipline))
+            return string.Join(", ", Names().Select((who, i) => $"{who} {rack.ScoreForSeat(i)}"));
         if (rack.WinningSeat is not { } seat) return "No winner";
         var name = RaceText.Name(_race!.View.Session.Seats[seat], _race.Names);
         return rack.EndReason switch

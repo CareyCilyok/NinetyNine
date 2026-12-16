@@ -111,6 +111,12 @@ public sealed class RackState
     /// <summary>How many owed balls the last event cancelled on each side.</summary>
     public int JustCancelled { get; internal set; }
 
+    /// <summary>
+    /// American Rotation: points that fell on a missed call or a safety. They
+    /// go to whoever takes the next shot.
+    /// </summary>
+    public int PointsWaiting { get; internal set; }
+
     /// <summary>The seat whose break stood.</summary>
     public int BreakingSeat { get; internal set; }
 

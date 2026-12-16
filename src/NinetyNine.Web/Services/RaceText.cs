@@ -10,7 +10,11 @@ public static class RaceText
     /// <summary>The games the race screen scores.</summary>
     public static IReadOnlyList<GameDiscipline> Games { get; } =
         [GameDiscipline.NineBall, GameDiscipline.TenBall, GameDiscipline.EightBall,
-            GameDiscipline.OnePocket, GameDiscipline.NineBallBanks, GameDiscipline.BankPool];
+            GameDiscipline.OnePocket, GameDiscipline.NineBallBanks, GameDiscipline.BankPool,
+            GameDiscipline.AmericanRotation];
+
+    /// <summary>Whether points carry from rack to rack, so that no rack has a winner.</summary>
+    public static bool PlaysToPoints(GameDiscipline game) => RuleSet.For(game).Scoring == SessionScoring.Points;
 
     public static string Game(GameDiscipline game) => DisciplineRules.For(game).DisplayName;
 
@@ -22,8 +26,11 @@ public static class RaceText
         : string.Join(" & ", seat.Players.Select(p =>
             p.PlayerId is { } id ? accounts.GetValueOrDefault(id, "Player") : p.GuestName));
 
-    public static string Choice(TableChoice choice, string other) => choice switch
+    /// <summary>What a choice is called. <paramref name="waiting"/> points go to whoever shoots next.</summary>
+    public static string Choice(TableChoice choice, string other, int waiting = 0) => choice switch
     {
+        TableChoice.Play when waiting > 0 => $"Take the shot, and the {Points(waiting)}",
+        TableChoice.PassBack when waiting > 0 => $"Make {other} shoot, and give up the {Points(waiting)}",
         TableChoice.Play => "Play it from here",
         TableChoice.PassBack => $"Make {other} shoot",
         TableChoice.RebreakSelf => "Rack again and break",
@@ -32,6 +39,11 @@ public static class RaceText
         TableChoice.LetStand => "Let it stand",
         _ => choice.ToString(),
     };
+
+    public static string Points(int n) => n == 1 ? "1 point" : $"{n} points";
+
+    /// <summary>What some balls are worth in a game played to points.</summary>
+    public static int Worth(GameDiscipline game, IEnumerable<int> balls) => balls.Sum(RuleSet.For(game).BallValue);
 
     public static string Balls(IEnumerable<int> balls) => string.Join(", ", balls);
 
@@ -42,7 +54,8 @@ public static class RaceText
         if (targets.Any(t => t is null)) return "No limit";
         if (session.Format == SessionFormat.Ahead)
             return $"{string.Join("–", targets.Distinct().Count() == 1 ? targets.Take(1) : targets)} ahead";
-        return targets.Distinct().Count() == 1 ? $"Race to {targets[0]}" : $"Race {string.Join("–", targets)}";
+        var race = targets.Distinct().Count() == 1 ? $"Race to {targets[0]}" : $"Race {string.Join("–", targets)}";
+        return PlaysToPoints(session.Parts[0].Discipline) ? $"{race} points" : race;
     }
 
     /// <summary>"tom 2 up", "Even", or null where the lead does not decide it.</summary>
@@ -131,6 +144,9 @@ public static class RaceText
         return [.. own, "Ball in hand once a rack", "Rack your own", "No jump cues"];
     }
 
+    /// <summary>The usual length of a race. American Rotation is usually played to 50 or 100 points.</summary>
+    public static int UsualRace(GameDiscipline game) => PlaysToPoints(game) ? 50 : 5;
+
     /// <summary>The usual length of an ahead set: shorter where one rack takes longer.</summary>
     public static int UsualLead(GameDiscipline game) => CountsBalls(game) ? 3 : 5;
 
@@ -155,7 +171,7 @@ public static class RaceText
     /// <summary>"george won 5–3", or that it was stopped.</summary>
     public static string Result(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
     {
-        var scores = string.Join("–", view.Score.Scores);
+        var scores = string.Join("–", view.Totals);
         if (view.Session.Format == SessionFormat.Ahead)
             return view.Session.WinningSeat is { } ahead
                 ? $"{Name(view.Session.Seats[ahead], accounts)} {(view.Session.Seats[ahead].IsGhost ? "wins" : "won")} {view.Session.Seats[ahead].Target} ahead, {scores}"

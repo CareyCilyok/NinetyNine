@@ -266,6 +266,32 @@ public class PlaySessionServiceTests
     }
 
     [Fact]
+    public async Task AmericanRotation_CountsAsItGoes_AndItsRacksAreAveraged_NotWon()
+    {
+        var view = await Start(Friend(50) with { Discipline = GameDiscipline.AmericanRotation });
+
+        view = await Record(view, BreakShot(BreakOutcome.Legal, 11), Pocketed(1, 2), Missed());
+        view.Score.Scores.Should().Equal([0, 0], "no rack is finished");
+        view.Totals.Should().Equal(4, 0);
+
+        view = await Record(view, RanOut());                          // 4-16
+        view.ActiveRack!.RackNumber.Should().Be(2);
+        view.ActiveRack.BreakingSeat.Should().Be(1, "the break alternates");
+        view.Totals.Should().Equal(4, 16);
+
+        view = await Record(view, BreakShot(), Missed(), RanOut());   // 24-16
+        view = await Record(view, BreakShot(), RanOut());             // 44-16: break and run
+        view = await Record(view, BreakShot(), Missed(), RanOut());   // 50 comes up mid-rack
+        view.Session.WinningSeat.Should().Be(0);
+        view.Totals.Should().Equal(50, 16);
+
+        (await _service.GetRecordsAsync(_me)).Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new RackRecord(GameDiscipline.AmericanRotation, TableSize.NineFoot, false, 3, 0, 1, (4 + 20 + 20) / 3.0),
+            "the last rack stopped at the winning point, so it is left out");
+        (await _service.GetRecordsAsync(_friend)).Single().PointsPerRack.Should().BeApproximately(16 / 3.0, 0.001);
+    }
+
+    [Fact]
     public async Task Finish_KeepsFinishedRacks_AndAnUnplayedSessionIsDeleted()
     {
         var played = await Record(await Start(Ghost()), BreakShot(), RanOut(), BreakShot());

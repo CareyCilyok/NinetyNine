@@ -28,6 +28,9 @@ public sealed record RuleSet(
     /// <summary>The published defaults for this game.</summary>
     public SessionOptions DefaultOptions { get; init; } = new();
 
+    /// <summary>What a whole rack is worth, where points carry over and the number matters.</summary>
+    public int RackValue => Enumerable.Range(1, BallsRacked).Sum(BallValue);
+
     /// <summary>Points for pocketing one ball, where the number matters.</summary>
     public Func<int, int> BallValue { get; init; } = static _ => 1;
 
