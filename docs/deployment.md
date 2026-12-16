@@ -706,7 +706,8 @@ connects out to Cloudflare and visitors arrive through it, so no port needs open
   redirects to the main name.
 - The repository variable `PUBLIC_URL` is the whole address. The smoke test and emails use it; unset, the
   smoke test uses the server's IP address.
-- `caddy` answers on port 80 for the bare address (`Caddyfile`).
+- `caddy` answers on port 80 and sends the bare address to the name (`Caddyfile`, which also says how to
+  serve the site there again if Cloudflare is ever down).
 - `ASPNETCORE_FORWARDEDHEADERS_ENABLED` makes the app believe the proxy about the scheme. That is safe
   only while the app's own port is not published.
 - All traffic is readable by Cloudflare, which decrypts and re-encrypts it.

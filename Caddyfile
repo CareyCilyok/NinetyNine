@@ -10,8 +10,8 @@ http://www.{$SITE_DOMAIN} {
 	redir https://{$SITE_DOMAIN}{uri} permanent
 }
 
-# The bare address. Still the site itself until HTTPS is known to work; then
-# this becomes a redirect to https://{$SITE_DOMAIN}{uri}.
+# The bare address, from before the site had a name. To serve the site here
+# again, for instance if Cloudflare is down, use: reverse_proxy web:8080
 http:// {
-	reverse_proxy web:8080
+	redir https://{$SITE_DOMAIN}{uri} temporary
 }
