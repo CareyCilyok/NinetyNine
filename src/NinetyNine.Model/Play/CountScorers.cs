@@ -44,24 +44,29 @@ internal abstract class OwedBallScorer(RackSetup setup) : RackScorer(setup)
             return;
         }
 
-        if (Options.OwedBallsLose is { } limit)
+        // Cancel before looking at the limit: a ball that is cancelled is not
+        // owed any more.
+        if (Options.OwedBallsCancel && Setup.Seats == 2 && State.Scores[0] < 0 && State.Scores[1] < 0)
         {
-            if (State.Scores[Shooter] <= -limit)
-            {
-                ShooterLoses(e, RackEndReason.OwedTooMany);
-                return;
-            }
+            var shared = Math.Min(-State.Scores[0], -State.Scores[1]);
+            State.Scores[0] += shared;
+            State.Scores[1] += shared;
+            State.JustCancelled = shared;
+        }
 
-            // Derby City: when both sides owe, the debts cancel.
-            if (Setup.Seats == 2 && State.Scores[0] < 0 && State.Scores[1] < 0)
-            {
-                var shared = Math.Min(-State.Scores[0], -State.Scores[1]);
-                State.Scores[0] += shared;
-                State.Scores[1] += shared;
-            }
+        if (State.Scores[Shooter] <= -Options.OwedBallsLose)
+        {
+            ShooterLoses(e, RackEndReason.OwedTooMany);
+            return;
         }
 
         PassTable(e, FoulReason(kind), kind == FoulKind.Scratch ? BallInHand.BehindHeadString : BallInHand.None);
+    }
+
+    protected override void OnRunOut(TableEvent e)
+    {
+        while (!HasReachedTarget(Shooter)) Score(Shooter, 1);
+        ShooterWins(e, TurnEndReason.TargetReached, RackEndReason.TargetReached);
     }
 
     // Scores and debts carry over a stalemate (WPA 12.10, 13.11), so the base
@@ -100,18 +105,6 @@ internal sealed class OnePocketScorer(RackSetup setup) : OwedBallScorer(setup)
     {
         CheckCount(e);
         Pocket(e, TurnEndReason.Miss);
-    }
-
-    protected override void OnRunOut(TableEvent e)
-    {
-        var needed = 0;
-        while (!HasReachedTarget(Shooter))
-        {
-            Score(Shooter, 1);
-            needed++;
-        }
-
-        if (needed > 0) ShooterWins(e, TurnEndReason.TargetReached, RackEndReason.TargetReached);
     }
 
     protected override void OnTurnOver(TableEvent e)

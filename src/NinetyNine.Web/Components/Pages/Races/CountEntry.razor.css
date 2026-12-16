@@ -1,0 +1,72 @@
+.nn-count {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nn-space-3);
+}
+
+.nn-count__steppers {
+    flex: 1 1 auto;
+    display: grid;
+    gap: var(--nn-space-3);
+    align-content: center;
+}
+
+.nn-count__stepper {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: var(--nn-space-2) var(--nn-space-4);
+}
+
+.nn-count__stepper p {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: center;
+    font-weight: 600;
+    color: var(--nn-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.nn-count__stepper output {
+    min-width: 2ch;
+    text-align: center;
+    font-family: var(--nn-font-mono);
+    font-size: 2.75rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--nn-text-primary);
+}
+
+.nn-count__step {
+    min-height: 4.5rem;
+    background: var(--nn-bg-secondary);
+    border: 2px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    color: var(--nn-text-primary);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.nn-count__step:disabled {
+    color: var(--nn-text-tertiary);
+    border-style: dashed;
+    cursor: default;
+}
+
+.nn-count__step:focus-visible {
+    outline: 3px solid var(--nn-text-primary);
+    outline-offset: 2px;
+}
+
+.nn-count__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--nn-space-2);
+}
+
+.nn-count__row .nn-play__secondary {
+    min-width: 0;
+    min-height: 3rem;
+}

@@ -32,10 +32,17 @@ public sealed record SessionOptions
     public bool EightBallFoulsBehindHeadString { get; init; }
 
     /// <summary>
-    /// One Pocket and banks: owing this many balls loses the rack (Derby City
-    /// uses 5). Null means there is no limit.
+    /// One Pocket and banks: owing this many balls loses the rack. Null means
+    /// a player may owe any number. Independent of
+    /// <see cref="OwedBallsCancel"/>: Derby City plays both, with 5.
     /// </summary>
     public int? OwedBallsLose { get; init; }
+
+    /// <summary>
+    /// One Pocket and banks: when both sides owe, the debts cancel ball for
+    /// ball until one side owes nothing. Used to speed up play.
+    /// </summary>
+    public bool OwedBallsCancel { get; init; }
 
     /// <summary>One Pocket: a ball in the breaker's own pocket on the break means rack and break again.</summary>
     public bool RebreakOnOwnPocketBreak { get; init; }

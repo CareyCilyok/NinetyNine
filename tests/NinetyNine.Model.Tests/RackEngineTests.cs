@@ -316,17 +316,86 @@ public class RackEngineTests
             .Scores.Should().Equal(0, 0);
     }
 
-    [Fact]
-    public void OnePocket_DerbyCity_OwingFiveLoses_AndSharedDebtsCancel()
-    {
-        var derby = Setup(GameDiscipline.OnePocket,
-            new SessionOptions { OwedBallsLose = 5, ThreeFouls = false });
+    // ── Owed balls: the three ways to play them, and the two together ─────────
 
-        Play(derby, BreakCount(0, BreakOutcome.Scratch), Fouled()).Scores.Should().Equal(0, 0);
-        Won(Play(derby,
-                BreakCount(0, BreakOutcome.Scratch), Safe(), Fouled(), Safe(), Fouled(), Safe(),
-                Fouled(), Safe(), Fouled()),
-            1, RackEndReason.OwedTooMany);
+    private static readonly GameDiscipline[] OwingGames =
+        [GameDiscipline.OnePocket, GameDiscipline.NineBallBanks, GameDiscipline.BankPool];
+
+    public static TheoryData<GameDiscipline> GamesWithOwedBalls => [.. OwingGames];
+
+    private static RackSetup Owing(GameDiscipline game, bool cancel, int? limit) =>
+        Setup(game, new SessionOptions { OwedBallsCancel = cancel, OwedBallsLose = limit, ThreeFouls = false });
+
+    /// <summary>Seat 0 scratches on the break, then both sides foul in turn.</summary>
+    private static TableEvent[] FoulsInTurn(int more) =>
+        [BreakCount(0, BreakOutcome.Scratch), .. Enumerable.Repeat(Fouled(), more)];
+
+    /// <summary>Seat 0 fouls every time; seat 1 plays safe.</summary>
+    private static TableEvent[] SeatZeroFouls(int times) =>
+        [BreakCount(0, BreakOutcome.Scratch), .. Enumerable.Range(1, times - 1).SelectMany(_ => new[] { Safe(), Fouled() })];
+
+    [Theory, MemberData(nameof(GamesWithOwedBalls))]
+    public void OwedBalls_ByDefault_HaveNoLimit_AndNothingCancels(GameDiscipline game)
+    {
+        var defaults = RuleSet.For(game).DefaultOptions;
+        defaults.OwedBallsLose.Should().BeNull();
+        defaults.OwedBallsCancel.Should().BeFalse();
+
+        var setup = Owing(game, cancel: false, limit: null);
+        Play(setup, FoulsInTurn(5)).Scores.Should().Equal(-3, -3);
+
+        var deep = Play(setup, SeatZeroFouls(12));
+        deep.Scores[0].Should().Be(-12);
+        deep.IsOver.Should().BeFalse();
+    }
+
+    [Theory, MemberData(nameof(GamesWithOwedBalls))]
+    public void OwedBalls_Cancelling_TakesOneFromEachSide_AndThereIsNoLimit(GameDiscipline game)
+    {
+        var setup = Owing(game, cancel: true, limit: null);
+
+        var even = Play(setup, FoulsInTurn(1));
+        even.Scores.Should().Equal(0, 0);
+        even.JustCancelled.Should().Be(1);
+        even.CountOnTable.Should().Be(RuleSet.For(game).BallsRacked, "a cancelled ball is never spotted");
+
+        // Seat 0 owes three, then seat 1 fouls: three against one leaves two.
+        var partly = Play(setup, [.. SeatZeroFouls(3), Fouled()]);
+        partly.Scores.Should().Equal(-2, 0);
+        Play(setup, [.. SeatZeroFouls(3), Fouled(), Safe()]).JustCancelled.Should().Be(0, "only the foul cancelled anything");
+
+        Play(setup, SeatZeroFouls(12)).IsOver.Should().BeFalse();
+    }
+
+    [Theory, MemberData(nameof(GamesWithOwedBalls))]
+    public void OwedBalls_FiveLoses_ButBothSidesCanOwe(GameDiscipline game)
+    {
+        var setup = Owing(game, cancel: false, limit: 5);
+
+        var both = Play(setup, FoulsInTurn(7));
+        both.Scores.Should().Equal([-4, -4], "nothing cancels under this rule");
+        both.IsOver.Should().BeFalse();
+
+        var lost = Play(setup, FoulsInTurn(8));
+        Won(lost, 1, RackEndReason.OwedTooMany);
+        lost.Scores.Should().Equal(-5, -4);
+    }
+
+    [Theory, MemberData(nameof(GamesWithOwedBalls))]
+    public void OwedBalls_DerbyCity_PlaysBothRulesTogether(GameDiscipline game)
+    {
+        var setup = Owing(game, cancel: true, limit: 5);
+        Play(setup, FoulsInTurn(9)).Scores.Should().Equal(0, 0);
+        Play(setup, SeatZeroFouls(4)).IsOver.Should().BeFalse();
+        Won(Play(setup, SeatZeroFouls(5)), 1, RackEndReason.OwedTooMany);
+    }
+
+    [Fact]
+    public void Banks_CanBeRunOut()
+    {
+        var state = Play(Setup(GameDiscipline.NineBallBanks), BreakCount(1), RanOut());
+        Won(state, 0, RackEndReason.TargetReached);
+        state.Scores.Should().Equal(5, 0);
     }
 
     [Fact]

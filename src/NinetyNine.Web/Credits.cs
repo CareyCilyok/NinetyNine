@@ -45,7 +45,7 @@ public static class Credits
             ]),
 
         new("rules", "Rules of the other games",
-            "8-ball, 9-ball and 10-ball can be scored here now. The rest are behind games still being added.",
+            "8-ball, 9-ball, 10-ball, One Pocket and both kinds of banks can be scored here now. The rest are behind games still being added.",
             [
                 new("Rules of Play, effective 15 September 2025", "World Pool-Billiard Association",
                     "https://wpapool.com/wp-content/uploads/2025/09/2025.09.15-WPA-Rules.pdf",

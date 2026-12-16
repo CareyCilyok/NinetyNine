@@ -24,9 +24,11 @@
     else
     {
         var view = _race.View;
+        var counts = RaceText.CountsBalls(view.Part.Discipline);
         <h1 aria-live="polite" aria-atomic="true">@RaceText.AtTheTable(view, _race.Names)</h1>
         <p class="nn-sweat-race__meta">
             <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active ? $" · rack {active.RackNumber}" : "")</span>
+            @if (counts) { <span>@RaceText.OwedRule(view.Session.Options)</span> }
             <RailCount TableId="_race.Id" />
         </p>
 
@@ -34,17 +36,25 @@
             @for (var i = 0; i < view.Session.Seats.Count; i++)
             {
                 var up = view.State?.SeatToAct == i;
+                var balls = counts && view.State is { } s ? s.Scores[i] : (int?)null;
                 <li class="@(up ? "nn-sweat-race__side nn-sweat-race__side--up" : "nn-sweat-race__side")">
                     <span class="nn-sweat-race__name">
                         @RaceText.Name(view.Session.Seats[i], _race.Names)
                         @if (RaceText.Group(view.State, i) is { } group) { <small>@group</small> }
+                        @if (balls is { } n) { <small>@Math.Max(0, n) of @RaceText.RackTarget(view, i) balls</small> }
+                        @if (RaceText.Owes(view, i) is { } owes) { <small class="nn-sweat-race__owes">@owes</small> }
                     </span>
                     <span class="nn-sweat-race__racks">@view.Score.Scores[i]</span>
                 </li>
             }
         </ul>
 
-        @if (view.State is { Phase: not RackPhase.Break } state)
+        @if (RaceText.Cancelled(view.State) is { } cancelled)
+        {
+            <p role="status">@cancelled.</p>
+        }
+
+        @if (!counts && view.State is { Phase: not RackPhase.Break } state)
         {
             <h2>Still up</h2>
             <ul class="nn-sweat-race__balls">
@@ -122,6 +132,8 @@
         return rack.EndReason switch
         {
             RackEndReason.WinningBall when rack.Turns.Count(t => t.Seat == seat) == 1 => $"{name} ran out",
+            RackEndReason.TargetReached when rack.Turns.Count(t => t.Seat == seat) == 1 => $"{name} ran out",
+            RackEndReason.OwedTooMany => $"{name}, on owed balls",
             RackEndReason.ThreeFouls => $"{name}, on three fouls",
             RackEndReason.EightLost => $"{name}, on an early 8",
             _ => name,

@@ -85,3 +85,8 @@
     padding-left: var(--nn-space-5);
     color: var(--nn-text-primary);
 }
+
+.nn-sweat-race .nn-sweat-race__owes {
+    color: var(--nn-danger);
+    font-weight: 700;
+}

@@ -50,6 +50,7 @@ internal abstract class RackScorer
     public void Apply(TableEvent e)
     {
         if (State.IsOver) throw Refuse("RackOver", "This rack is finished.");
+        State.JustCancelled = 0;
 
         switch (e.Kind)
         {

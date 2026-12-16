@@ -30,6 +30,12 @@ public sealed record StartSessionRequest
     /// <summary>Racks or points the opponent needs. Null means the same as the caller.</summary>
     public int? OpponentTarget { get; init; }
 
+    /// <summary>Balls that win the caller a rack, as in a 9-7 game of One Pocket. Null uses the game's own.</summary>
+    public int? MyRackTarget { get; init; }
+
+    /// <summary>Balls that win the opponent a rack. Null uses the game's own.</summary>
+    public int? OpponentRackTarget { get; init; }
+
     public bool OpponentBreaksFirst { get; init; }
 
     /// <summary>House rules. Null uses the game's published defaults.</summary>

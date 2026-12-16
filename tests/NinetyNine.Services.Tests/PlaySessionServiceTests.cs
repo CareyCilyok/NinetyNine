@@ -186,6 +186,34 @@ public class PlaySessionServiceTests
             .Success.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(GameDiscipline.OnePocket, 9, 7, true)]
+    [InlineData(GameDiscipline.OnePocket, 10, 7, false)]
+    [InlineData(GameDiscipline.NineBallBanks, 6, 4, true)]
+    [InlineData(GameDiscipline.NineBallBanks, 6, 5, false)]
+    [InlineData(GameDiscipline.BankPool, null, null, true)]
+    public async Task ABallHandicap_IsKept_AndCannotRunTheTableOut(GameDiscipline game, int? mine, int? theirs, bool allowed)
+    {
+        var result = await _service.StartAsync(_me, Friend(3) with
+        {
+            Discipline = game,
+            MyRackTarget = mine,
+            OpponentRackTarget = theirs,
+            Options = new SessionOptions { OwedBallsCancel = true, OwedBallsLose = 5 },
+        });
+
+        if (!allowed)
+        {
+            result.ErrorCode.Should().Be("HandicapTooHigh");
+            return;
+        }
+
+        var stored = (await _service.GetAsync(_me, result.Value!.Session.SessionId)).Value!.Session;
+        stored.Seats.Select(s => s.RackTarget).Should().Equal(mine, theirs);
+        stored.Options.OwedBallsCancel.Should().BeTrue();
+        stored.Options.OwedBallsLose.Should().Be(5);
+    }
+
     [Fact]
     public async Task Finish_KeepsFinishedRacks_AndAnUnplayedSessionIsDeleted()
     {

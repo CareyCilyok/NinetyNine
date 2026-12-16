@@ -1,0 +1,113 @@
+@using NinetyNine.Web.Services
+@using static NinetyNine.Model.TableEvent
+
+@*
+    The entry controls for games that count balls: One Pocket and banks. Any
+    ball is as good as another, so it is plus and minus instead of a tray.
+    Race.razor owns the page, the score and the saving.
+*@
+<section class="nn-play__entry nn-count" aria-label="Score this rack">
+    <div class="nn-count__steppers">
+        @Stepper(OwnLabel, _own, v => _own = v)
+        @if (IsOnePocket)
+        {
+            @Stepper($"In {OtherName}'s pocket", _theirs, v => _theirs = v)
+        }
+    </div>
+
+    <div class="nn-count__row">
+        @foreach (var action in Actions())
+        {
+            <button type="button" class="nn-play__secondary" disabled="@Busy" @onclick="() => SendAsync(action.Events)">
+                @action.Label
+            </button>
+        }
+    </div>
+</section>
+
+<div class="nn-play__commit">
+    @if (CanUndo)
+    {
+        <button type="button" class="nn-play__secondary" disabled="@Busy" @onclick="OnUndo">Undo</button>
+    }
+    <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter"
+            disabled="@Busy" @onclick="() => SendAsync(Main().Events)">
+        @Main().Label
+    </button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RackState State { get; set; } = default!;
+    [Parameter, EditorRequired] public GameDiscipline Game { get; set; }
+    [Parameter, EditorRequired] public string OtherName { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool CanUndo { get; set; }
+    [Parameter, EditorRequired] public EventCallback<TableEvent[]> OnRecord { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnUndo { get; set; }
+
+    private sealed record CountAction(string Label, params TableEvent[] Events);
+
+    private int _own;
+    private int _theirs;
+
+    private bool IsOnePocket => Game == GameDiscipline.OnePocket;
+    private bool Breaking => State.Phase == RackPhase.Break;
+
+    private string OwnLabel => IsOnePocket ? "In their own pocket"
+        : Breaking ? "Fell on the break" : "Banked";
+
+    private CountAction Main()
+    {
+        if (Breaking) return new(_own == 0 ? "Broke dry" : $"Broke, {Balls(_own)}", BreakCount(_own, opponent: _theirs));
+        return _own == 0
+            ? new("Missed", MissedCount(_theirs))
+            : new(IsOnePocket ? $"Made {_own}, still shooting" : $"Banked {_own}, still shooting", PocketedCount(_own, _theirs));
+    }
+
+    private IEnumerable<CountAction> Actions()
+    {
+        if (Breaking)
+        {
+            yield return new("Scratched", BreakCount(0, BreakOutcome.Scratch, _theirs));
+            yield return new("Fouled", BreakCount(0, BreakOutcome.Foul, _theirs));
+            if (!IsOnePocket && _own == 0)
+                yield return new("Illegal break", BreakCount(0, BreakOutcome.Illegal));
+            yield break;
+        }
+
+        if (_own == 0)
+        {
+            yield return new("Safety", Safe() with { OpponentCount = _theirs });
+            yield return new("Fouled", Fouled() with { OpponentCount = _theirs });
+            yield return new("Scratched", Fouled(FoulKind.Scratch) with { OpponentCount = _theirs });
+            yield return new("Ran out", RanOut());
+            yield break;
+        }
+
+        // Balls were made first, and then the turn ended.
+        var made = PocketedCount(_own, _theirs);
+        yield return new("…then missed", made, Missed());
+        yield return new("…then safe", made, Safe());
+        yield return new("…then fouled", made, Fouled());
+        yield return new("…then scratched", made, Fouled(FoulKind.Scratch));
+    }
+
+    private async Task SendAsync(TableEvent[] events)
+    {
+        await OnRecord.InvokeAsync(events);
+        _own = _theirs = 0;
+    }
+
+    private static string Balls(int n) => n == 1 ? "1 ball down" : $"{n} balls down";
+
+    private RenderFragment Stepper(string label, int value, Action<int> set) =>
+        @<div class="nn-count__stepper" role="group" aria-label="@label">
+            <p>@label</p>
+            <button type="button" class="nn-count__step" aria-label="One less" disabled="@(Busy || value == 0)"
+                    @onclick="() => set(value - 1)">&minus;</button>
+            <output aria-live="polite">@value</output>
+            <button type="button" class="nn-count__step" aria-label="One more"
+                    disabled="@(Busy || _own + _theirs >= State.CountOnTable)"
+                    @onclick="() => set(value + 1)">+</button>
+        </div>;
+}

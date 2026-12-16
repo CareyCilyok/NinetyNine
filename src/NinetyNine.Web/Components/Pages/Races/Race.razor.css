@@ -112,3 +112,28 @@
     align-content: center;
     flex: 1 1 auto;
 }
+
+.nn-race__balls {
+    font-family: var(--nn-font-mono);
+    font-size: var(--nn-text-3xl);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--nn-accent-gold);
+}
+
+.nn-race__balls small {
+    font-size: var(--nn-text-sm);
+    font-weight: 400;
+    color: var(--nn-text-secondary);
+}
+
+.nn-race__owes {
+    margin-left: var(--nn-space-2);
+    color: var(--nn-danger);
+}
+
+.nn-race__rule {
+    margin: 0;
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}

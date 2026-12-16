@@ -598,6 +598,6 @@ targets and races; table size and pocket class.
 7. Handicaps in v1: per-seat targets and races, or even-up only?
 8. 3+ players: are ring 9-ball and multi-player 61 wanted, or two seats (plus teams) only?
 9. Rack concession: house convention allowed, or WPA (concession loses the match)?
-10. Banks and One Pocket negative limit: none (WPA) or −5 (Derby City)?
+10. Banks and One Pocket negative limit: none (WPA) or −5 (Derby City)? **Decided 2026-12-15:** no limit by default; cancelling and a limit of five are separate options.
 11. 14.1 runs across re-racks: is one `Rack` per 14.1 game acceptable (item 12 in §4)?
 12. Snooker and three-cushion: keep declared, or remove from planning entirely?

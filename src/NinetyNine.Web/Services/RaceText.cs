@@ -1,5 +1,6 @@
 using NinetyNine.Model;
 using NinetyNine.Services;
+using SessionOptions = NinetyNine.Model.SessionOptions;
 
 namespace NinetyNine.Web.Services;
 
@@ -8,7 +9,8 @@ public static class RaceText
 {
     /// <summary>The games the race screen scores.</summary>
     public static IReadOnlyList<GameDiscipline> Games { get; } =
-        [GameDiscipline.NineBall, GameDiscipline.TenBall, GameDiscipline.EightBall];
+        [GameDiscipline.NineBall, GameDiscipline.TenBall, GameDiscipline.EightBall,
+            GameDiscipline.OnePocket, GameDiscipline.NineBallBanks, GameDiscipline.BankPool];
 
     public static string Game(GameDiscipline game) => DisciplineRules.For(game).DisplayName;
 
@@ -74,6 +76,41 @@ public static class RaceText
         BallGroup.Solids => "solids",
         BallGroup.Stripes => "stripes",
         _ => null,
+    };
+
+    /// <summary>Whether this game counts balls, so that a player can owe some.</summary>
+    public static bool CountsBalls(GameDiscipline game) => !RuleSet.For(game).NumbersMatter;
+
+    /// <summary>The balls a seat needs to win a rack.</summary>
+    public static int RackTarget(SessionView view, int seat) =>
+        view.Session.Seats[seat].RackTarget ?? RuleSet.For(view.Part.Discipline).DefaultRackTarget!.Value;
+
+    /// <summary>How owed balls are played, for the games that count balls.</summary>
+    public static string OwedRule(SessionOptions options) => (options.OwedBallsCancel, options.OwedBallsLose) switch
+    {
+        (false, null) => "Owed balls: no limit",
+        (true, null) => "Owed balls: cancel when both owe",
+        (false, { } n) => $"Owed balls: owing {n} loses",
+        (true, { } n) => $"Owed balls: cancel, and owing {n} loses",
+    };
+
+    /// <summary>
+    /// What a seat owes, as its rule needs it said: "owes 2", or "owes 3 of 5"
+    /// where reaching the limit loses the rack. Null when it owes nothing.
+    /// </summary>
+    public static string? Owes(SessionView view, int seat)
+    {
+        if (view.State is not { } state || state.Scores[seat] >= 0) return null;
+        var owed = -state.Scores[seat];
+        return view.Session.Options.OwedBallsLose is { } limit ? $"owes {owed} of {limit}" : $"owes {owed}";
+    }
+
+    /// <summary>Said once, after a foul that cancelled debts on both sides.</summary>
+    public static string? Cancelled(RackState? state) => state?.JustCancelled switch
+    {
+        null or 0 => null,
+        1 => "Both owed, so 1 ball each is cancelled",
+        var n => $"Both owed, so {n} balls each are cancelled",
     };
 
     /// <summary>"42%", over the racks played.</summary>

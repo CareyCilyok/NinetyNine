@@ -2,7 +2,7 @@
 @inject IPlaySessionService Sessions
 @inject NavigationManager Navigation
 
-@* Start 9-ball, 10-ball or 8-ball from the Play page. *@
+@* Start any race from the Play page. *@
 <section class="nn-start__section nn-start-race" aria-labelledby="nn-start-race-title">
     <h2 class="nn-start__heading" id="nn-start-race-title">Play a race</h2>
 
@@ -14,7 +14,7 @@
     <div class="nn-start-race__fields">
         <label class="nn-start__field">
             <span class="form-label">Game</span>
-            <select class="form-select" @bind="_game">
+            <select class="form-select" id="race-game" @bind="_game" @bind:after="GameChanged">
                 @foreach (var game in RaceText.Games)
                 {
                     <option value="@game">@RaceText.Game(game)</option>
@@ -25,7 +25,10 @@
         <label class="nn-start__field">
             <span class="form-label">Against</span>
             <select class="form-select" id="race-opponent" @bind="_opponent">
-                <option value="ghost">The ghost</option>
+                @if (RuleSet.For(_game).AllowsGhost)
+                {
+                    <option value="ghost">The ghost</option>
+                }
                 @foreach (var friend in Friends)
                 {
                     <option value="@friend.PlayerId">@friend.DisplayName</option>
@@ -55,6 +58,30 @@
             </label>
         }
 
+        @if (RaceText.CountsBalls(_game))
+        {
+            @if (_handicap)
+            {
+                <label class="nn-start__field">
+                    <span class="form-label">Balls you need</span>
+                    <input class="form-control" type="number" min="1" max="15" inputmode="numeric" @bind="_myBalls" />
+                </label>
+                <label class="nn-start__field">
+                    <span class="form-label">Balls they need</span>
+                    <input class="form-control" type="number" min="1" max="15" inputmode="numeric" @bind="_theirBalls" />
+                </label>
+            }
+            <label class="nn-start__field">
+                <span class="form-label">Owed balls</span>
+                <select class="form-select" id="race-owed" @bind="_owed">
+                    <option value="@OwedBalls.NoLimit">No limit</option>
+                    <option value="@OwedBalls.Cancel">Cancel when both owe</option>
+                    <option value="@OwedBalls.FiveLoses">Owing 5 loses</option>
+                    <option value="@OwedBalls.Both">Cancel, and owing 5 loses</option>
+                </select>
+            </label>
+        }
+
         <label class="nn-start__field">
             <span class="form-label">Table</span>
             <select class="form-select" @bind="_table">
@@ -69,7 +96,7 @@
     <div class="nn-start-race__checks">
         <label class="nn-start__check">
             <input type="checkbox" @bind="_handicap" />
-            <span>Different races <small>(a handicap, such as 7 and 5)</small></span>
+            <span>Handicap <small>(@(RaceText.CountsBalls(_game) ? "different balls or races" : "different races, such as 7 and 5"))</small></span>
         </label>
         @if (_opponent == "ghost")
         {
@@ -109,13 +136,28 @@
     private int? _theirs = 5;
     private TableSize _table;
     private bool _handicap;
+    private int? _myBalls;
+    private int? _theirBalls;
+    private OwedBalls _owed;
     private bool _hardGhost;
     private bool _theyBreak;
     private bool _winnerBreaks;
     private bool _starting;
     private string? _error;
 
+    /// <summary>The ways owed balls are played. Derby City plays the last.</summary>
+    private enum OwedBalls { NoLimit, Cancel, FiveLoses, Both }
+
+    private const int OwedLimit = 5;
+
     protected override void OnInitialized() => _table = Table;
+
+    private void GameChanged()
+    {
+        _myBalls = _theirBalls = RuleSet.For(_game).DefaultRackTarget;
+        if (_opponent == "ghost" && !RuleSet.For(_game).AllowsGhost)
+            _opponent = Friends.Count > 0 ? Friends[0].PlayerId.ToString() : "guest";
+    }
 
     private async Task StartAsync()
     {
@@ -134,12 +176,16 @@
             GuestName = _guest,
             MyTarget = _mine,
             OpponentTarget = _handicap ? _theirs : null,
+            MyRackTarget = _handicap && RaceText.CountsBalls(_game) ? _myBalls : null,
+            OpponentRackTarget = _handicap && RaceText.CountsBalls(_game) ? _theirBalls : null,
             OpponentBreaksFirst = _theyBreak,
             Options = RuleSet.For(_game).DefaultOptions with
             {
                 WinnerBreaks = !ghost && _winnerBreaks,
                 NoBallInHandAfterBreak = ghost && _hardGhost,
                 GhostWinsOnBreakScratch = ghost && _hardGhost,
+                OwedBallsCancel = RaceText.CountsBalls(_game) && _owed is (OwedBalls.Cancel or OwedBalls.Both),
+                OwedBallsLose = RaceText.CountsBalls(_game) && _owed is (OwedBalls.FiveLoses or OwedBalls.Both) ? OwedLimit : null,
             },
         });
 

@@ -240,7 +240,8 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | `Rack` as an ordered list of `TableEvent`s, `RackEngine`, `RuleSet` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61), American Rotation, and the ghost |
 | `racks` and `play_sessions` collections, repositories, indexes | done |
 | `IPlaySessionService`, account deletion and `--prune` for sessions | done |
-| Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 9-ball, 10-ball, 8-ball, against a friend, a guest or the ghost |
+| Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks and full-rack banks, against a friend, a guest or (where it makes sense) the ghost |
+| Screens for American Rotation, rotation (61) and straight pool | **not built** |
 | Mock races for the Development seed | **not built** |
 | Shot drills, exams | **not built** (phases 3 and 7) |
 | The engine's rules | **not yet checked by someone who plays each game** |
@@ -251,6 +252,9 @@ Rules for working on it:
   needs the engine to support it first. It names the rack and version on every press.
 - **`Rack.Events` is the record.** Turns, `SeatScores`, winner and end reason are a summary that only
   `RackEngine` writes. Change a rack through `RackEngine.Record`, `Undo` or `Replace`.
+- **Owed balls** (One Pocket, banks) have two separate options, owner decision 2026-12-15:
+  `OwedBallsCancel` and `OwedBallsLose`. Both off is the default (no limit). Never tie them together.
+  The screen always names the rule in play. `CountEntry.razor` is the entry for games that count balls.
 - An event never says who shot: the engine derives it. Never trust a seat sent by a client.
 - A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.
 - Where published rules differ, add a `SessionOptions` value and store it with the session. Don't

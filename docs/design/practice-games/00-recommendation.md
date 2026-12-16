@@ -134,8 +134,9 @@ Each has a default, so none of them blocks phase 0 or 1.
 
 1. **Rule sets.** Default: WPA, OnePocket.org for One Pocket, the inventor's rules for American
    Rotation. If your players use league rules, say which.
-2. **How far below zero a player may go in One Pocket and banks.** Default: no limit. Derby City ends
-   the game at −5, and it is an option either way.
+2. **Owed balls in One Pocket and banks.** Decided 2026-12-15: no limit by default, with two separate
+   options that can be used together: debts cancel when both sides owe, and owing five loses. Derby City
+   plays both.
 3. **Three or more players on one rack**, such as ring 9-ball. Default: the model allows it, but the
    first screens handle two sides.
 4. **Ratings for the new games.** Default: none until there are results to test one with.

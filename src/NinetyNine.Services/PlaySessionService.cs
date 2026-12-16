@@ -37,18 +37,18 @@ public sealed class PlaySessionService(
                 // a friend and not just any account.
                 if (request.FriendId is not { } friendId || !await friends.AreFriendsAsync(callerId, friendId, ct))
                     return Fail("NotAFriend", "Pick someone from your friends.");
-                opponent = new Seat { Players = [new SeatPlayer { PlayerId = friendId }], Target = theirTarget };
+                opponent = new Seat { Players = [new SeatPlayer { PlayerId = friendId }], Target = theirTarget, RackTarget = request.OpponentRackTarget };
                 break;
 
             case OpponentKind.Guest:
                 var name = request.GuestName?.Trim() ?? "";
                 if (name.Length is 0 or > MaxGuestName)
                     return Fail("BadPlayer", $"Give your opponent a name of up to {MaxGuestName} characters.");
-                opponent = new Seat { Players = [new SeatPlayer { GuestName = name }], Target = theirTarget };
+                opponent = new Seat { Players = [new SeatPlayer { GuestName = name }], Target = theirTarget, RackTarget = request.OpponentRackTarget };
                 break;
         }
 
-        var me = new Seat { Players = [new SeatPlayer { PlayerId = callerId }], Target = request.MyTarget };
+        var me = new Seat { Players = [new SeatPlayer { PlayerId = callerId }], Target = request.MyTarget, RackTarget = request.MyRackTarget };
         var session = new PlaySession
         {
             VenueId = request.VenueId,
@@ -66,6 +66,15 @@ public sealed class PlaySessionService(
             ],
         };
         if (session.Validate() is { } problem) return Fail(problem.Code, problem.Message);
+
+        // Where balls are counted one each, the two targets may add up to one
+        // more than the rack holds. Beyond that the table can be cleared with
+        // nobody there. (OnePocket.org 9.3 spots extra balls to allow it; the
+        // engine does not do that yet.)
+        if (!rules.NumbersMatter && rules.DefaultRackTarget is { } usual
+            && session.Seats.Sum(s => s.RackTarget ?? usual) > rules.BallsRacked + 1 && session.Seats.Count == 2)
+            return Fail("HandicapTooHigh",
+                $"The balls you both need can add up to {rules.BallsRacked + 1} at most in this game.");
 
         await sessions.CreateAsync(session, ct);
         logger.LogInformation("Player {PlayerId} started {Discipline} session {SessionId}",
@@ -195,7 +204,7 @@ public sealed class PlaySessionService(
                 if (!rack.IsComplete) continue;
                 var won = rack.WinningSeat == mySeat;
                 played.Add((rack.Discipline, session.Table.Size, session.GhostSeat is not null, won,
-                    won && rack.EndReason == RackEndReason.WinningBall
+                    won && rack.EndReason is (RackEndReason.WinningBall or RackEndReason.TargetReached)
                         && rack.Turns.Count(t => t.Seat == mySeat) == 1));
             }
         }

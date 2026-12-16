@@ -172,7 +172,7 @@ public sealed record DisciplineRules(
                 UsesCallShot: true, IsPlayable: false),
 
             [GameDiscipline.OnePocket] = new(
-                GameDiscipline.OnePocket, "One-pocket",
+                GameDiscipline.OnePocket, "One Pocket",
                 ScoringUnit.Rack, RackResolution.TargetWithinRack,
                 TurnRecording.BallsPocketed | TurnRecording.Points | TurnRecording.Fouls
                     | TurnRecording.Safeties | TurnRecording.Innings

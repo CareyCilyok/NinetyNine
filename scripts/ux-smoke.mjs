@@ -471,6 +471,7 @@ async function main() {
   await formChecks(cdp);
   await boardChecks(cdp);
   await raceChecks(cdp);
+  await countChecks(cdp);
   await raceSweatChecks(cdp);
   ws.close();
 }
@@ -574,6 +575,109 @@ async function raceChecks(page) {
   await until(/Made 1, 9/, ".nn-play__finish");
   await press("Made 1, 9");
   check("race: the 9 off a combination wins the rack for the shooter", await scoreIs("0-1"), await score());
+  await remove();
+}
+
+/** One Pocket, under each way of playing owed balls, and 9-Ball Banks. */
+async function countChecks(page) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const body = () => page.eval(`document.querySelector('.nn-race')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await body()), ms);
+  const press = async (label) => {
+    await sleep(800);
+    return page.eval(`(() => {
+      const b = [...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === ${JSON.stringify(label)});
+      b?.click();
+      return !!b;
+    })()`);
+  };
+  const choose = async (selector, text) => {
+    await page.eval(`(() => {
+      const s = document.querySelector('${selector}');
+      s.value = [...s.options].find(o => o.text === ${JSON.stringify(text)}).value;
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await sleep(500);
+  };
+  const start = async (game, owed) => {
+    await page.goto(`${BASE}/play`);
+    await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+    await sleep(1500);
+    await choose("#race-game", game);
+    await choose("#race-opponent", FRIEND);
+    if (owed) await choose("#race-owed", owed);
+    await page.eval(`document.querySelector('.nn-start-race__go').click()`);
+    await sees(/Rack 1/i, 15000);
+    await sleep(1000);
+  };
+  const plus = async (n, times = 1) => {
+    for (let i = 0; i < times; i++) {
+      await page.eval(`document.querySelectorAll('.nn-count__stepper')[${n}].querySelectorAll('button')[1].click()`);
+      await sleep(250);
+    }
+  };
+  const remove = async () => {
+    await page.eval(`document.querySelector('.nn-play__more').open = true`);
+    await sleep(300);
+    for (const label of [/Delete race/, /Yes, delete/]) {
+      await page.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => ${label}.test(b.textContent)).click()`);
+      await sleep(600);
+    }
+    await page.waitFor(() => page.eval(`location.pathname === '/play'`), 10000);
+  };
+
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+
+  await start("One Pocket");
+  check("one pocket: the controls fit the phone without scrolling",
+        await page.eval(`(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect();
+          const t = document.querySelector('.nn-count'); return r.bottom <= innerHeight + 1 && t.scrollHeight <= t.clientHeight + 1; })()`));
+  await press("Scratched");
+  await sees(new RegExp(`${FRIEND} at the table`));
+  await press("Fouled");
+  check("one pocket, no limit: both sides can owe", await sees(/owes 1[^]*owes 1/), await body());
+  await plus(0, 2);
+  await plus(1, 1);
+  await press("…then missed");
+  check("one pocket: a ball in the other pocket counts for the other player, and debts are paid first",
+        (await sees(/1\/8/)) && (await body()).match(/0\/8/g)?.length === 1 && !/owes/.test(await body()), await body());
+  await sleep(1200);
+  await page.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => /Stalemate.*carey breaks/.test(b.textContent)).click()`);
+  check("one pocket: a stalemate racks again and keeps the scores",
+        (await sees(/carey to break/)) && /1\/8/.test(await body()), await body());
+  await remove();
+
+  const ruleFits = () => page.eval(`(() => { const r = document.querySelector('.nn-race__rule'); return !!r && r.scrollWidth <= r.clientWidth; })()`);
+  await start("One Pocket", "Cancel, and owing 5 loses");
+  check("one pocket, both rules: the rule is on the screen in full",
+        (await sees(/cancel, and owing 5 loses/)) && await ruleFits(), await body());
+  await remove();
+
+  await start("One Pocket", "Cancel when both owe");
+  check("one pocket, cancelling: the rule is on the screen", await sees(/cancel when both owe/));
+  await press("Scratched");
+  await press("Fouled");
+  check("one pocket, cancelling: it says so, and nobody owes",
+        (await sees(/1 ball each is cancelled/)) && !/owes/.test(await body()), await body());
+  await remove();
+
+  await start("One Pocket", "Owing 5 loses");
+  await press("Scratched");
+  check("one pocket, five loses: it counts toward five", await sees(/owes 1 of 5/), await body());
+  // A safety in between, so that three fouls in a row does not end it first.
+  for (const mine of ["Fouled", "Safety", "Fouled", "Fouled", "Safety"]) { await press("Safety"); await press(mine); }
+  check("one pocket, five loses: four owed is still alive", await sees(/owes 4 of 5/), await body());
+  await press("Safety");
+  await press("Fouled");
+  check("one pocket, five loses: the fifth owed ball loses the rack", await sees(/Rack 2/i, 10000), await body());
+  await remove();
+
+  await start("9-Ball Banks");
+  check("banks: a rack is five balls", await sees(/0\/5/));
+  await press("Broke dry");
+  await sees(new RegExp(`${FRIEND} at the table`));
+  await press("Ran out");
+  check("banks: running out wins the rack", await sees(/Rack 2/i), await body());
   await remove();
 }
 

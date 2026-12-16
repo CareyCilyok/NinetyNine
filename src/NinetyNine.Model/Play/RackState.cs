@@ -102,6 +102,9 @@ public sealed class RackState
 
     public bool PushOutAvailable { get; internal set; }
 
+    /// <summary>How many owed balls the last event cancelled on each side.</summary>
+    public int JustCancelled { get; internal set; }
+
     /// <summary>The seat whose break stood.</summary>
     public int BreakingSeat { get; internal set; }
 
