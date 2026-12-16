@@ -1,0 +1,62 @@
+@inject IFriendService FriendService
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* "Add friend" on a profile. A plain form post: the profile page is static. *@
+<div class="nn-add-friend">
+    @if (_viewerId is null)
+    {
+        <a class="btn btn-primary btn-sm" href="login?ReturnUrl=@Uri.EscapeDataString($"/players/{PlayerId}")">
+            Sign in to add @DisplayName as a friend
+        </a>
+    }
+    else
+    {
+        switch (_state)
+        {
+            case RelationshipState.None:
+                <EditForm Model="_form" FormName="add-friend" OnValidSubmit="SendAsync">
+                    <button type="submit" class="btn btn-primary btn-sm">Add friend</button>
+                </EditForm>
+                break;
+            case RelationshipState.RequestSent:
+                <p role="status">Friend request sent.</p>
+                break;
+            case RelationshipState.RequestReceived:
+                <a class="btn btn-primary btn-sm" href="friends?tab=requests">Answer their friend request</a>
+                break;
+            case RelationshipState.Friends:
+                <p>You&rsquo;re friends.</p>
+                break;
+        }
+    }
+
+    @if (_error is not null)
+    {
+        <p class="text-danger" role="alert">@_error</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+    [Parameter, EditorRequired] public string DisplayName { get; set; } = "";
+
+    private readonly object _form = new();
+    private Guid? _viewerId;
+    private RelationshipState? _state;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out var id)) return;
+        _viewerId = id;
+        _state = await FriendService.GetRelationshipAsync(id, PlayerId);
+    }
+
+    private async Task SendAsync()
+    {
+        var result = await FriendService.SendRequestAsync(_viewerId!.Value, PlayerId);
+        if (result.Success) _state = RelationshipState.RequestSent;
+        else _error = result.ErrorMessage ?? "Could not send the request.";
+    }
+}

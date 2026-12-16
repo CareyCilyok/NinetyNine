@@ -1,4 +1,7 @@
-@* The note from the owner on the home page. Plain text: edit it freely. *@
+@inject IPlayerRepository PlayerRepository
+
+@* The note from the owner on the home page. Edit the words freely; the two
+   names link to their profiles, where a visitor can add them as a friend. *@
 <section class="nn-disclaimer" aria-labelledby="nn-disclaimer-title">
     <h2 id="nn-disclaimer-title">A note about this app</h2>
     <p>
@@ -7,14 +10,50 @@
         don&rsquo;t take it as an example of my professional work.
     </p>
     <p>
-        I&rsquo;m also not its author. <strong>Claude Code, Anthropic&rsquo;s AI coding tool, wrote
-        it.</strong> My part was acting as its architect, along with George.
+        It&rsquo;s not secured, either. If you&rsquo;ve somehow found yourself here, you&rsquo;ll
+        notice there&rsquo;s no domain name, so you probably know @Person(George, "George") or
+        @Person(Owner, Owner) (me).
     </p>
     <p>
-        So expect some rough edges. Use a password you don&rsquo;t use anywhere else, and if
-        something looks wrong, tell us with the Feedback button once you&rsquo;re signed in.
+        I&rsquo;m also not its author. <strong>Claude Code, Anthropic&rsquo;s AI coding tool, wrote
+        it.</strong> My part was acting as its architect, along with @Person(George, "George").
+    </p>
+    <p>
+        So expect some rough edges. Create an email address just for this site, use a password you
+        don&rsquo;t use anywhere else, and if something looks wrong, tell us with the Feedback button
+        once you&rsquo;re signed in.
     </p>
     <p class="nn-disclaimer__more">
         <a href="credits">Sources and credits</a>
     </p>
 </section>
+
+@code {
+    private const string Owner = "Weatherby66";
+    private const string George = "george";
+
+    private readonly Dictionary<string, Guid> _ids = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        foreach (var name in new[] { Owner, George })
+            if (await PlayerRepository.GetByDisplayNameAsync(name) is { RetiredAt: null } player)
+                _ids[name] = player.PlayerId;
+    }
+
+    /// <summary>A link to a profile, or plain text where that account does not exist.</summary>
+    private RenderFragment Person(string displayName, string text) => builder =>
+    {
+        // Built by hand: markup here would put a space before a full stop.
+        if (!_ids.TryGetValue(displayName, out var id))
+        {
+            builder.AddContent(0, text);
+            return;
+        }
+
+        builder.OpenElement(1, "a");
+        builder.AddAttribute(2, "href", $"players/{id}");
+        builder.AddContent(3, text);
+        builder.CloseElement();
+    };
+}
