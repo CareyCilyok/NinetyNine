@@ -1,0 +1,32 @@
+@using Microsoft.Extensions.Caching.Memory
+@inject IPlayerRepository PlayerRepository
+@inject IMemoryCache Cache
+@inject ILogger<UserCount> Logger
+
+@* How many accounts there are. In the footer of every page, so it is counted
+   at most once a minute and can never take a page down with it. *@
+@if (_count is { } count)
+{
+    <span class="nn-user-count">@count @(count == 1 ? "user" : "users")</span>
+}
+
+@code {
+    private const string CacheKey = "user-count";
+    private long? _count;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _count = await Cache.GetOrCreateAsync(CacheKey, entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+                return PlayerRepository.CountActiveAsync();
+            });
+        }
+        catch (Exception e)
+        {
+            Logger.LogWarning(e, "Could not count the users");
+        }
+    }
+}

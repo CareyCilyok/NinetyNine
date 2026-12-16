@@ -103,6 +103,7 @@ public class AuthPageTests : BunitContext
         public Task DeleteAsync(Guid playerId, CancellationToken ct = default) => Task.CompletedTask;
         public Task<IReadOnlyList<Player>> ListAllAsync(CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Player>>(Array.Empty<Player>());
+        public Task<long> CountActiveAsync(CancellationToken ct = default) => Task.FromResult(0L);
     }
 
     private sealed class StubWebHostEnvironment : IWebHostEnvironment

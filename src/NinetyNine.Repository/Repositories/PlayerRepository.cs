@@ -154,4 +154,7 @@ public sealed class PlayerRepository(INinetyNineDbContext context, ILogger<Playe
         var all = await _collection.Find(Builders<Player>.Filter.Empty).ToListAsync(ct);
         return all.AsReadOnly();
     }
+
+    public Task<long> CountActiveAsync(CancellationToken ct = default) =>
+        _collection.CountDocumentsAsync(Builders<Player>.Filter.Eq(p => p.RetiredAt, null), cancellationToken: ct);
 }

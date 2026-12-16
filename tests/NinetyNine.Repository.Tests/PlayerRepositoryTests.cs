@@ -166,4 +166,16 @@ public class PlayerRepositoryTests(MongoFixture fixture)
         await act.Should().ThrowAsync<Exception>("duplicate display names violate unique index");
     }
 
+    [Fact]
+    public async Task CountActiveAsync_LeavesOutDeletedAccounts()
+    {
+        var repo = CreateRepo();
+        var before = await repo.CountActiveAsync();
+        await repo.CreateAsync(MakePlayer($"Count_{Guid.NewGuid():N}"));
+        var gone = MakePlayer($"Count_{Guid.NewGuid():N}");
+        gone.RetiredAt = DateTime.UtcNow;
+        await repo.CreateAsync(gone);
+
+        (await repo.CountActiveAsync()).Should().Be(before + 1);
+    }
 }

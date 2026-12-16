@@ -43,4 +43,7 @@ public interface IPlayerRepository
     /// players max — so no pagination.
     /// </summary>
     Task<IReadOnlyList<Player>> ListAllAsync(CancellationToken ct = default);
+
+    /// <summary>How many accounts there are, leaving out deleted ones.</summary>
+    Task<long> CountActiveAsync(CancellationToken ct = default);
 }

@@ -56,3 +56,10 @@
 }
 
 .nn-menu__signout button:hover { background-color: var(--nn-bg-tertiary); }
+
+.nn-menu__count {
+    margin: var(--nn-space-5) 0 0;
+    text-align: center;
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
