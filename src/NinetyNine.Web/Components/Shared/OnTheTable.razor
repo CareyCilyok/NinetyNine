@@ -1,0 +1,63 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@using NinetyNine.Web.Services
+@inject ISweatService SweatService
+@inject Rail Rail
+
+@* Friends' games being played now. Updates by itself. *@
+<section class="nn-table-now" aria-labelledby="nn-table-now-title">
+    <h2 id="nn-table-now-title">On the table</h2>
+    @if (_views.Count == 0)
+    {
+        <p class="nn-table-now__empty">Nobody&rsquo;s on the table right now.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var view in _views)
+            {
+                <li @key="view.Id">
+                    <div class="nn-table-now__who">
+                        @if (view.IsMatch)
+                        {
+                            <p class="nn-table-now__line">
+                                @string.Join(" · ", view.Cards.Select(c => $"{c.Name} {c.Game.TotalScore}"))
+                            </p>
+                            <p class="nn-table-now__sub">@SweatText.Gap(view)</p>
+                        }
+                        else
+                        {
+                            <p class="nn-table-now__line">@view.Cards[0].Name @view.Cards[0].Game.TotalScore</p>
+                            <p class="nn-table-now__sub">@SweatText.Thru(view.Cards[0].Game)</p>
+                        }
+                    </div>
+                    <RailCount TableId="view.Id" />
+                    <a class="btn btn-primary btn-sm" href="sweat/@view.GameId"
+                       aria-label="Sweat @string.Join(" and ", view.Cards.Select(c => c.Name))">Sweat</a>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    /// <summary>The signed-in player, from the static page that hosts this.</summary>
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    private IReadOnlyList<SweatView> _views = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _views = await SweatService.OnTheTableAsync(ViewerId);
+        if (RendererInfo.IsInteractive) Rail.ScoreChanged += OnScoreChanged;
+    }
+
+    private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds) =>
+        _ = InvokeAsync(async () =>
+        {
+            _views = await SweatService.OnTheTableAsync(ViewerId);
+            StateHasChanged();
+        });
+
+    public void Dispose() => Rail.ScoreChanged -= OnScoreChanged;
+}

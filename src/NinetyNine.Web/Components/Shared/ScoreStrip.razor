@@ -32,6 +32,25 @@
                     <span class="nn-strip__score" aria-hidden="true">@frame.FrameScore</span>
                 </div>
             }
+            else if (frame.IsCompleted && ReadOnly)
+            {
+                <div class="@CellClass(done: true, isActive: false, isEditing: false)"
+                     aria-label="@($"Frame {n}: scored {frame.FrameScore}, running total {frame.RunningTotal}")">
+                    <span class="nn-strip__num" aria-hidden="true">@n</span>
+                    <span class="nn-strip__score" aria-hidden="true">@frame.FrameScore</span>
+                    <span class="nn-strip__total" aria-hidden="true">@frame.RunningTotal</span>
+                </div>
+            }
+            else if (isActive && Live && ReadOnly)
+            {
+                @* The rail sees that a frame is being shot, never what is in it. *@
+                <div class="@CellClass(done: false, isActive: true, isEditing: false)"
+                     aria-current="step" aria-label="@($"Frame {n}, being played")">
+                    <span class="nn-strip__num" aria-hidden="true">@n</span>
+                    <span class="nn-strip__score" aria-hidden="true">&hellip;</span>
+                    <span class="nn-strip__total" aria-hidden="true">&nbsp;</span>
+                </div>
+            }
             else if (frame.IsCompleted)
             {
                 <button type="button"
@@ -82,6 +101,9 @@
     /// nothing focusable. Used for the players who are not shooting in a match.
     /// </summary>
     [Parameter] public bool Compact { get; set; }
+
+    /// <summary>For people watching: the full card with nothing to press.</summary>
+    [Parameter] public bool ReadOnly { get; set; }
 
     /// <summary>
     /// Whether this card is the one being scored right now. When false the next

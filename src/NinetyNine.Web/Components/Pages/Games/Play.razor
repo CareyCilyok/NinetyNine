@@ -63,6 +63,7 @@ else
                 <p class="nn-play__meta">
                     @if (_game.IsEfrenVariant) { <span class="nn-play__efren">Efren</span> }
                     @(_venueName ?? "Practice") &middot; @TableSizes.Label(_game.TableSize)
+                    @if (!done) { <RailCount TableId="GameId" /> }
                 </p>
             </div>
 
@@ -81,6 +82,7 @@ else
                 <div class="nn-play__menu">
                     <a href="/games">Exit to history</a>
                     <a href="/games/@GameId">Game details</a>
+                    <SweatSwitch PlayerId="_game.PlayerId" />
                     @if (_match is not null)
                     {
                         <a href="/matches/@_match.MatchId/play">Back to the match</a>

@@ -65,6 +65,30 @@ public sealed class GameRepository(INinetyNineDbContext context, ILogger<GameRep
         return await _collection.Find(filter).FirstOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Game>> GetLiveAsync(
+        IReadOnlyCollection<Guid> playerIds, DateTime activeSince, CancellationToken ct = default)
+    {
+        var f = Builders<Game>.Filter;
+        return await _collection.Find(f.And(
+                f.In(g => g.PlayerId, playerIds),
+                f.Eq(g => g.GameState, GameState.InProgress),
+                f.Or(
+                    f.Gte(g => g.WhenPlayed, activeSince),
+                    f.ElemMatch(g => g.Frames, frame => frame.CompletedAt >= activeSince))))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Game>> GetRecentCompletedAsync(
+        IReadOnlyCollection<Guid> playerIds, int limit, CancellationToken ct = default)
+    {
+        var f = Builders<Game>.Filter;
+        return await _collection.Find(f.And(
+                f.In(g => g.PlayerId, playerIds), f.Eq(g => g.GameState, GameState.Completed)))
+            .SortByDescending(g => g.CompletedAt)
+            .Limit(limit)
+            .ToListAsync(ct);
+    }
+
     public async Task CreateAsync(Game game, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(game);

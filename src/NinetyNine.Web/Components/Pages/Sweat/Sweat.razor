@@ -1,0 +1,128 @@
+@page "/sweat/{GameId:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IDisposable
+@using NinetyNine.Web.Services
+@inject ISweatService SweatService
+@inject Rail Rail
+
+@* Sweat a friend's game. Finished frames only: a frame being entered can hold
+   a mistap, so the rail hears about it when the shooter finishes it. *@
+
+<PageTitle>@(_view is null ? "Sweat" : string.Join(" and ", _view.Cards.Select(c => c.Name))) &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-sweat">
+    @if (_view is null)
+    {
+        <h1>@(_wasLive ? "Game ended" : "Not on the table")</h1>
+        <p>
+            @(_wasLive
+                ? "That one's off the table."
+                : "You can sweat a friend's game while it's being played, if they allow it.")
+        </p>
+        <a class="btn btn-primary" href="">See who&rsquo;s on the table</a>
+    }
+    else
+    {
+        <header class="nn-sweat__top">
+            <h1 aria-live="polite" aria-atomic="true">@SweatText.Headline(_view)</h1>
+            <p class="nn-sweat__state">
+                @if (_view.IsOver)
+                {
+                    <span>Final</span>
+                }
+                else
+                {
+                    <span>@Shooting()</span>
+                }
+                <RailCount TableId="_view.Id" />
+            </p>
+            @if (_view.Pace is { } pace)
+            {
+                <p class="nn-sweat__pace">On pace for @pace. Best so far is @_view.BestBefore.</p>
+            }
+        </header>
+
+        @foreach (var card in _view.Cards)
+        {
+            <section @key="card.PlayerId" class="@CardClass(card)" aria-label="@card.Name">
+                <div class="nn-sweat__line">
+                    <h2>@card.Name</h2>
+                    @if (card.Game.IsEfrenVariant) { <span class="nn-sweat__efren">Efren</span> }
+                    <span class="nn-sweat__thru">@SweatText.Thru(card.Game)</span>
+                    <span class="nn-sweat__total">@card.Game.TotalScore</span>
+                </div>
+                <ScoreStrip Game="card.Game" ReadOnly Live="@(card.PlayerId == _view.ShooterId)"
+                            Label="@($"{card.Name}'s frames")" />
+            </section>
+        }
+
+        @if (_view.IsOver)
+        {
+            <a class="btn btn-outline-secondary" href="games/@_view.GameId">See the card</a>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid GameId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Guid _viewerId;
+    private SweatView? _view;
+    private bool _wasLive;
+    private IDisposable? _seat;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = (await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out _viewerId)) return;
+
+        // Listen first, then read, so nothing falls between the two.
+        if (RendererInfo.IsInteractive) Rail.ScoreChanged += OnScoreChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _view = (await SweatService.GetAsync(_viewerId, GameId)).Value;
+        _wasLive |= _view is not null;
+
+        // On the rail once the page is live, and off it when the game goes.
+        // Someone playing is not their own rail.
+        if (_view is null || _view.PlayerIds.Contains(_viewerId))
+        {
+            _seat?.Dispose();
+            _seat = null;
+        }
+        else if (RendererInfo.IsInteractive)
+        {
+            _seat ??= Rail.Join(_view.Id, _viewerId);
+        }
+    }
+
+    private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds) =>
+        _ = InvokeAsync(async () =>
+        {
+            if (_view is null || !_view.PlayerIds.Any(playerIds.Contains)) return;
+            await LoadAsync();
+            StateHasChanged();
+        });
+
+    private string Shooting()
+    {
+        var card = _view!.Cards.First(c => c.PlayerId == _view.ShooterId);
+        return _view.IsMatch
+            ? $"{card.Name} is shooting frame {card.Game.CurrentFrameNumber}"
+            : $"Shooting frame {card.Game.CurrentFrameNumber}";
+    }
+
+    private string CardClass(SweatCard card) =>
+        card.PlayerId == _view!.ShooterId && _view.IsMatch ? "nn-sweat__card nn-sweat__card--up" : "nn-sweat__card";
+
+    public void Dispose()
+    {
+        Rail.ScoreChanged -= OnScoreChanged;
+        _seat?.Dispose();
+    }
+}

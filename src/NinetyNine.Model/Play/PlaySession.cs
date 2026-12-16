@@ -92,6 +92,12 @@ public sealed class PlaySession
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAt { get; set; }
 
+    /// <summary>
+    /// It has had a result at some point. An undo can reopen it, but from then
+    /// on it is part of the other player's record and cannot be deleted.
+    /// </summary>
+    public bool HasHadResult { get; set; }
+
     /// <summary>Goes up with every save, so a stale page cannot overwrite a newer one.</summary>
     public long Version { get; set; }
 

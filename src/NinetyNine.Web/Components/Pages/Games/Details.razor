@@ -191,6 +191,14 @@
             return;
         }
 
+        // Anyone else goes to the rail, which checks that they may watch. A
+        // half-played card is not for strangers to open by its address.
+        if (game.IsInProgress)
+        {
+            Navigation.NavigateTo($"/sweat/{GameId}", forceLoad: false);
+            return;
+        }
+
         _game = game;
 
         // Resolve venue name (best-effort)

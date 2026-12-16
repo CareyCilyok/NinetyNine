@@ -204,6 +204,22 @@ public class PlaySessionServiceTests
     }
 
     [Fact]
+    public async Task UndoingAFinishedRace_DoesNotMakeItDeletable()
+    {
+        var view = await Record(await Start(Friend(1)), BreakShot(BreakOutcome.Legal, 1), RanOut());
+        view.Session.Status.Should().Be(SessionStatus.Completed);
+        var id = view.Session.SessionId;
+
+        // The loser reopens it, then tries to make it disappear.
+        var rack = view.Racks[^1];
+        (await _service.UndoAsync(_friend, id, rack.RackId, rack.Version)).Success.Should().BeTrue();
+        (await _service.AbandonAsync(_friend, id)).ErrorCode.Should().Be("SessionFinished");
+
+        (await _service.FinishAsync(_friend, id)).Success.Should().BeTrue("it can still be closed");
+        (await _service.GetAsync(_me, id)).Success.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Records_NeverMixTableSizes_OrTheGhostWithPeople()
     {
         await Record(await Start(Ghost(size: TableSize.NineFoot)), BreakShot(), RanOut(), BreakShot(), Missed());

@@ -1,0 +1,29 @@
+@using NinetyNine.Web.Services
+@inject ISweatService SweatService
+@inject IPlayerRepository PlayerRepository
+@inject Rail Rail
+
+@* In the scoring screens' menu, so a player can stop it in the middle of a
+   game. Nobody is told; the game just leaves the table. *@
+@if (_allowed is { } allowed)
+{
+    <button type="button" aria-pressed="@(allowed ? "true" : "false")" @onclick="ToggleAsync">
+        Friends can sweat my games: @(allowed ? "on" : "off")
+    </button>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private bool? _allowed;
+
+    protected override async Task OnInitializedAsync() =>
+        _allowed = (await PlayerRepository.GetByIdAsync(PlayerId))?.FriendsCanSweat;
+
+    private async Task ToggleAsync()
+    {
+        _allowed = _allowed != true;
+        await SweatService.SetFriendsCanSweatAsync(PlayerId, _allowed.Value);
+        Rail.Announce(PlayerId);
+    }
+}

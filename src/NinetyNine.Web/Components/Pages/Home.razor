@@ -1,79 +1,44 @@
 @page "/"
-@inject IFriendService FriendService
-@inject IGameService GameService
-@inject IPlayerRepository PlayerRepository
 @inject IHttpContextAccessor HttpContextAccessor
 
 @*
-    Home.razor — public landing page.
-    -----------------------------------------------------------------
-    Renders the same hero for everyone and branches below it:
+    Home.razor — two different pages at one address.
 
-      - Authenticated  → quick-links grid + feature highlights + rules snapshot
-      - Anonymous      → sign-in / create-account CTAs + feature highlights + rules snapshot
+      - Signed in  → PlayerHome: this player's form, who is on the table, and
+                     what is waiting for them
+      - Signed out → what the app is, and how to get in
 
-    This page is intentionally NOT decorated with [Authorize]; it's the
-    public landing surface. The <AuthorizeView> handles the branching.
-
-    No forms, no bound handlers, no NavigationManager.NavigateTo calls.
-    This is a pure presentation page.
+    The owner's note and the rules are for both. Not decorated with
+    [Authorize]: this is the public front door.
 *@
 
 <PageTitle>NinetyNine &mdash; Pool Scorekeeper</PageTitle>
 
 <div class="nn-home">
 
-    @*
-        1. HERO — full-bleed background with atmospheric billiards photo.
-        Negative margins cancel the .nn-layout__content padding so the
-        image runs edge-to-edge of the main pane. The background-image
-        is set via scoped CSS (see Home.razor.css).
-    *@
-    <section class="nn-home__hero" aria-labelledby="nn-home-hero-title">
-        <img class="nn-home__hero-img"
-             src="img/billiards/dim-pool-table.jpg"
-             alt=""
-             role="presentation"
-             loading="eager"
-             fetchpriority="high" />
-        <div class="nn-home__hero-overlay" aria-hidden="true"></div>
-        <div class="nn-home__hero-inner">
-            <p class="nn-home__eyebrow">Pool scorekeeper</p>
-            <h1 id="nn-home-hero-title" class="nn-home__wordmark">NinetyNine</h1>
-            <p class="nn-home__tagline">
-                Score the classic P&amp;B pool game. Every frame, every perfect 99.
-            </p>
-
-            <AuthorizeView>
-                <Authorized>
-                    <div class="nn-home__cta-row">
-                        @if (_resumeGame is not null)
-                        {
-                            <a href="/games/@_resumeGame.GameId/play" class="btn btn-primary btn-lg nn-home__cta">
-                                <img class="nn-icon" src="icons/phosphor/regular/game-controller.svg" alt="" role="presentation" />
-                                Resume frame @_resumeGame.CurrentFrameNumber &middot; @_resumeGame.TotalScore
-                            </a>
-                            <a href="/play" class="btn btn-outline-primary btn-lg nn-home__cta">
-                                Start new game
-                            </a>
-                        }
-                        else
-                        {
-                        <a href="/play" class="btn btn-primary btn-lg nn-home__cta">
-                            <img class="nn-icon" src="icons/phosphor/regular/game-controller.svg" alt="" role="presentation" />
-                            Start practice
-                        </a>
-                        }
-                        <a href="/games" class="btn btn-outline-primary btn-lg nn-home__cta">
-                            <img class="nn-icon" src="icons/phosphor/regular/list.svg" alt="" role="presentation" />
-                            View history
-                        </a>
-                    </div>
-                    <p class="nn-home__hero-hello">
-                        Welcome back@(string.IsNullOrWhiteSpace(context.User.Identity?.Name) ? "" : $", {context.User.Identity!.Name}").
+    <AuthorizeView>
+        <Authorized>
+            @if (_viewerId is { } viewerId)
+            {
+                <PlayerHome ViewerId="viewerId" />
+            }
+        </Authorized>
+        <NotAuthorized>
+            <section class="nn-home__hero" aria-labelledby="nn-home-hero-title">
+                <img class="nn-home__hero-img"
+                     src="img/billiards/dim-pool-table.jpg"
+                     alt=""
+                     role="presentation"
+                     loading="eager"
+                     fetchpriority="high" />
+                <div class="nn-home__hero-overlay" aria-hidden="true"></div>
+                <div class="nn-home__hero-inner">
+                    <p class="nn-home__eyebrow">Pool scorekeeper</p>
+                    <h1 id="nn-home-hero-title" class="nn-home__wordmark">NinetyNine</h1>
+                    <p class="nn-home__tagline">
+                        Score the classic P&amp;B pool game. Every frame, every perfect 99.
                     </p>
-                </Authorized>
-                <NotAuthorized>
+
                     <div class="nn-home__cta-row">
                         <a href="/login" class="btn btn-primary btn-lg nn-home__cta">
                             <img class="nn-icon" src="icons/phosphor/regular/sign-in.svg" alt="" role="presentation" />
@@ -87,164 +52,59 @@
                     <p class="nn-home__hero-hello">
                         Free to use. No spreadsheets, no ads.
                     </p>
-                </NotAuthorized>
-            </AuthorizeView>
-        </div>
-    </section>
-
-    @*
-        2. QUICK LINKS — authenticated users only.
-        Four tiles: New game, History, My stats, Leaderboard.
-    *@
-    <AuthorizeView>
-        <Authorized>
-            @* ── Friend requests card (Sprint 1 S1.4) ─────────────────
-               Shown only when the signed-in user has at least one Pending
-               incoming friend request. Previews the first 3 senders by
-               avatar + display name with a "View all" link to the
-               /friends Requests tab. *@
-            @if (_incomingRequests.Count > 0)
-            {
-                <section class="nn-home__section nn-home__friend-requests"
-                         aria-labelledby="nn-home-friend-requests-title">
-                    <header class="nn-home__section-header">
-                        <h2 id="nn-home-friend-requests-title" class="nn-home__section-title">
-                            Friend requests
-                            <span class="nn-home__friend-requests-count"
-                                  aria-label="@($"{_incomingRequests.Count} pending")">
-                                @_incomingRequests.Count
-                            </span>
-                        </h2>
-                        <p class="nn-home__section-sub">
-                            @(_incomingRequests.Count == 1
-                                ? "Someone wants to add you as a friend."
-                                : $"{_incomingRequests.Count} players want to add you.")
-                        </p>
-                    </header>
-
-                    <div class="nn-home__friend-requests-preview">
-                        @foreach (var req in _incomingRequests.Take(3))
-                        {
-                            var sender = _requestSenders.GetValueOrDefault(req.FromPlayerId);
-                            <div class="nn-home__friend-requests-row">
-                                <PlayerBadge PlayerId="@req.FromPlayerId"
-                                             DisplayName="@(sender?.DisplayName ?? "Unknown")"
-                                             AvatarUrl="@(sender?.Avatar is not null ? $"/api/avatars/{req.FromPlayerId}" : null)"
-                                             AvatarSizePx="36" />
-                            </div>
-                        }
-                        @if (_incomingRequests.Count > 3)
-                        {
-                            <span class="nn-home__friend-requests-more">
-                                +@(_incomingRequests.Count - 3) more
-                            </span>
-                        }
-                    </div>
-
-                    <a href="/friends?tab=requests" class="btn btn-primary nn-home__friend-requests-cta">
-                        View all requests
-                    </a>
-                </section>
-            }
-
-            <section class="nn-home__section" aria-labelledby="nn-home-quick-title">
-                <header class="nn-home__section-header">
-                    <h2 id="nn-home-quick-title" class="nn-home__section-title">Jump back in</h2>
-                    <p class="nn-home__section-sub">Quick links to the stuff you do most.</p>
-                </header>
-
-                <div class="nn-home__quick-grid">
-                    <a href="/play" class="nn-home__quick-card">
-                        <span class="nn-home__quick-icon" aria-hidden="true">
-                            <img src="icons/phosphor/regular/game-controller.svg" alt="" />
-                        </span>
-                        <span class="nn-home__quick-label">Start new game</span>
-                        <span class="nn-home__quick-helper">Pick a venue and start scoring.</span>
-                    </a>
-                    <a href="/games" class="nn-home__quick-card">
-                        <span class="nn-home__quick-icon" aria-hidden="true">
-                            <img src="icons/phosphor/regular/list.svg" alt="" />
-                        </span>
-                        <span class="nn-home__quick-label">View history</span>
-                        <span class="nn-home__quick-helper">Every frame you've ever played.</span>
-                    </a>
-                    <a href="/players/browse" class="nn-home__quick-card">
-                        <span class="nn-home__quick-icon" aria-hidden="true">
-                            <img src="icons/phosphor/regular/users-three.svg" alt="" />
-                        </span>
-                        <span class="nn-home__quick-label">Browse players</span>
-                        <span class="nn-home__quick-helper">Find profiles and game histories.</span>
-                    </a>
-                    <a href="/stats/me" class="nn-home__quick-card">
-                        <span class="nn-home__quick-icon" aria-hidden="true">
-                            <img src="icons/phosphor/regular/chart-line-up.svg" alt="" />
-                        </span>
-                        <span class="nn-home__quick-label">My stats</span>
-                        <span class="nn-home__quick-helper">Averages, bests, perfect frames.</span>
-                    </a>
-                    <a href="/stats" class="nn-home__quick-card">
-                        <span class="nn-home__quick-icon" aria-hidden="true">
-                            <img src="icons/phosphor/fill/trophy-fill.svg" alt="" />
-                        </span>
-                        <span class="nn-home__quick-label">Leaderboard</span>
-                        <span class="nn-home__quick-helper">See how you stack up.</span>
-                    </a>
                 </div>
             </section>
-        </Authorized>
+        </NotAuthorized>
     </AuthorizeView>
 
     @* Who made this, and what to expect. Shown to everyone. *@
     <HomeDisclaimer />
 
-    @*
-        3. FEATURE HIGHLIGHTS — rendered for both auth states.
-        Three columns of what the app is about.
-    *@
-    <section class="nn-home__section" aria-labelledby="nn-home-features-title">
-        <header class="nn-home__section-header">
-            <h2 id="nn-home-features-title" class="nn-home__section-title">Built for the table</h2>
-            <p class="nn-home__section-sub">What you get when you open NinetyNine.</p>
-        </header>
+    <AuthorizeView>
+        <NotAuthorized>
+            <section class="nn-home__section" aria-labelledby="nn-home-features-title">
+                <header class="nn-home__section-header">
+                    <h2 id="nn-home-features-title" class="nn-home__section-title">Built for the table</h2>
+                    <p class="nn-home__section-sub">What you get when you open NinetyNine.</p>
+                </header>
 
-        <div class="nn-home__feature-grid">
-            <article class="nn-home__feature">
-                <span class="nn-home__feature-icon" aria-hidden="true">
-                    <img src="icons/phosphor/regular/target.svg" alt="" />
-                </span>
-                <h3 class="nn-home__feature-title">Track your 99 runs</h3>
-                <p class="nn-home__feature-body">
-                    Record each frame, break bonus, ball count, and running total on a
-                    card that mirrors the paper original.
-                </p>
-            </article>
-            <article class="nn-home__feature">
-                <span class="nn-home__feature-icon" aria-hidden="true">
-                    <img src="icons/phosphor/regular/users-three.svg" alt="" />
-                </span>
-                <h3 class="nn-home__feature-title">Play with friends</h3>
-                <p class="nn-home__feature-body">
-                    Share venues, compare averages, and climb the leaderboard with your
-                    regular crew.
-                </p>
-            </article>
-            <article class="nn-home__feature">
-                <span class="nn-home__feature-icon" aria-hidden="true">
-                    <img src="icons/phosphor/fill/star-fill.svg" alt="" />
-                </span>
-                <h3 class="nn-home__feature-title">Dark, distraction-free</h3>
-                <p class="nn-home__feature-body">
-                    Designed for dim pool halls, not bright spreadsheets. Big touch
-                    targets, quiet palette, zero clutter.
-                </p>
-            </article>
-        </div>
-    </section>
+                <div class="nn-home__feature-grid">
+                    <article class="nn-home__feature">
+                        <span class="nn-home__feature-icon" aria-hidden="true">
+                            <img src="icons/phosphor/regular/target.svg" alt="" />
+                        </span>
+                        <h3 class="nn-home__feature-title">Track your 99 runs</h3>
+                        <p class="nn-home__feature-body">
+                            Record each frame, break bonus, ball count, and running total on a
+                            card that mirrors the paper original.
+                        </p>
+                    </article>
+                    <article class="nn-home__feature">
+                        <span class="nn-home__feature-icon" aria-hidden="true">
+                            <img src="icons/phosphor/regular/users-three.svg" alt="" />
+                        </span>
+                        <h3 class="nn-home__feature-title">Play with friends</h3>
+                        <p class="nn-home__feature-body">
+                            Share venues, compare averages, and climb the leaderboard with your
+                            regular crew.
+                        </p>
+                    </article>
+                    <article class="nn-home__feature">
+                        <span class="nn-home__feature-icon" aria-hidden="true">
+                            <img src="icons/phosphor/fill/star-fill.svg" alt="" />
+                        </span>
+                        <h3 class="nn-home__feature-title">Dark, distraction-free</h3>
+                        <p class="nn-home__feature-body">
+                            Designed for dim pool halls, not bright spreadsheets. Big touch
+                            targets, quiet palette, zero clutter.
+                        </p>
+                    </article>
+                </div>
+            </section>
+        </NotAuthorized>
+    </AuthorizeView>
 
-    @*
-        4. RULES SNAPSHOT — collapsible <details> so it stays out of the way
-        unless the visitor wants a refresher. Same on both auth states.
-    *@
+    @* Rules: collapsed, so they stay out of the way until wanted. *@
     <section class="nn-home__section nn-home__section--narrow" aria-labelledby="nn-home-rules-title">
         <details class="nn-home__rules">
             <summary class="nn-home__rules-summary">
@@ -270,10 +130,6 @@
         </details>
     </section>
 
-    @*
-        5. FOOTNOTE — small muted signoff. The main layout already
-        renders a site footer; this is just a page-level tagline.
-    *@
     <p class="nn-home__signoff">
         Built for the love of the game.
     </p>
@@ -281,29 +137,11 @@
 </div>
 
 @code {
-    private List<FriendRequest> _incomingRequests = [];
-    private Dictionary<Guid, Player> _requestSenders = new();
-    private Game? _resumeGame;
+    private Guid? _viewerId;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
-        var user = HttpContextAccessor.HttpContext?.User;
-        var claim = user?.FindFirst(ClaimNames.PlayerId)?.Value;
-        if (!Guid.TryParse(claim, out var viewerId))
-            return;
-
-        _resumeGame = (await GameService.GetInProgressGamesAsync(viewerId)).FirstOrDefault();
-
-        _incomingRequests = (await FriendService.ListIncomingRequestsAsync(viewerId)).ToList();
-        if (_incomingRequests.Count == 0) return;
-
-        // Preload sender display names + avatars for the first 3 previewed
-        // rows. Bounded small-N; no pagination.
-        foreach (var req in _incomingRequests.Take(3))
-        {
-            var sender = await PlayerRepository.GetByIdAsync(req.FromPlayerId);
-            if (sender is not null)
-                _requestSenders[req.FromPlayerId] = sender;
-        }
+        var claim = HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (Guid.TryParse(claim, out var id)) _viewerId = id;
     }
 }

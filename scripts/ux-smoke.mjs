@@ -467,7 +467,96 @@ async function main() {
     check("match: Abandon ends the match and returns to the start page", matchAbandoned);
   }
 
+  await sweatChecks(cdp);
   ws.close();
+}
+
+/** A page in a browser of its own, so a second player can be signed in. */
+async function secondBrowser() {
+  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`)).json();
+  const open = async (url) => {
+    const s = new WebSocket(url);
+    await new Promise((res, rej) => {
+      s.addEventListener("open", res, { once: true });
+      s.addEventListener("error", rej, { once: true });
+    });
+    return new Cdp(s);
+  };
+  const browser = await open(webSocketDebuggerUrl);
+  const { browserContextId } = await browser.send("Target.createBrowserContext");
+  const { targetId } = await browser.send("Target.createTarget", { url: "about:blank", browserContextId });
+  const page = await open(`ws://127.0.0.1:${CDP_PORT}/devtools/page/${targetId}`);
+  await page.send("Page.enable");
+  await page.send("Runtime.enable");
+  return page;
+}
+
+/** One player scores; a friend in another browser sweats it. */
+async function sweatChecks(shooter) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const body = (page) => page.eval("document.querySelector('main')?.innerText ?? ''");
+  const sees = (page, pattern, ms = 12000) => page.waitFor(async () => pattern.test(await body(page)), ms);
+  const railShows = (page, pattern, ms = 12000) => page.waitFor(
+    () => page.eval(`${pattern}.test(document.querySelector('.nn-play__top')?.innerText ?? '')`), ms);
+
+  const friend = await secondBrowser();
+  await friend.goto(`${BASE}/mock/signin-as?displayName=${FRIEND}&returnUrl=/`);
+  check("home: is about the player who is signed in",
+        await friend.waitFor(() => friend.eval(`document.querySelector('.nn-mine h1')?.textContent === '${FRIEND}'`)));
+  await sleep(1500); // the live list's circuit
+
+  // A new game shows up on the friend's home page without a reload.
+  await shooter.goto(`${BASE}/play`);
+  await shooter.waitFor(() => shooter.eval(`!!document.querySelector('.nn-start__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await shooter.eval(`document.querySelector('.nn-start__go').click()`);
+  await shooter.waitFor(() => shooter.eval(`/\\/games\\/.*\\/play/.test(location.pathname)`), 15000);
+  const gameId = (await shooter.eval("location.pathname")).split("/")[2];
+  await shooter.waitFor(() => shooter.eval(`!!document.querySelector('[data-ball="2"], .nn-rack__ball, .nn-play__finish')`), 15000);
+  check("sweat: the game appears on a friend's home page by itself",
+        await friend.waitFor(() => friend.eval(`!!document.querySelector('a[href="sweat/${gameId}"]')`), 12000));
+
+  await friend.eval(`document.querySelector('a[href="sweat/${gameId}"]').click()`);
+  check("sweat: one tap puts them on the rail", await sees(friend, /Shooting frame 1/), await body(friend));
+  check("sweat: the shooter sees 1 on the rail", await railShows(shooter, /1 on the rail/));
+
+  // Entering a frame stays private until it is finished.
+  await sleep(1200);
+  const tap = (n) => shooter.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${n}', bubbles: true }))`);
+  await shooter.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await sleep(400);
+  await tap(1); await tap(2); await tap(3);
+  const entered = await shooter.waitFor(() => shooter.eval(`/\\+3/.test(document.querySelector('.nn-play__finish')?.innerText ?? '')`), 8000);
+  await sleep(800);
+  const total = () => friend.eval(`document.querySelector('.nn-sweat__total')?.textContent`);
+  check("sweat: a frame being entered is not shown to the rail", entered && (await total()) === "0", await total());
+
+  await shooter.eval(`document.querySelector('.nn-play__finish').click()`);
+  check("sweat: the finished frame arrives without a reload",
+        await friend.waitFor(async () => (await total()) === "3", 8000), await total());
+  check("sweat: the rail sees the next frame being shot", await sees(friend, /Shooting frame 2/));
+
+  // A stranger is turned away.
+  const stranger = await secondBrowser();
+  await stranger.goto(`${BASE}/mock/signin-as?displayName=rookie_brad&returnUrl=/sweat/${gameId}`);
+  check("sweat: someone who is not a friend cannot watch", await sees(stranger, /Not on the table/));
+
+  // The shooter switches it off mid-game.
+  const menu = async (pattern) => {
+    await shooter.eval(`document.querySelector('.nn-play__more').open = true`);
+    await sleep(300);
+    await shooter.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => ${pattern}.test(b.textContent)).click()`);
+    await sleep(500);
+  };
+  await menu(/sweat my games: on/);
+  check("sweat: switching it off takes the game off the table", await sees(friend, /Game ended/));
+  check("sweat: and nobody is left on the rail",
+        await shooter.waitFor(() => shooter.eval(`!/on the rail/.test(document.querySelector('.nn-play__top').innerText)`), 8000));
+  await menu(/sweat my games: off/);
+
+  await menu(/Abandon/);
+  await shooter.eval(`document.querySelector('.nn-play__menu-danger').click()`);
+  await shooter.waitFor(() => shooter.eval(`location.pathname === '/play'`), 10000);
 }
 
 try {

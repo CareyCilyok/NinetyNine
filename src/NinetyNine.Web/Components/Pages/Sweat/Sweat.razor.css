@@ -1,0 +1,73 @@
+.nn-sweat {
+    width: 100%;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-4);
+}
+
+.nn-sweat h1 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.625rem;
+    font-weight: 700;
+    color: var(--nn-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.nn-sweat__top {
+    margin-bottom: var(--nn-space-5);
+}
+
+.nn-sweat__state {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--nn-space-2) var(--nn-space-4);
+    margin: 0;
+    color: var(--nn-text-secondary);
+}
+
+.nn-sweat__pace {
+    margin: var(--nn-space-2) 0 0;
+    color: var(--nn-text-primary);
+}
+
+.nn-sweat__card {
+    margin-bottom: var(--nn-space-4);
+    padding: var(--nn-space-4);
+    background: var(--nn-bg-secondary);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-lg);
+}
+
+.nn-sweat__card--up {
+    border-color: var(--nn-accent-gold);
+}
+
+.nn-sweat__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--nn-space-1) var(--nn-space-3);
+    margin-bottom: var(--nn-space-3);
+}
+
+.nn-sweat__line h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--nn-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.nn-sweat__thru,
+.nn-sweat__efren {
+    color: var(--nn-text-secondary);
+}
+
+.nn-sweat__total {
+    margin-left: auto;
+    font-family: var(--nn-font-mono);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--nn-text-primary);
+}

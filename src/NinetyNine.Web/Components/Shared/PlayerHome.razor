@@ -1,0 +1,206 @@
+@inject IGameService GameService
+@inject IGameRepository GameRepository
+@inject IPlayerRepository PlayerRepository
+@inject IFriendService FriendService
+@inject ICommunityService CommunityService
+@inject ICommunityInvitationRepository InvitationRepository
+@inject IPollService PollService
+@inject IVoteRepository VoteRepository
+@inject ILogger<PlayerHome> Logger
+
+@* The home page of someone who is signed in: their form, who is playing, and
+   what is waiting for them. Links that only repeat the menu do not belong here. *@
+<div class="nn-mine">
+    <header class="nn-mine__top">
+        <h1>@_name</h1>
+        @if (_resume is not null)
+        {
+            <a class="btn btn-primary btn-lg" href="games/@_resume.GameId/play">
+                Resume frame @_resume.CurrentFrameNumber &middot; @_resume.TotalScore
+            </a>
+        }
+        else
+        {
+            <a class="btn btn-primary btn-lg" href="play">Start playing</a>
+        }
+    </header>
+
+    <div class="nn-mine__grid">
+        <section class="nn-mine__card" aria-labelledby="nn-mine-form">
+            <h2 id="nn-mine-form">Your form</h2>
+            @if (_progress is not { RecentTotals.Count: > 0 } progress || _last is null)
+            {
+                <p>Finish a game and your scores show up here.</p>
+            }
+            else
+            {
+                <dl class="nn-mine__stats">
+                    <div>
+                        <dt>Last game</dt>
+                        <dd><a href="games/@_last.GameId">@_last.TotalScore</a></dd>
+                    </div>
+                    <div>
+                        <dt>@(progress.RecentTotals.Count < PracticeProgress.WindowSize ? "Average" : "Last 5 average")</dt>
+                        <dd>@progress.RecentAverage?.ToString("0.0")</dd>
+                    </div>
+                    <div>
+                        <dt>Best</dt>
+                        <dd>@_best</dd>
+                    </div>
+                </dl>
+                <p>@FormLine(progress)</p>
+                @if (progress.MostOftenStoppedOn is { } ball)
+                {
+                    <p>Your runs stop most often on the @ball.</p>
+                }
+                <p><a href="stats/me">See your progress</a></p>
+            }
+        </section>
+
+        <div class="nn-mine__card">
+            <OnTheTable ViewerId="ViewerId" />
+        </div>
+
+        @if (_waiting.Count > 0)
+        {
+            <section class="nn-mine__card" aria-labelledby="nn-mine-waiting">
+                <h2 id="nn-mine-waiting">Waiting for you</h2>
+                <ul class="nn-mine__list">
+                    @foreach (var item in _waiting)
+                    {
+                        <li><a href="@item.Url">@item.Text</a></li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <section class="nn-mine__card" aria-labelledby="nn-mine-friends">
+            <h2 id="nn-mine-friends">Friends&rsquo; latest games</h2>
+            @if (_friendGames.Count == 0)
+            {
+                <p>
+                    @if (_friends.Count == 0)
+                    {
+                        <text>Add some friends and their games show up here. <a href="friends?tab=find">Find friends</a></text>
+                    }
+                    else
+                    {
+                        <text>None of your friends has finished a game yet.</text>
+                    }
+                </p>
+            }
+            else
+            {
+                <ul class="nn-mine__list nn-mine__list--scores">
+                    @foreach (var game in _friendGames)
+                    {
+                        <li>
+                            <a href="players/@game.PlayerId">@_friends[game.PlayerId]</a>
+                            <span class="nn-mine__when">@When(game.CompletedAt ?? game.WhenPlayed)</span>
+                            <a class="nn-mine__score" href="games/@game.GameId"
+                               aria-label="@($"{_friends[game.PlayerId]} scored {game.TotalScore}. See the card.")">@game.TotalScore</a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    private sealed record Waiting(string Text, string Url);
+
+    private const int FriendGames = 5;
+
+    private string _name = "";
+    private Game? _resume;
+    private Game? _last;
+    private int _best;
+    private PracticeProgress? _progress;
+    private Dictionary<Guid, string> _friends = [];
+    private IReadOnlyList<Game> _friendGames = [];
+    private readonly List<Waiting> _waiting = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _name = (await PlayerRepository.GetByIdAsync(ViewerId))?.DisplayName ?? "Welcome";
+        _resume = (await GameService.GetInProgressGamesAsync(ViewerId)).FirstOrDefault();
+
+        // One section failing must not take the page with it.
+        await Try(LoadFormAsync);
+        await Try(LoadFriendsAsync);
+        await Try(LoadRequestsAsync);
+        await Try(LoadPollsAsync);
+    }
+
+    private async Task Try(Func<Task> load)
+    {
+        try { await load(); }
+        catch (Exception ex) { Logger.LogWarning(ex, "A section of the home page failed to load"); }
+    }
+
+    private async Task LoadFormAsync()
+    {
+        var finished = await GameRepository.GetCompletedByPlayerAsync(ViewerId);
+        if (finished.Count == 0) return;
+        _last = finished.MaxBy(g => g.CompletedAt ?? g.WhenPlayed);
+        _best = finished.Max(g => g.TotalScore);
+        _progress = PracticeProgress.From(finished);
+    }
+
+    private async Task LoadFriendsAsync()
+    {
+        _friends = (await FriendService.ListFriendsAsync(ViewerId))
+            .Where(p => p.RetiredAt is null)
+            .ToDictionary(p => p.PlayerId, p => p.DisplayName);
+        if (_friends.Count > 0)
+            _friendGames = await GameRepository.GetRecentCompletedAsync(_friends.Keys, FriendGames);
+    }
+
+    private async Task LoadRequestsAsync()
+    {
+        foreach (var request in await FriendService.ListIncomingRequestsAsync(ViewerId))
+        {
+            var from = (await PlayerRepository.GetByIdAsync(request.FromPlayerId))?.DisplayName ?? "Someone";
+            _waiting.Add(new($"{from} wants to be your friend", "friends?tab=requests"));
+        }
+
+        var invitations = await InvitationRepository.ListByInviteeAsync(ViewerId, CommunityInvitationStatus.Pending);
+        if (invitations.Count > 0)
+            _waiting.Add(new(
+                invitations.Count == 1
+                    ? "You're invited to join a community"
+                    : $"You're invited to join {invitations.Count} communities",
+                "friends?tab=requests"));
+    }
+
+    private async Task LoadPollsAsync()
+    {
+        foreach (var community in await CommunityService.ListCommunitiesForPlayerAsync(ViewerId))
+        {
+            foreach (var poll in await PollService.ListCommunityPollsAsync(community.CommunityId, PollStatus.Open))
+                if (poll.ExpiresAt > DateTime.UtcNow
+                    && await VoteRepository.GetByPollAndPlayerAsync(poll.PollId, ViewerId) is null)
+                    _waiting.Add(new($"Vote in {community.Name}: {poll.Title}", $"communities/{community.CommunityId}"));
+        }
+    }
+
+    private static string FormLine(PracticeProgress progress) => progress.Trend switch
+    {
+        null when PracticeProgress.WindowSize * 2 - progress.RecentTotals.Count is var more =>
+            $"{more} more {(more == 1 ? "game" : "games")} and you'll see how you're trending.",
+        >= 1 and var up => $"Up {up:0.0} on the five before.",
+        <= -1 and var down => $"Down {-down:0.0} on the five before.",
+        _ => "Holding steady against the five before.",
+    };
+
+    private static string When(DateTime utc) => (DateTime.UtcNow - utc).TotalDays switch
+    {
+        < 1 => "in the last day",
+        < 2 => "yesterday",
+        < 7 and var d => $"{(int)d} days ago",
+        _ => utc.ToString("MMM d"),
+    };
+}

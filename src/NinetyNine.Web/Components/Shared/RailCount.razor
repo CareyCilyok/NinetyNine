@@ -1,0 +1,33 @@
+@implements IDisposable
+@using NinetyNine.Web.Services
+@inject Rail Rail
+
+@* "2 on the rail", for the shooter and the rail alike. Quiet on purpose: it is
+   not a live region, so nobody is interrupted in the middle of a frame. *@
+@if (_count > 0)
+{
+    <span class="nn-rail-count">@_count on the rail</span>
+}
+
+@code {
+    /// <summary>Match id, or game id for a game played alone.</summary>
+    [Parameter, EditorRequired] public Guid TableId { get; set; }
+
+    private int _count;
+
+    protected override void OnInitialized() => Rail.RailChanged += OnRailChanged;
+
+    protected override void OnParametersSet() => _count = Rail.Count(TableId);
+
+    private void OnRailChanged(Guid tableId)
+    {
+        if (tableId != TableId) return;
+        _ = InvokeAsync(() =>
+        {
+            _count = Rail.Count(TableId);
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Rail.RailChanged -= OnRailChanged;
+}

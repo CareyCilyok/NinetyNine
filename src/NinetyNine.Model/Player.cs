@@ -39,6 +39,12 @@ public class Player
     public bool EmailNotificationsEnabled { get; set; } = true;
 
     /// <summary>
+    /// Whether friends may sweat this player's games: watch the scores while
+    /// they are being played. Off takes a game in progress off the table too.
+    /// </summary>
+    public bool FriendsCanSweat { get; set; } = true;
+
+    /// <summary>
     /// Indicates whether the player has verified ownership of their email address.
     /// Initially <c>false</c>; set to <c>true</c> when the verification link is clicked.
     /// </summary>

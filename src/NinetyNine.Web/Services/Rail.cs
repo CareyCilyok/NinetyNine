@@ -1,0 +1,146 @@
+using NinetyNine.Model;
+using NinetyNine.Repository.Repositories;
+
+namespace NinetyNine.Web.Services;
+
+/// <summary>
+/// Who is on the rail, and word that a score has changed. Everything stays in
+/// this process: the site runs as one server (AD-6). With more than one, this
+/// is what would need a backplane.
+/// </summary>
+public sealed class Rail
+{
+    private readonly Lock _lock = new();
+    private readonly Dictionary<Guid, Dictionary<Guid, int>> _watching = [];
+
+    /// <summary>A game or match these players are in has changed.</summary>
+    public event Action<IReadOnlyCollection<Guid>>? ScoreChanged;
+
+    /// <summary>Someone came to or left the rail of this game or match.</summary>
+    public event Action<Guid>? RailChanged;
+
+    public void Announce(params IReadOnlyCollection<Guid> playerIds) => Raise(ScoreChanged, playerIds);
+
+    /// <summary>Puts a viewer on the rail until the result is disposed.</summary>
+    public IDisposable Join(Guid tableId, Guid viewerId)
+    {
+        lock (_lock)
+        {
+            if (!_watching.TryGetValue(tableId, out var viewers)) _watching[tableId] = viewers = [];
+            viewers[viewerId] = viewers.GetValueOrDefault(viewerId) + 1;
+        }
+        Raise(RailChanged, tableId);
+        return new Seat(this, tableId, viewerId);
+    }
+
+    /// <summary>How many people are on the rail. Two tabs are one person.</summary>
+    public int Count(Guid tableId)
+    {
+        lock (_lock) return _watching.TryGetValue(tableId, out var viewers) ? viewers.Count : 0;
+    }
+
+    private void Leave(Guid tableId, Guid viewerId)
+    {
+        lock (_lock)
+        {
+            if (!_watching.TryGetValue(tableId, out var viewers)) return;
+            if (--viewers[viewerId] <= 0) viewers.Remove(viewerId);
+            if (viewers.Count == 0) _watching.Remove(tableId);
+        }
+        Raise(RailChanged, tableId);
+    }
+
+    /// <summary>One broken listener must not stop the others, or the save that caused this.</summary>
+    private static void Raise<T>(Action<T>? handlers, T value)
+    {
+        foreach (var handler in handlers?.GetInvocationList() ?? [])
+        {
+            try { ((Action<T>)handler)(value); }
+            catch (ObjectDisposedException) { /* that page has just closed */ }
+        }
+    }
+
+    private sealed class Seat(Rail rail, Guid tableId, Guid viewerId) : IDisposable
+    {
+        private int _left;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _left, 1) == 0) rail.Leave(tableId, viewerId);
+        }
+    }
+}
+
+/// <summary>
+/// Tells the <see cref="Rail"/> whenever a game is saved. It sits on the
+/// repository so that every way a score can change (finish, undo, edit,
+/// abandon, a match inning) is covered without each having to remember.
+/// </summary>
+public sealed class RailGameRepository(IGameRepository inner, Rail rail) : IGameRepository
+{
+    public Task<Game?> GetByIdAsync(Guid gameId, CancellationToken ct = default) => inner.GetByIdAsync(gameId, ct);
+
+    public Task<IReadOnlyList<Game>> GetByPlayerAsync(Guid playerId, int skip, int limit, CancellationToken ct = default) =>
+        inner.GetByPlayerAsync(playerId, skip, limit, ct);
+
+    public Task<IReadOnlyList<Game>> GetRecentAsync(int limit, CancellationToken ct = default) =>
+        inner.GetRecentAsync(limit, ct);
+
+    public Task<IReadOnlyList<Game>> GetCompletedByPlayerAsync(Guid playerId, CancellationToken ct = default) =>
+        inner.GetCompletedByPlayerAsync(playerId, ct);
+
+    public Task<Game?> GetActiveForPlayerAsync(Guid playerId, CancellationToken ct = default) =>
+        inner.GetActiveForPlayerAsync(playerId, ct);
+
+    public Task<IReadOnlyList<Game>> GetLiveAsync(
+        IReadOnlyCollection<Guid> playerIds, DateTime activeSince, CancellationToken ct = default) =>
+        inner.GetLiveAsync(playerIds, activeSince, ct);
+
+    public Task<IReadOnlyList<Game>> GetRecentCompletedAsync(
+        IReadOnlyCollection<Guid> playerIds, int limit, CancellationToken ct = default) =>
+        inner.GetRecentCompletedAsync(playerIds, limit, ct);
+
+    public async Task CreateAsync(Game game, CancellationToken ct = default)
+    {
+        await inner.CreateAsync(game, ct);
+        rail.Announce(game.PlayerId);
+    }
+
+    public async Task UpdateAsync(Game game, CancellationToken ct = default)
+    {
+        await inner.UpdateAsync(game, ct);
+        rail.Announce(game.PlayerId);
+    }
+
+    public async Task DeleteAsync(Guid gameId, CancellationToken ct = default)
+    {
+        var game = await inner.GetByIdAsync(gameId, ct);
+        await inner.DeleteAsync(gameId, ct);
+        if (game is not null) rail.Announce(game.PlayerId);
+    }
+}
+
+/// <summary>The same for matches: abandoning one changes no game.</summary>
+public sealed class RailMatchRepository(IMatchRepository inner, Rail rail) : IMatchRepository
+{
+    public Task<Match?> GetByIdAsync(Guid matchId, CancellationToken ct = default) => inner.GetByIdAsync(matchId, ct);
+
+    public Task<IReadOnlyList<Match>> ListForPlayerAsync(
+        Guid playerId, MatchStatus? status = null, int skip = 0, int limit = 20, CancellationToken ct = default) =>
+        inner.ListForPlayerAsync(playerId, status, skip, limit, ct);
+
+    public Task<IReadOnlyList<Match>> GetByGameIdsAsync(
+        IReadOnlyCollection<Guid> gameIds, CancellationToken ct = default) => inner.GetByGameIdsAsync(gameIds, ct);
+
+    public async Task CreateAsync(Match match, CancellationToken ct = default)
+    {
+        await inner.CreateAsync(match, ct);
+        rail.Announce(match.PlayerIds);
+    }
+
+    public async Task UpdateAsync(Match match, CancellationToken ct = default)
+    {
+        await inner.UpdateAsync(match, ct);
+        rail.Announce(match.PlayerIds);
+    }
+}

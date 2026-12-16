@@ -29,6 +29,7 @@ public class ModelEntityTests
     [Fact]
     public void Player_EmailNotifications_AreOnByDefault()
     {
+        new Player().FriendsCanSweat.Should().BeTrue("friends can sweat until a player says no");
         new Player().EmailNotificationsEnabled.Should().BeTrue(
             "a player stored before the setting existed reads as on; email still needs a verified address");
     }

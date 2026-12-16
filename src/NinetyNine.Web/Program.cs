@@ -1,3 +1,4 @@
+using NinetyNine.Repository.Repositories;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
@@ -49,6 +50,14 @@ builder.Services.AddCascadingAuthenticationState();
 // ── Data + Domain ─────────────────────────────────────────────────────────────
 builder.Services.AddNinetyNineRepository(builder.Configuration);
 builder.Services.AddNinetyNineServices();
+
+// Every save of a game or match tells the rail, so friends sweating it see the
+// score move. These replace the plain repositories registered above.
+builder.Services.AddSingleton<NinetyNine.Web.Services.Rail>();
+builder.Services.AddScoped<IGameRepository>(sp => new NinetyNine.Web.Services.RailGameRepository(
+    ActivatorUtilities.CreateInstance<GameRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
+builder.Services.AddScoped<IMatchRepository>(sp => new NinetyNine.Web.Services.RailMatchRepository(
+    ActivatorUtilities.CreateInstance<MatchRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
 
 // ── Health checks ─────────────────────────────────────────────────────────────
 builder.Services.AddHealthChecks()

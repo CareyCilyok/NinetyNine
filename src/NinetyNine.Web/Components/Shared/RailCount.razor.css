@@ -1,0 +1,5 @@
+.nn-rail-count {
+    color: var(--nn-text-secondary);
+    font-size: var(--nn-text-sm);
+    white-space: nowrap;
+}

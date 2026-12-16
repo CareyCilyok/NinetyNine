@@ -93,7 +93,8 @@ taps and the 9 scoring 2, the break bonus, scratch-on-the-break, a keyboard key,
 after a reload, Finish, editing a finished frame, Undo, phone and laptop fit. It then
 starts a two-player match and checks the hand-off, restore for the right player, Undo
 across players and editing another player's frame (36 checks), and abandons what it
-started. It needs only Node (global `WebSocket`) and chromium. **Run it after any change to
+started. It needs only Node (global `WebSocket`) and chromium. It ends with two signed-in browsers: one player
+scoring, a friend sweating it, and a stranger turned away. **Run it after any change to
 a `.razor` or `.razor.css` file** — a screenshot proves layout, this proves the thing
 works.
 
@@ -238,7 +239,8 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | `PlaySession`, `Seat`, `TableSpec`, `SessionOptions` | done |
 | `Rack` as an ordered list of `TableEvent`s, `RackEngine`, `RuleSet` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61), American Rotation, and the ghost |
 | `racks` and `play_sessions` collections, repositories, indexes | done; nothing writes to them yet |
-| Service, screens, account deletion and `--prune` for sessions | **not built** (phase 2) |
+| `IPlaySessionService`, account deletion and `--prune` for sessions | done |
+| Race screen (phase 2) | **not built**: nothing calls the service yet |
 | Shot drills, exams | **not built** (phases 3 and 7) |
 | The engine's rules | **not yet checked by someone who plays each game** |
 
@@ -346,6 +348,29 @@ lives in one place. Frames recorded through it store `Frame.BallsPocketed` (null
 `null` means "not recorded", which is every frame before 2026-12-12 and every match-play
 frame) and `Frame.BreakScratch`. `Game.EditCompletedFrame` rewrites a finished frame and
 recomputes running totals, on in-progress and completed games alike.
+
+### Sweating a game (`/sweat/{gameId}`)
+
+Friends watch a game while it is being played. Use pool-room words: the button is **Sweat**, the live
+list is **On the table**, the people watching are **on the rail**. Never "spectate", "live stream" or
+"sweaters".
+
+- `ISweatService` decides who may watch: a friend of someone playing, and only while everyone playing
+  has `Player.FriendsCanSweat` on. Anything else is `NotOnTheTable`, the same as a missing game.
+  `Games/Details` sends an unfinished game there too, so its address is not a way round.
+- **Only finished frames reach the rail.** Never show what is being entered, and never announce a
+  correction or an abandoned score.
+- `Web/Services/Rail.cs` is an in-process singleton: who is watching, and word that a score changed.
+  `RailGameRepository` and `RailMatchRepository` wrap the repositories, so every save is announced.
+  A new way to save a score needs nothing extra; a second server would need a backplane.
+- A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
+- The shooter sees "2 on the rail" and nothing else. No pop-ups and no messages during play.
+
+### Home
+
+Signed in, `/` is `Shared/PlayerHome.razor`: the player's form, who is on the table, what is waiting
+for them and friends' latest games. Don't add links that only repeat the menu. Signed out, it is the
+public front door. `HomeDisclaimer.razor` is the owner's own words: don't reword it unasked.
 
 ### Sources and credits (`/credits`)
 

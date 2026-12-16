@@ -1,0 +1,58 @@
+.nn-table-now h2 {
+    margin: 0 0 var(--nn-space-3);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-table-now__empty {
+    margin: 0;
+    color: var(--nn-text-secondary);
+}
+
+.nn-table-now ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-table-now li {
+    display: flex;
+    align-items: center;
+    gap: var(--nn-space-3);
+    padding: var(--nn-space-3) 0;
+    border-top: 1px solid var(--nn-border-subtle);
+}
+
+.nn-table-now li:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.nn-table-now__who {
+    flex: 1;
+    min-width: 0;
+}
+
+.nn-table-now__line,
+.nn-table-now__sub {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.nn-table-now__line {
+    font-weight: 600;
+    color: var(--nn-text-primary);
+}
+
+.nn-table-now__sub {
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-table-now li .btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--nn-touch-target);
+    padding-inline: var(--nn-space-4);
+}

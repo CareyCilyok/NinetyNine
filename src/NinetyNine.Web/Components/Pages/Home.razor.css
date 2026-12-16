@@ -231,83 +231,6 @@
 }
 
 /* -------------------------------------------------------------------
-   3. Quick-links grid (authenticated).
-   ------------------------------------------------------------------- */
-
-.nn-home__quick-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: var(--nn-space-5);
-}
-
-.nn-home__quick-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--nn-space-2);
-    /* Floor was 3x the touch target (132px) plus 2rem padding, so five
-       cards could not fit a laptop screen alongside the hero. */
-    min-height: calc(var(--nn-touch-target) * 1.6);
-    padding: var(--nn-space-4);
-    background-color: var(--nn-surface-raised);
-    border: 1px solid var(--nn-border-default);
-    border-radius: var(--nn-radius-lg);
-    box-shadow: var(--nn-shadow-sm);
-    text-decoration: none;
-    color: var(--nn-text-primary);
-    transition:
-        transform var(--nn-transition-base),
-        box-shadow var(--nn-transition-base),
-        border-color var(--nn-transition-base),
-        background-color var(--nn-transition-base);
-}
-
-.nn-home__quick-card:hover,
-.nn-home__quick-card:focus-visible {
-    transform: translateY(-3px);
-    box-shadow: var(--nn-shadow-md);
-    border-color: rgba(var(--nn-accent-teal-rgb), 0.55);
-    background-color: var(--nn-bg-tertiary);
-    text-decoration: none;
-    color: var(--nn-text-primary);
-}
-
-.nn-home__quick-card:focus-visible {
-    outline: 2px solid var(--nn-focus-ring);
-    outline-offset: 2px;
-}
-
-.nn-home__quick-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: var(--nn-radius-md);
-    background-color: rgba(var(--nn-accent-teal-rgb), 0.12);
-    margin-bottom: var(--nn-space-2);
-}
-
-.nn-home__quick-icon img {
-    width: 1.75rem;
-    height: 1.75rem;
-    /* Tint the black Phosphor SVG to teal. */
-    filter: invert(63%) sepia(81%) saturate(344%) hue-rotate(118deg) brightness(91%) contrast(87%);
-}
-
-.nn-home__quick-label {
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: var(--nn-text-primary);
-}
-
-.nn-home__quick-helper {
-    font-size: 0.875rem;
-    color: var(--nn-text-secondary);
-    line-height: 1.45;
-}
-
-/* -------------------------------------------------------------------
    4. Feature highlights — 1 / 2 / 3 column grid.
    ------------------------------------------------------------------- */
 
@@ -474,15 +397,9 @@
    ------------------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-    .nn-home__quick-card,
     .nn-home__rules-caret,
     .nn-home__rules-summary {
         transition: none;
-    }
-
-    .nn-home__quick-card:hover,
-    .nn-home__quick-card:focus-visible {
-        transform: none;
     }
 
     .nn-home__rules[open] .nn-home__rules-caret {
@@ -490,56 +407,3 @@
     }
 }
 
-/* =====================================================================
-   Friend requests card (Sprint 1 S1.4)
-   Appears above the "Jump back in" grid when the signed-in user has
-   at least one Pending incoming request.
-   ===================================================================== */
-
-.nn-home__friend-requests {
-    background: var(--nn-bg-secondary);
-    border: 1px solid var(--nn-accent-teal);
-    border-radius: var(--nn-radius-lg);
-    padding: var(--nn-space-5) var(--nn-space-6);
-    margin-bottom: var(--nn-space-5);
-    box-shadow: var(--nn-shadow-md);
-}
-
-.nn-home__friend-requests-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 1.5rem;
-    height: 1.5rem;
-    padding: 0 var(--nn-space-2);
-    margin-left: var(--nn-space-2);
-    font-size: 0.75rem;
-    font-weight: 700;
-    border-radius: 999px;
-    background-color: var(--nn-accent-teal);
-    color: var(--nn-text-on-accent);
-    vertical-align: middle;
-}
-
-.nn-home__friend-requests-preview {
-    display: flex;
-    flex-direction: column;
-    gap: var(--nn-space-2);
-    margin: var(--nn-space-4) 0;
-}
-
-.nn-home__friend-requests-row {
-    display: flex;
-    align-items: center;
-}
-
-.nn-home__friend-requests-more {
-    color: var(--nn-text-tertiary);
-    font-size: 0.875rem;
-    font-style: italic;
-}
-
-.nn-home__friend-requests-cta {
-    width: 100%;
-    min-height: var(--nn-touch-target);
-}

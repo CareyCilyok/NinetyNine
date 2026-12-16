@@ -139,9 +139,10 @@ public sealed class PlaySessionService(
             return ServiceResult.Fail("SessionMovedOn", "This session is already finished.");
 
         var all = await racks.GetBySessionAsync(sessionId, ct);
-        if (!all.Any(r => r.IsComplete)) return await AbandonAsync(callerId, sessionId, ct);
+        if (!session.HasHadResult && !all.Any(r => r.IsComplete)) return await AbandonAsync(callerId, sessionId, ct);
 
         session.Status = SessionStatus.Completed;
+        session.HasHadResult = true;
         session.CompletedAt = DateTime.UtcNow;
         if (!await sessions.TryUpdateAsync(session, ct))
             return ServiceResult.Fail("SessionMovedOn", "The session has changed. Reload and try again.");
@@ -156,8 +157,9 @@ public sealed class PlaySessionService(
         if (await FindAsync(callerId, sessionId, ct) is not { } session)
             return ServiceResult.Fail("SessionNotFound", "Session not found.");
 
-        // A finished session is the other player's record too.
-        if (session.Status != SessionStatus.InProgress)
+        // A finished session is the other player's record too, and undoing its
+        // last event must not turn it into something that can be deleted.
+        if (session.Status != SessionStatus.InProgress || session.HasHadResult)
             return ServiceResult.Fail("SessionFinished", "A finished session cannot be abandoned.");
 
         await racks.DeleteBySessionAsync(sessionId, ct);
@@ -245,6 +247,7 @@ public sealed class PlaySessionService(
         if (score.WinningSeat is { } winner)
         {
             session.Status = SessionStatus.Completed;
+            session.HasHadResult = true;
             session.WinningSeat = winner;
             session.CompletedAt = all[^1].CompletedAt;
             if (!await sessions.TryUpdateAsync(session, ct)) return MovedOn();
