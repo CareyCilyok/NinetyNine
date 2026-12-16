@@ -21,6 +21,8 @@ public static class Credits
     /// <summary>The public repository, offered to anyone at the top of the page.</summary>
     public const string RepositoryUrl = "https://github.com/CareyCilyok/NinetyNine";
 
+    public const string LicenseUrl = RepositoryUrl + "/blob/master/LICENSE";
+
     private const string Azb = "https://forums.azbilliards.com/";
 
     public static IReadOnlyList<CreditGroup> Groups { get; } =

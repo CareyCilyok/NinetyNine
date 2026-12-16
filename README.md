@@ -77,3 +77,11 @@ the table on the break shot will be spotted as closely as possible to the foot s
 #### Equipment
 The use of break cues and jump cues is allowed. Use of template ("magic") racks is legal.
 
+## License
+
+The code is under the [MIT License](LICENSE): change it, use it and fork it freely.
+
+Other people's work in this repository is not covered by it and keeps its own terms: the photographs in
+`src/NinetyNine.Web/wwwroot/img`, the icons in `wwwroot/icons`, the SignalR client in `wwwroot/lib`, and the
+*Play "99"* rules sheets in `docs/`, which are Pool & Billiard Magazine's. They are credited in
+[Credits.cs](src/NinetyNine.Web/Credits.cs).
