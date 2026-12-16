@@ -47,6 +47,7 @@ public class CreditsTests : BunitContext
     {
         var cut = Render<Sources>();
 
+        cut.Find(".nn-credits__code a").GetAttribute("href").Should().Be("https://github.com/CareyCilyok/NinetyNine");
         cut.FindAll(".nn-credits__list li").Should().HaveCount(All.Count);
         cut.FindAll("a.nn-credits__name").Should().OnlyContain(a => a.GetAttribute("href")!.StartsWith("https://"));
         cut.FindAll("section[id]").Select(s => s.Id).Should().OnlyHaveUniqueItems();

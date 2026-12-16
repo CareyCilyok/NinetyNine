@@ -25,6 +25,33 @@
     color: var(--nn-text-secondary);
 }
 
+.nn-credits__code {
+    margin-bottom: var(--nn-space-5);
+    padding: var(--nn-space-4) var(--nn-space-5);
+    background: var(--nn-bg-secondary);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-lg);
+}
+
+.nn-credits__code h2 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--nn-text-primary);
+}
+
+.nn-credits__code p {
+    margin: 0 0 var(--nn-space-2);
+    line-height: 1.6;
+    color: var(--nn-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.nn-credits__code p:last-child {
+    margin-bottom: 0;
+    color: var(--nn-text-secondary);
+}
+
 .nn-credits__jump ul {
     display: flex;
     flex-wrap: wrap;
