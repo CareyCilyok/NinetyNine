@@ -1,0 +1,95 @@
+classDiagram
+    direction LR
+
+    class PlaySession {
+        +Guid SessionId
+        +Guid? VenueId
+        +TableSpec Table
+        +SessionOptions Options
+        +SessionStatus Status
+        +long Version
+    }
+    class Seat {
+        +int Index
+        +Guid? PlayerId
+        +string? GuestName
+        +bool IsGhost
+        +int? Team
+        +int? Target
+        +int StartingScore
+    }
+    class TableSpec {
+        +TableSize Size
+        +PocketClass? Pockets
+        +string? Description
+    }
+    class SessionPart {
+        +string PartKey
+        +string ActivityId
+        +int ActivityVersion
+        +PartResult? Result
+    }
+    class Attempt {
+        +bool Made
+        +string? TargetKey
+        +int? Level
+    }
+    class Rack {
+        +Guid RackId
+        +Guid SessionId
+        +string PartKey
+        +int RackNumber
+        +int? BreakingSeat
+        +int? WinningSeat
+        +RackEndReason? EndReason
+    }
+    class Turn {
+        +int TurnNumber
+        +int Seat
+        +Guid? PlayerId
+        +TurnEndReason EndReason
+    }
+    class TableEvent {
+        +EventKind Kind
+        +int? Ball
+        +int Count
+        +int? CreditedSeat
+        +string? Detail
+    }
+    class ActivityDefinition {
+        +string Id
+        +int Version
+        +ActivityKind Kind
+        +GameDiscipline? Discipline
+        +string SourceUrl
+    }
+    class RuleSet {
+        +BallSet Balls
+        +ScoreUnit Score
+        +TargetScope Scope
+        +BreakRule Break
+        +FoulRule Fouls
+        +SpottingRule Spotting
+        +CallRule Call
+    }
+    class RackState {
+        <<derived, never stored>>
+        +ScoreBySeat
+        +OwedBySeat
+        +BallsOnTable
+        +NextSeat
+        +BallInHand
+        +ConsecutiveFouls
+    }
+
+    PlaySession "1" *-- "1..*" Seat
+    PlaySession "1" *-- "1" TableSpec
+    PlaySession "1" *-- "1..*" SessionPart
+    SessionPart "1" *-- "0..*" Attempt : shot drills
+    SessionPart "1" o-- "0..*" Rack : games and rack drills
+    Rack "1" *-- "1..*" Turn
+    Turn "1" *-- "0..*" TableEvent
+    SessionPart ..> ActivityDefinition : id and version
+    ActivityDefinition ..> RuleSet : games
+    RackState ..> Rack : replayed from events
+    RackState ..> RuleSet

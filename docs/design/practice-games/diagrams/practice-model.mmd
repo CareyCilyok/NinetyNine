@@ -1,0 +1,83 @@
+classDiagram
+    direction TB
+
+    class PracticeSession {
+        <<aggregate, new collection>>
+        Guid SessionId
+        Guid PlayerId
+        Guid VenueId?
+        TableSize TableSize
+        string DrillId
+        int DrillVersion
+        PracticeState State
+        DateTime StartedAt
+        DateTime CompletedAt?
+        PracticeResult Result?
+    }
+    class PracticePart {
+        string PartKey
+        string DrillId
+        int DrillVersion
+        PracticeResult Result?
+    }
+    class PracticeEntry {
+        <<abstract>>
+        DateTime RecordedAt
+    }
+    class AttemptEntry {
+        bool Made
+        string SplitKey?
+        int Level?
+        string ZoneKey?
+    }
+    class TallyEntry {
+        int Made
+        int Attempts
+        string SplitKey?
+    }
+    class RackEntry {
+        int BallsOnBreak?
+        bool BreakScratch
+        List~RackInning~ Innings
+    }
+    class PracticeResult {
+        <<snapshot>>
+        double Score
+        double MaxScore?
+        map BySplit
+        DerivedRating Rating?
+    }
+    class DrillDefinition {
+        <<catalog data, in git>>
+        string DrillId
+        int Version
+        ResultShape Shape
+        StopRule Stop
+        ScoringRule Scoring
+        Split[] Splits
+        ExamPart[] Parts
+        RatingScale Rating?
+    }
+    class DrillScorer {
+        <<pure function>>
+        Score(definition, entries) PracticeResult
+    }
+    class Game {
+        <<unchanged>>
+        Frame[] Frames
+    }
+    class Rack {
+        <<unchanged>>
+        Turn[] Turns
+    }
+
+    PracticeSession "1" *-- "1..n" PracticePart : embeds
+    PracticePart "1" *-- "0..n" PracticeEntry : embeds
+    PracticePart ..> DrillDefinition : pins id + version
+    DrillDefinition <.. DrillScorer : reads
+    DrillScorer ..> PracticeResult : returns
+    PracticeEntry <|-- AttemptEntry
+    PracticeEntry <|-- TallyEntry
+    PracticeEntry <|-- RackEntry
+    RackEntry ..> Rack : one-way projection, later
+    Game ..> Rack : RackProjection, exists today
