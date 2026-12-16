@@ -33,6 +33,17 @@ public sealed class PlaySessionRepository(
             .SortByDescending(s => s.StartedAt)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<PlaySession>> GetInProgressForPlayersAsync(
+        IReadOnlyCollection<Guid> playerIds, CancellationToken ct = default)
+    {
+        var ids = playerIds.Select(id => (Guid?)id).ToList();
+        return await _collection.Find(Builders<PlaySession>.Filter.And(
+                Builders<PlaySession>.Filter.Eq(s => s.Status, SessionStatus.InProgress),
+                Builders<PlaySession>.Filter.ElemMatch(
+                    s => s.Seats, seat => seat.Players.Any(p => ids.Contains(p.PlayerId)))))
+            .ToListAsync(ct);
+    }
+
     public async Task CreateAsync(PlaySession session, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(session);

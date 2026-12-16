@@ -1,5 +1,6 @@
 using NinetyNine.Model;
 using NinetyNine.Repository.Repositories;
+using NinetyNine.Services;
 
 namespace NinetyNine.Web.Services;
 
@@ -142,5 +143,60 @@ public sealed class RailMatchRepository(IMatchRepository inner, Rail rail) : IMa
     {
         await inner.UpdateAsync(match, ct);
         rail.Announce(match.PlayerIds);
+    }
+}
+
+/// <summary>
+/// The same for races. It wraps the service and not the repository, because a
+/// rack does not know who is playing.
+/// </summary>
+public sealed class RailPlaySessionService(IPlaySessionService inner, Rail rail) : IPlaySessionService
+{
+    public async Task<ServiceResult<SessionView>> StartAsync(
+        Guid callerId, StartSessionRequest request, CancellationToken ct = default) =>
+        Announce(await inner.StartAsync(callerId, request, ct));
+
+    public Task<ServiceResult<SessionView>> GetAsync(Guid callerId, Guid sessionId, CancellationToken ct = default) =>
+        inner.GetAsync(callerId, sessionId, ct);
+
+    public async Task<ServiceResult<SessionView>> RecordAsync(
+        Guid callerId, Guid sessionId, Guid rackId, long rackVersion, TableEvent tableEvent,
+        CancellationToken ct = default) =>
+        Announce(await inner.RecordAsync(callerId, sessionId, rackId, rackVersion, tableEvent, ct));
+
+    public async Task<ServiceResult<SessionView>> UndoAsync(
+        Guid callerId, Guid sessionId, Guid rackId, long rackVersion, CancellationToken ct = default) =>
+        Announce(await inner.UndoAsync(callerId, sessionId, rackId, rackVersion, ct));
+
+    public Task<ServiceResult> FinishAsync(Guid callerId, Guid sessionId, CancellationToken ct = default) =>
+        EndAsync(callerId, sessionId, () => inner.FinishAsync(callerId, sessionId, ct), ct);
+
+    public Task<ServiceResult> AbandonAsync(Guid callerId, Guid sessionId, CancellationToken ct = default) =>
+        EndAsync(callerId, sessionId, () => inner.AbandonAsync(callerId, sessionId, ct), ct);
+
+    public Task<IReadOnlyList<PlaySession>> ListInProgressAsync(Guid callerId, CancellationToken ct = default) =>
+        inner.ListInProgressAsync(callerId, ct);
+
+    public Task<IReadOnlyList<SessionView>> ListAsync(
+        Guid callerId, int skip = 0, int limit = 20, CancellationToken ct = default) =>
+        inner.ListAsync(callerId, skip, limit, ct);
+
+    public Task<IReadOnlyList<RackRecord>> GetRecordsAsync(Guid callerId, CancellationToken ct = default) =>
+        inner.GetRecordsAsync(callerId, ct);
+
+    private ServiceResult<SessionView> Announce(ServiceResult<SessionView> result)
+    {
+        if (result.Value is { } view) rail.Announce([.. view.Session.PlayerIds]);
+        return result;
+    }
+
+    /// <summary>Who is playing has to be asked first: afterwards the race may be gone.</summary>
+    private async Task<ServiceResult> EndAsync(
+        Guid callerId, Guid sessionId, Func<Task<ServiceResult>> end, CancellationToken ct)
+    {
+        var playing = (await inner.GetAsync(callerId, sessionId, ct)).Value?.Session.PlayerIds.ToList();
+        var result = await end();
+        if (result.Success && playing is not null) rail.Announce(playing);
+        return result;
     }
 }

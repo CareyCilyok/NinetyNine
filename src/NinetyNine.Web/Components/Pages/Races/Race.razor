@@ -43,6 +43,7 @@ else
                 </h1>
                 <p class="nn-play__meta">
                     @RaceText.Game(_view.Part.Discipline) &middot; @RaceText.Race(_view.Session) &middot; @TableSizes.Label(_view.Session.Table.Size)
+                    @if (!over) { <RailCount TableId="SessionId" /> }
                 </p>
             </div>
 
@@ -55,6 +56,7 @@ else
                 <summary aria-label="Race options">&#8943;</summary>
                 <div class="nn-play__menu">
                     <a href="/races">All my races</a>
+                    <SweatSwitch PlayerId="_viewerId" />
                     @if (!over)
                     {
                         <button type="button" @onclick="FinishAsync">Stop here, keep the racks</button>
@@ -81,7 +83,7 @@ else
                     <li class="@(up ? "nn-race__side nn-race__side--up" : "nn-race__side")" aria-current="@(up ? "true" : null)">
                         <span class="nn-race__name">@NameOf(seat)</span>
                         <span class="nn-race__racks">@_view.Score.Scores[seat]</span>
-                        @if (!over && GroupOf(seat) is { } group)
+                        @if (!over && RaceText.Group(_view.State, seat) is { } group)
                         {
                             <span class="nn-race__group">@group</span>
                         }
@@ -104,7 +106,7 @@ else
         @if (over)
         {
             <section class="nn-play__summary" aria-label="Result">
-                <p class="nn-play__result">@Result()</p>
+                <p class="nn-play__result">@RaceText.Result(_view, _names)</p>
                 <div class="nn-play__summary-actions">
                     <button type="button" class="btn btn-primary nn-play__finish" disabled="@_busy" @onclick="RematchAsync">Same again</button>
                     <a href="/races" class="btn btn-outline-secondary">All my races</a>
@@ -407,34 +409,15 @@ else
 
     // ── Words ────────────────────────────────────────────────────────────────
 
-    private string? GroupOf(int seat) => _view!.State!.Groups[seat] switch
-    {
-        BallGroup.Solids => "solids",
-        BallGroup.Stripes => "stripes",
-        _ => null,
-    };
-
     private string Status()
     {
-        var state = _view!.State!;
-        var name = NameOf(state.SeatToAct);
         if (_foul is not null) return $"What about the {RaceText.Balls(_picked)}?";
-        if (state.Phase == RackPhase.Choosing) return $"{name} decides";
-        if (state.Phase == RackPhase.Break) return $"{name} to break";
 
-        var text = $"{name} at the table";
-        if (state.BallInHand == BallInHand.Anywhere) text += ", ball in hand";
-        if (state.BallInHand == BallInHand.BehindHeadString) text += ", ball in hand behind the line";
-        if (state.ConsecutiveFouls[state.SeatToAct] == 2 && _view.Session.Options.ThreeFouls && !AgainstGhost && !Alone)
+        var state = _view!.State!;
+        var text = RaceText.AtTheTable(_view, _names);
+        if (state.Phase == RackPhase.Shooting && state.ConsecutiveFouls[state.SeatToAct] == 2
+            && _view.Session.Options.ThreeFouls && !AgainstGhost && !Alone)
             text += ". On two fouls: tell them";
         return text;
-    }
-
-    private string Result()
-    {
-        var scores = string.Join("–", _view!.Score.Scores);
-        return _view.Session.WinningSeat is { } winner
-            ? $"{NameOf(winner)} {(_view.Session.Seats[winner].IsGhost ? "wins" : "won")} {scores}"
-            : $"Stopped at {scores}";
     }
 }

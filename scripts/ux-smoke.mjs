@@ -471,6 +471,7 @@ async function main() {
   await formChecks(cdp);
   await boardChecks(cdp);
   await raceChecks(cdp);
+  await raceSweatChecks(cdp);
   ws.close();
 }
 
@@ -574,6 +575,50 @@ async function raceChecks(page) {
   await press("Made 1, 9");
   check("race: the 9 off a combination wins the rack for the shooter", await scoreIs("0-1"), await score());
   await remove();
+}
+
+/** A friend sweats a race against the ghost. */
+async function raceSweatChecks(shooter) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const friend = await secondBrowser();
+  await friend.goto(`${BASE}/mock/signin-as?displayName=${FRIEND}&returnUrl=/`);
+  await sleep(1500);
+  const sees = (pattern, ms = 10000) => friend.waitFor(
+    () => friend.eval(`${pattern}.test(document.querySelector('main')?.innerText ?? '')`), ms);
+  const press = async (label) => {
+    await sleep(800);
+    await shooter.eval(`[...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === ${JSON.stringify(label)}).click()`);
+  };
+
+  await shooter.goto(`${BASE}/play`);
+  await shooter.waitFor(() => shooter.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await shooter.eval(`document.querySelector('.nn-start-race__go').click()`);
+  await shooter.waitFor(() => shooter.eval(`location.pathname.startsWith('/race/')`), 15000);
+  const id = (await shooter.eval("location.pathname")).split("/")[2];
+  check("sweat a race: it appears on a friend's home page by itself",
+        await friend.waitFor(() => friend.eval(`!!document.querySelector('a[href="sweat/race/${id}"]')`), 12000));
+  await friend.eval(`document.querySelector('a[href="sweat/race/${id}"]').click()`);
+  check("sweat a race: the rail sees who is up", await sees(/to break/));
+  check("sweat a race: the shooter sees 1 on the rail",
+        await shooter.waitFor(() => shooter.eval(`/1 on the rail/.test(document.querySelector('.nn-play__top').innerText)`), 8000));
+
+  await shooter.eval(`document.querySelectorAll('.nn-race__ball')[3].click()`);
+  await sleep(700);
+  check("sweat a race: a tapped ball is not shown until it is recorded", await sees(/to break/, 300));
+  await press("Just the break");
+  check("sweat a race: the balls still up arrive by themselves",
+        await friend.waitFor(() => friend.eval(`document.querySelectorAll('.nn-sweat-race__balls li').length === 8`), 8000));
+  await press("Ran out");
+  check("sweat a race: so does the score", await sees(/ran out/), "");
+
+  await shooter.eval(`document.querySelector('.nn-play__more').open = true`);
+  await sleep(300);
+  for (const label of [/Delete race/, /Yes, delete/]) {
+    await shooter.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => ${label}.test(b.textContent)).click()`);
+    await sleep(600);
+  }
+  check("sweat a race: a deleted race just ends", await sees(/Game ended/));
 }
 
 /** Pages with several forms: a post must not trip over the forms it did not send. */

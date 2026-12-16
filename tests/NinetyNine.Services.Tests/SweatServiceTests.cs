@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using MongoDB.Driver;
 using NinetyNine.Model;
 using NinetyNine.Repository;
 using NinetyNine.Repository.Repositories;
@@ -16,6 +17,7 @@ public class SweatServiceTests
     private readonly GameService _gameService;
     private readonly MatchService _matchService;
     private readonly SweatService _service;
+    private readonly PlaySessionService _races;
 
     public SweatServiceTests(MongoFixture fixture)
     {
@@ -35,7 +37,10 @@ public class SweatServiceTests
                 new ConsoleNotificationDeliveryService(NullLogger<ConsoleNotificationDeliveryService>.Instance),
                 NullLogger<NotificationService>.Instance),
             NullLogger<FriendService>.Instance);
-        _service = new SweatService(_games, _matches, players, friends);
+        var sessions = new PlaySessionRepository(_ctx, NullLogger<PlaySessionRepository>.Instance);
+        var racks = new RackRepository(_ctx, NullLogger<RackRepository>.Instance);
+        _service = new SweatService(_games, _matches, players, sessions, racks, friends);
+        _races = new PlaySessionService(sessions, racks, friends, NullLogger<PlaySessionService>.Instance);
     }
 
     private async Task<Guid> Player(string name, params Guid[] friendsWith)
@@ -162,6 +167,81 @@ public class SweatServiceTests
         var view = (await _service.GetAsync(friend, good.GameId)).Value!;
         view.BestBefore.Should().Be(45);
         view.Pace.Should().Be(54);
+    }
+
+    private async Task<SessionView> Race(Guid player, Guid? against = null)
+    {
+        var result = await _races.StartAsync(player, new StartSessionRequest
+        {
+            Discipline = GameDiscipline.NineBall,
+            Table = new TableSpec { Size = TableSize.NineFoot },
+            Opponent = against is null ? OpponentKind.Ghost : OpponentKind.Friend,
+            FriendId = against,
+            MyTarget = 1,
+        });
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        return result.Value!;
+    }
+
+    private async Task<SessionView> Tap(Guid player, SessionView view, params TableEvent[] events)
+    {
+        foreach (var e in events)
+            view = (await _races.RecordAsync(
+                player, view.Session.SessionId, view.ActiveRack!.RackId, view.ActiveRack.Version, e)).Value!;
+        return view;
+    }
+
+    [Fact]
+    public async Task ARace_FollowsTheSameRules_FriendsOnly_AndAnyoneCanStopIt()
+    {
+        var george = await Player("george");
+        var tom = await Player("tom", george);
+        var friend = await Player("friend", george);
+        var stranger = await Player("stranger");
+        var id = (await Race(george, against: tom)).Session.SessionId;
+
+        (await _service.RacesOnTheTableAsync(friend)).Should().ContainSingle().Which.Id.Should().Be(id);
+        (await _service.GetRaceAsync(friend, id)).Value!.Names.Values.Should().BeEquivalentTo(["george", "tom"]);
+        (await _service.RacesOnTheTableAsync(stranger)).Should().BeEmpty();
+        (await _service.GetRaceAsync(stranger, id)).ErrorCode.Should().Be("NotOnTheTable");
+        (await _service.RacesOnTheTableAsync(tom)).Should().BeEmpty("players are not on their own rail");
+
+        // tom is not the viewer's friend, but it is his race too.
+        await _service.SetFriendsCanSweatAsync(tom, false);
+        (await _service.RacesOnTheTableAsync(friend)).Should().BeEmpty();
+        (await _service.GetRaceAsync(friend, id)).ErrorCode.Should().Be("NotOnTheTable");
+    }
+
+    [Fact]
+    public async Task ARace_ShowsTheRackAsItStands_AndStaysUpWhenItIsWon()
+    {
+        var george = await Player("george");
+        var friend = await Player("friend", george);
+        var race = await Race(george);
+        race = await Tap(george, race, TableEvent.BreakShot(BreakOutcome.Legal, 4), TableEvent.Pocketed(1, 2));
+
+        var seen = (await _service.GetRaceAsync(friend, race.Session.SessionId)).Value!;
+        seen.View.State!.BallsOnTable.Should().Equal(3, 5, 6, 7, 8, 9);
+
+        await Tap(george, race, TableEvent.RanOut());
+        (await _service.RacesOnTheTableAsync(friend)).Should().BeEmpty();
+        var final = (await _service.GetRaceAsync(friend, race.Session.SessionId)).Value!;
+        final.IsOver.Should().BeTrue();
+        final.View.Score.Scores.Should().Equal(1, 0);
+    }
+
+    [Fact]
+    public async Task ARaceWalkedAwayFrom_IsNotOnTheTable()
+    {
+        var george = await Player("george");
+        var friend = await Player("friend", george);
+        var race = await Race(george);
+        race.Session.StartedAt = DateTime.UtcNow.AddDays(-2);
+        await _ctx.PlaySessions.ReplaceOneAsync(s => s.SessionId == race.Session.SessionId, race.Session);
+
+        (await _service.RacesOnTheTableAsync(friend)).Should().BeEmpty();
+        await Tap(george, race, TableEvent.BreakShot());
+        (await _service.RacesOnTheTableAsync(friend)).Should().ContainSingle();
     }
 
     [Fact]

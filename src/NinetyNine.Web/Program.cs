@@ -58,6 +58,8 @@ builder.Services.AddScoped<IGameRepository>(sp => new NinetyNine.Web.Services.Ra
     ActivatorUtilities.CreateInstance<GameRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
 builder.Services.AddScoped<IMatchRepository>(sp => new NinetyNine.Web.Services.RailMatchRepository(
     ActivatorUtilities.CreateInstance<MatchRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
+builder.Services.AddScoped<IPlaySessionService>(sp => new NinetyNine.Web.Services.RailPlaySessionService(
+    ActivatorUtilities.CreateInstance<PlaySessionService>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
 
 // ── Health checks ─────────────────────────────────────────────────────────────
 builder.Services.AddHealthChecks()

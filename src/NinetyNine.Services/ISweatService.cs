@@ -39,6 +39,19 @@ public sealed record SweatView(
 }
 
 /// <summary>
+/// A race as the rail sees it. Everything in it has been recorded: a race is
+/// scored press by press, so there is nothing half entered to leak.
+/// </summary>
+/// <param name="View">The session, its racks and the one being played.</param>
+/// <param name="Names">Display names of the account holders.</param>
+public sealed record SweatRace(SessionView View, IReadOnlyDictionary<Guid, string> Names)
+{
+    public Guid Id => View.Session.SessionId;
+    public bool IsOver => View.ActiveRack is null;
+    public IReadOnlyCollection<Guid> PlayerIds => [.. View.Session.PlayerIds];
+}
+
+/// <summary>
 /// Sweating: watching a friend's game as the scores go up.
 ///
 /// <para>
@@ -57,6 +70,12 @@ public interface ISweatService
 
     /// <summary>One game or match, live or just finished. Fails with <c>NotOnTheTable</c>.</summary>
     Task<ServiceResult<SweatView>> GetAsync(Guid viewerId, Guid gameId, CancellationToken ct = default);
+
+    /// <summary>Friends' races on the table now, most recently active first.</summary>
+    Task<IReadOnlyList<SweatRace>> RacesOnTheTableAsync(Guid viewerId, CancellationToken ct = default);
+
+    /// <summary>One race, live or just finished. Fails with <c>NotOnTheTable</c>.</summary>
+    Task<ServiceResult<SweatRace>> GetRaceAsync(Guid viewerId, Guid sessionId, CancellationToken ct = default);
 
     /// <summary>Lets friends sweat a player's games, or stops them.</summary>
     Task SetFriendsCanSweatAsync(Guid playerId, bool allowed, CancellationToken ct = default);

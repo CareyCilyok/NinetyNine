@@ -1,0 +1,136 @@
+@page "/sweat/race/{SessionId:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IDisposable
+@using NinetyNine.Web.Services
+@inject ISweatService SweatService
+@inject Rail Rail
+
+@* Sweat a friend's race: the score, who is at the table and what is left on it. *@
+
+<PageTitle>@(_race is null ? "Sweat" : string.Join(" v ", Names())) &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-sweat-race">
+    @if (_race is null)
+    {
+        <h1>@(_wasLive ? "Game ended" : "Not on the table")</h1>
+        <p>
+            @(_wasLive
+                ? "That one's off the table."
+                : "You can sweat a friend's race while it's being played, if they allow it.")
+        </p>
+        <a class="btn btn-primary" href="">See who&rsquo;s on the table</a>
+    }
+    else
+    {
+        var view = _race.View;
+        <h1 aria-live="polite" aria-atomic="true">@RaceText.AtTheTable(view, _race.Names)</h1>
+        <p class="nn-sweat-race__meta">
+            <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active ? $" · rack {active.RackNumber}" : "")</span>
+            <RailCount TableId="_race.Id" />
+        </p>
+
+        <ul class="nn-sweat-race__score" aria-label="Racks won">
+            @for (var i = 0; i < view.Session.Seats.Count; i++)
+            {
+                var up = view.State?.SeatToAct == i;
+                <li class="@(up ? "nn-sweat-race__side nn-sweat-race__side--up" : "nn-sweat-race__side")">
+                    <span class="nn-sweat-race__name">
+                        @RaceText.Name(view.Session.Seats[i], _race.Names)
+                        @if (RaceText.Group(view.State, i) is { } group) { <small>@group</small> }
+                    </span>
+                    <span class="nn-sweat-race__racks">@view.Score.Scores[i]</span>
+                </li>
+            }
+        </ul>
+
+        @if (view.State is { Phase: not RackPhase.Break } state)
+        {
+            <h2>Still up</h2>
+            <ul class="nn-sweat-race__balls">
+                @foreach (var ball in state.BallsOnTable)
+                {
+                    <li><PoolBall Number="ball" Size="36" /></li>
+                }
+            </ul>
+        }
+
+        @if (_race.View.Racks.Where(r => r.IsComplete).ToList() is { Count: > 0 } done)
+        {
+            <h2>Racks so far</h2>
+            <ol class="nn-sweat-race__racks-done">
+                @foreach (var rack in done)
+                {
+                    <li>@RackLine(rack)</li>
+                }
+            </ol>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid SessionId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Guid _viewerId;
+    private SweatRace? _race;
+    private bool _wasLive;
+    private IDisposable? _seat;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = (await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out _viewerId)) return;
+
+        // Listen first, then read, so nothing falls between the two.
+        if (RendererInfo.IsInteractive) Rail.ScoreChanged += OnScoreChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _race = (await SweatService.GetRaceAsync(_viewerId, SessionId)).Value;
+        _wasLive |= _race is not null;
+
+        // Someone playing is not their own rail.
+        if (_race is null || _race.PlayerIds.Contains(_viewerId))
+        {
+            _seat?.Dispose();
+            _seat = null;
+        }
+        else if (RendererInfo.IsInteractive)
+        {
+            _seat ??= Rail.Join(_race.Id, _viewerId);
+        }
+    }
+
+    private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds) =>
+        _ = InvokeAsync(async () =>
+        {
+            if (_race is null || !_race.PlayerIds.Any(playerIds.Contains)) return;
+            await LoadAsync();
+            StateHasChanged();
+        });
+
+    private IEnumerable<string> Names() =>
+        _race!.View.Session.Seats.Select(s => RaceText.Name(s, _race.Names));
+
+    private string RackLine(Rack rack)
+    {
+        if (rack.WinningSeat is not { } seat) return "No winner";
+        var name = RaceText.Name(_race!.View.Session.Seats[seat], _race.Names);
+        return rack.EndReason switch
+        {
+            RackEndReason.WinningBall when rack.Turns.Count(t => t.Seat == seat) == 1 => $"{name} ran out",
+            RackEndReason.ThreeFouls => $"{name}, on three fouls",
+            RackEndReason.EightLost => $"{name}, on an early 8",
+            _ => name,
+        };
+    }
+
+    public void Dispose()
+    {
+        Rail.ScoreChanged -= OnScoreChanged;
+        _seat?.Dispose();
+    }
+}

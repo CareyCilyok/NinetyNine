@@ -7,13 +7,30 @@
 @* Friends' games being played now. Updates by itself. *@
 <section class="nn-table-now" aria-labelledby="nn-table-now-title">
     <h2 id="nn-table-now-title">On the table</h2>
-    @if (_views.Count == 0)
+    @if (_views.Count + _races.Count == 0)
     {
         <p class="nn-table-now__empty">Nobody&rsquo;s on the table right now.</p>
     }
     else
     {
         <ul>
+            @foreach (var race in _races)
+            {
+                var names = race.View.Session.Seats.Select(s => RaceText.Name(s, race.Names)).ToList();
+                <li @key="race.Id">
+                    <div class="nn-table-now__who">
+                        <p class="nn-table-now__line">
+                            @string.Join(" · ", names.Zip(race.View.Score.Scores, (name, score) => $"{name} {score}"))
+                        </p>
+                        <p class="nn-table-now__sub">
+                            @RaceText.Game(race.View.Part.Discipline), @RaceText.Race(race.View.Session).ToLowerInvariant()
+                        </p>
+                    </div>
+                    <RailCount TableId="race.Id" />
+                    <a class="btn btn-primary btn-sm" href="sweat/race/@race.Id"
+                       aria-label="Sweat @string.Join(" and ", names)">Sweat</a>
+                </li>
+            }
             @foreach (var view in _views)
             {
                 <li @key="view.Id">
@@ -45,17 +62,24 @@
     [Parameter, EditorRequired] public Guid ViewerId { get; set; }
 
     private IReadOnlyList<SweatView> _views = [];
+    private IReadOnlyList<SweatRace> _races = [];
 
     protected override async Task OnInitializedAsync()
     {
-        _views = await SweatService.OnTheTableAsync(ViewerId);
+        await LoadAsync();
         if (RendererInfo.IsInteractive) Rail.ScoreChanged += OnScoreChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        _views = await SweatService.OnTheTableAsync(ViewerId);
+        _races = await SweatService.RacesOnTheTableAsync(ViewerId);
     }
 
     private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds) =>
         _ = InvokeAsync(async () =>
         {
-            _views = await SweatService.OnTheTableAsync(ViewerId);
+            await LoadAsync();
             StateHasChanged();
         });
 

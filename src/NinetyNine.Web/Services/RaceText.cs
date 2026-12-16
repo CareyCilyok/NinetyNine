@@ -41,6 +41,41 @@ public static class RaceText
         return targets.Distinct().Count() == 1 ? $"Race to {targets[0]}" : $"Race {string.Join("–", targets)}";
     }
 
+    /// <summary>What is happening at the table, in a line.</summary>
+    public static string AtTheTable(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
+    {
+        if (view.State is not { } state) return Result(view, accounts);
+        var name = Name(view.Session.Seats[state.SeatToAct], accounts);
+        return state.Phase switch
+        {
+            RackPhase.Choosing => $"{name} decides",
+            RackPhase.Break => $"{name} to break",
+            _ => $"{name} at the table" + state.BallInHand switch
+            {
+                BallInHand.Anywhere => ", ball in hand",
+                BallInHand.BehindHeadString => ", ball in hand behind the line",
+                _ => "",
+            },
+        };
+    }
+
+    /// <summary>"george won 5–3", or that it was stopped.</summary>
+    public static string Result(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
+    {
+        var scores = string.Join("–", view.Score.Scores);
+        return view.Session.WinningSeat is { } winner
+            ? $"{Name(view.Session.Seats[winner], accounts)} {(view.Session.Seats[winner].IsGhost ? "wins" : "won")} {scores}"
+            : $"Stopped at {scores}";
+    }
+
+    /// <summary>"solids" or "stripes", once an 8-ball table is no longer open.</summary>
+    public static string? Group(RackState? state, int seat) => state?.Groups[seat] switch
+    {
+        BallGroup.Solids => "solids",
+        BallGroup.Stripes => "stripes",
+        _ => null,
+    };
+
     /// <summary>"42%", over the racks played.</summary>
     public static string Percent(int part, int whole) =>
         whole == 0 ? "–" : $"{Math.Round(100.0 * part / whole)}%";

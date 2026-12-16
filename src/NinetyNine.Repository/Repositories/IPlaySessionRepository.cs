@@ -15,6 +15,10 @@ public interface IPlaySessionRepository
     Task<IReadOnlyList<PlaySession>> GetInProgressForPlayerAsync(
         Guid playerId, CancellationToken ct = default);
 
+    /// <summary>Unfinished sessions in which any of these players has a seat.</summary>
+    Task<IReadOnlyList<PlaySession>> GetInProgressForPlayersAsync(
+        IReadOnlyCollection<Guid> playerIds, CancellationToken ct = default);
+
     Task CreateAsync(PlaySession session, CancellationToken ct = default);
 
     /// <summary>

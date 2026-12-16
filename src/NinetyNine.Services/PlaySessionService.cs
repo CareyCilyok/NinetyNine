@@ -224,7 +224,7 @@ public sealed class PlaySessionService(
     private static RackSetup SetupFor(PlaySession session, Rack rack, IReadOnlyList<Rack> all) =>
         SessionScorer.SetupFor(session, session.Parts[0], rack.RackNumber, all);
 
-    private static SessionView View(PlaySession session, IReadOnlyList<Rack> all)
+    internal static SessionView View(PlaySession session, IReadOnlyList<Rack> all)
     {
         var active = session.Status == SessionStatus.InProgress ? all.FirstOrDefault(r => !r.IsComplete) : null;
         return new SessionView(

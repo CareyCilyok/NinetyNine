@@ -241,7 +241,7 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | `racks` and `play_sessions` collections, repositories, indexes | done |
 | `IPlaySessionService`, account deletion and `--prune` for sessions | done |
 | Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 9-ball, 10-ball, 8-ball, against a friend, a guest or the ghost |
-| Sweating a race, mock races for the Development seed | **not built** |
+| Mock races for the Development seed | **not built** |
 | Shot drills, exams | **not built** (phases 3 and 7) |
 | The engine's rules | **not yet checked by someone who plays each game** |
 
@@ -356,7 +356,7 @@ lives in one place. Frames recorded through it store `Frame.BallsPocketed` (null
 frame) and `Frame.BreakScratch`. `Game.EditCompletedFrame` rewrites a finished frame and
 recomputes running totals, on in-progress and completed games alike.
 
-### Sweating a game (`/sweat/{gameId}`)
+### Sweating a game (`/sweat/{gameId}`, `/sweat/race/{sessionId}`)
 
 Friends watch a game while it is being played. Use pool-room words: the button is **Sweat**, the live
 list is **On the table**, the people watching are **on the rail**. Never "spectate", "live stream" or
@@ -370,6 +370,8 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 - `Web/Services/Rail.cs` is an in-process singleton: who is watching, and word that a score changed.
   `RailGameRepository` and `RailMatchRepository` wrap the repositories, so every save is announced.
   A new way to save a score needs nothing extra; a second server would need a backplane.
+- Races follow the same rules. Every press on the race screen is final, so the rail also sees which
+  balls are still up, but never a ball that is only tapped. `RailPlaySessionService` announces them.
 - A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
 - The shooter sees "2 on the rail" and nothing else. No pop-ups and no messages during play.
 

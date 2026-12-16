@@ -1,0 +1,87 @@
+.nn-sweat-race {
+    width: 100%;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-4);
+}
+
+.nn-sweat-race h1 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.625rem;
+    font-weight: 700;
+    color: var(--nn-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.nn-sweat-race h2 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-sweat-race__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--nn-space-1) var(--nn-space-4);
+    margin: 0 0 var(--nn-space-5);
+    color: var(--nn-text-secondary);
+}
+
+.nn-sweat-race ul,
+.nn-sweat-race ol {
+    margin: 0 0 var(--nn-space-5);
+}
+
+.nn-sweat-race ul {
+    padding: 0;
+    list-style: none;
+}
+
+.nn-sweat-race__side {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--nn-space-3);
+    margin-bottom: var(--nn-space-2);
+    padding: var(--nn-space-4);
+    background: var(--nn-bg-secondary);
+    border: 1.5px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-lg);
+}
+
+.nn-sweat-race__side--up {
+    border-color: var(--nn-accent-gold);
+}
+
+.nn-sweat-race__name {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--nn-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.nn-sweat-race__name small {
+    margin-left: var(--nn-space-2);
+    font-weight: 400;
+    color: var(--nn-text-secondary);
+}
+
+.nn-sweat-race__racks {
+    font-family: var(--nn-font-mono);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--nn-text-primary);
+}
+
+.nn-sweat-race__balls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--nn-space-2);
+}
+
+.nn-sweat-race__racks-done {
+    padding-left: var(--nn-space-5);
+    color: var(--nn-text-primary);
+}

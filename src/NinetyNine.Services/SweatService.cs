@@ -8,6 +8,8 @@ public sealed class SweatService(
     IGameRepository games,
     IMatchRepository matches,
     IPlayerRepository players,
+    IPlaySessionRepository sessions,
+    IRackRepository racks,
     IFriendService friends) : ISweatService
 {
     public async Task<IReadOnlyList<SweatView>> OnTheTableAsync(Guid viewerId, CancellationToken ct = default)
@@ -75,6 +77,50 @@ public sealed class SweatService(
 
         return ServiceResult<SweatView>.Ok(
             new SweatView(together ? match!.MatchId : gameId, gameId, cards, shooter, best));
+    }
+
+    public async Task<IReadOnlyList<SweatRace>> RacesOnTheTableAsync(Guid viewerId, CancellationToken ct = default)
+    {
+        var watchable = (await friends.ListFriendsAsync(viewerId, ct))
+            .Where(p => p.FriendsCanSweat && p.RetiredAt is null)
+            .Select(p => p.PlayerId)
+            .ToList();
+        if (watchable.Count == 0) return [];
+
+        var since = DateTime.UtcNow - ISweatService.LiveFor;
+        var races = new List<(SweatRace Race, DateTime Last)>();
+        foreach (var session in await sessions.GetInProgressForPlayersAsync(watchable, ct))
+        {
+            // The viewer's own race is on their resume list, not on the rail.
+            if (session.PlayerIds.Contains(viewerId)) continue;
+            if ((await GetRaceAsync(viewerId, session.SessionId, ct)).Value is not { IsOver: false } race) continue;
+
+            var last = race.View.Racks.SelectMany(r => r.Events).Select(e => e.At)
+                .Append(session.StartedAt).Max();
+            if (last >= since) races.Add((race, last));
+        }
+
+        return races.OrderByDescending(r => r.Last).Select(r => r.Race).ToList();
+    }
+
+    public async Task<ServiceResult<SweatRace>> GetRaceAsync(
+        Guid viewerId, Guid sessionId, CancellationToken ct = default)
+    {
+        var gone = ServiceResult<SweatRace>.Fail("NotOnTheTable", "That race isn't on the table.");
+        if (await sessions.GetByIdAsync(sessionId, ct) is not { } session) return gone;
+
+        List<Guid> playing = [.. session.PlayerIds];
+        var names = new Dictionary<Guid, string>();
+        foreach (var playerId in playing)
+        {
+            if (await players.GetByIdAsync(playerId, ct) is not { } player) continue;
+            if (!player.FriendsCanSweat && !playing.Contains(viewerId)) return gone;
+            names[playerId] = player.DisplayName;
+        }
+        if (!await MaySweatAsync(viewerId, playing, ct)) return gone;
+
+        return ServiceResult<SweatRace>.Ok(new SweatRace(
+            PlaySessionService.View(session, await racks.GetBySessionAsync(sessionId, ct)), names));
     }
 
     public async Task SetFriendsCanSweatAsync(Guid playerId, bool allowed, CancellationToken ct = default)
