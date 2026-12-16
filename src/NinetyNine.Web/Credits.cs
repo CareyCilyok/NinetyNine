@@ -30,10 +30,10 @@ public static class Credits
         new("authors", "Authors",
             "The people behind NinetyNine. Claude Code wrote today's version of the code under their direction.",
             [
-                new("Carey", "Author", "https://github.com/CareyCilyok", "Started it in 2019; architecture"),
                 new("George", "Author", "https://github.com/gpeezynet", "Architecture. Sweating a game was his idea"),
                 new("Kyle", "Author", "https://github.com/KyleWorley", "The 2022 desktop version and its API"),
                 new("Eli", "Author", "https://github.com/daviseliED", ""),
+                new("Carey", "Author", "https://github.com/CareyCilyok", "Started it in 2019; architecture"),
             ]),
 
         new("game", "The game of 99",
