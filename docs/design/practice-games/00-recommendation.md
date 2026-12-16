@@ -1,6 +1,7 @@
 # Games, drills and exams for NinetyNine: recommendation
 
-2026-12-15, revised the same day after the owner's answers. Nothing is built.
+2026-12-15, revised the same day after the owner's answers. Phases 0 and 1 are built; no screen uses
+them yet.
 
 | Document | Covers |
 | --- | --- |

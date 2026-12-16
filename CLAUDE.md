@@ -227,54 +227,40 @@ Plain C# entities with XML documentation and self-validating invariants (`Frame.
 `FriendRequest`, `Notification`, `OwnershipTransfer`, `PlayerBlock`, `Poll`, `Vote`, plus the
 `GameDiscipline` and `ViewerRelationship` enums.
 
-#### Rack / Turn — the multi-discipline aggregate (persistable; nothing writes it yet)
+#### Other games: sessions, racks and the scoring engine (`src/NinetyNine.Model/Play/`)
 
-`Rack`, `Turn` and `DisciplineRules` model play for disciplines other than NinetyNine.
-
-State of play:
+Every game other than 99 is scored by one engine. Design: `docs/design/practice-games/`
+(`00-recommendation.md` first, then `06-general-model.md`; the real rules of each game are in
+`04-game-rules-matrix.md`).
 
 | Piece | Status |
 | --- | --- |
-| Model + invariants | done (`Rack`, `Turn`, `DisciplineRules`) |
-| BSON class maps | done — turns embedded in the rack document |
-| `racks` collection accessor | done (`INinetyNineDbContext.Racks`) |
-| `Game` → `Rack` read projection | done (`RackProjection`) |
-| `IRackRepository` + DI | done |
-| Indexes on `racks` | done — `matchId+rackNumber`, `matchId+completedAt` |
-| Rack-based scoring service | **not built** — no `StartRack` / `RecordTurn` / win detection |
-| Per-discipline scoring UI | **not built** — this is what actually blocks playing 8-ball |
-| `DisciplineRules` values | **unratified** — written from research, not checked by a player |
+| `PlaySession`, `Seat`, `TableSpec`, `SessionOptions` | done |
+| `Rack` as an ordered list of `TableEvent`s, `RackEngine`, `RuleSet` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61), American Rotation, and the ghost |
+| `racks` and `play_sessions` collections, repositories, indexes | done; nothing writes to them yet |
+| Service, screens, account deletion and `--prune` for sessions | **not built** (phase 2) |
+| Shot drills, exams | **not built** (phases 3 and 7) |
+| The engine's rules | **not yet checked by someone who plays each game** |
 
-`Game` + `Frame` remain the storage of record for NinetyNine and hold the live data. The
-`racks` collection is empty and stays empty until a discipline other than NinetyNine ships.
-**No migration of existing games is planned or needed** — `RackProjection.FromGame` reads a
-nine-frame game as racks on demand, so statistics, spectator views and match timelines can
-work in racks over both storage shapes without a rewrite. The projection is deliberately
-one-way: `Game → Rack` is lossless, the reverse is not, because a Rack holds facts a Frame
-has nowhere to put. Don't add a `ToGame`.
+Rules for working on it:
 
-Why a second aggregate rather than a `Discipline` field on `Game`: `Game.PlayerId` makes
-table state single-owner. That is correct for NinetyNine — it is genuinely competitive
-solitaire, two players keep disjoint scorecards and compare totals — and wrong for every
-other discipline, all of which turn on a **shared rack players alternate control of**. A
-one-pocket game cannot be split into "his" and "mine".
+- **`Rack.Events` is the record.** Turns, `SeatScores`, winner and end reason are a summary that only
+  `RackEngine` writes. Change a rack through `RackEngine.Record`, `Undo` or `Replace`.
+- An event never says who shot: the engine derives it. Never trust a seat sent by a client.
+- A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.
+- Where published rules differ, add a `SessionOptions` value and store it with the session. Don't
+  change a default's meaning: old sessions are replayed with the options they were played by.
+- A `Rack` is ownerless and belongs to a `PlaySession`, not to a `Match`. `Game`, `Frame` and
+  `Match` remain the storage of record for 99. **No 99 game is migrated**: `RackProjection.FromGame`
+  reads one as racks, one way only. It still drops ball sets and break scratches and marks every
+  finished frame as cleared, so fix it before building statistics on it (phase 6).
+- **Every table size works for every game, drill and exam.** Use `TableSizes.All` and
+  `TableSizes.Label`, never `Enum.GetValues<TableSize>()`. Compare results only within a size.
 
-So: `Rack` is shared and **ownerless**; `Turn` is attributed to a seat and carries a
-`TurnEndReason` (miss / safety / foul / scratch / cleared / target reached / rack
-exhausted) — the fact `Frame` has no room for, and the basis of safety %, break-and-run
-and fouls-per-inning. NinetyNine is the degenerate case: nine racks, one turn each.
-`RackTurnAggregateTests` proves that, and proves one-pocket and three-cushion are
-expressible.
-
-`DisciplineRules` is the single place that knows a discipline's scoring shape (unit,
-rack resolution, what to record per turn) so scoring UI can ask rather than switch.
-
-**Only `Standard99` and `Efren99` are playable.** `GameDiscipline` declares eight more so
-the aggregate can be validated against real rules. Build pickers and fan out ratings from
+**Only `Standard99` and `Efren99` are playable.** Build pickers and fan out ratings from
 `DisciplineRules.Playable`, **never** `Enum.GetValues<GameDiscipline>()` — the latter
 surfaces unimplemented disciplines (it previously put a zero-rating row on every profile
-for each one). Enum backing values are persisted on ratings: **append only, never
-renumber.**
+for each one). Enums are stored **by name**: append members, **never rename** one.
 
 ### Repository layer (`src/NinetyNine.Repository/`)
 
@@ -539,7 +525,7 @@ Last tag is **v0.12.0**. Everything below has shipped. Deferred work — includi
 | Hierarchical communities + Global root, player browse | v0.8.x | |
 | Per-discipline ratings, solo matches | v0.9.x | |
 | Azure deploy pipeline, beta-test accounts, sign-in by display name | v0.10.0 | Bicep IaC, GHCR deploy workflow, 7 seeded testers |
-| .NET 10 upgrade, Rack/Turn aggregate, 8-foot tables, race-to-N by rounds | v0.10.0 | Fixed DEF-012; Rack/Turn is persistable but has no scoring service or UI yet |
+| .NET 10 upgrade, Rack/Turn aggregate, 8-foot tables, race-to-N by rounds | v0.10.0 | Fixed DEF-012; see "Other games" for where Rack/Turn went |
 | v0.10 scoring/navigation remediation, SkiaSharp avatars, Established/Provisional ratings | v0.10.0 | Browser smoke + screenshot scripts; DEF-013/014 fixed |
 | Scoring screen rebuilt for phone and laptop, match play on the same screen, change password, Beta seed mode and owner commands | v0.11.0 | `docs/design/ux-review-2026-12/`; production holds real data since 2026-12-13 |
 | Tests gate the deploy, builds report their commit, feedback mechanism (flag a problem, triage, snapshot, pictures, work orders, fixed-in-version) | v0.12.0 | `docs/design/feedback-mechanism/`, `docs/feedback-work-orders.md` |
@@ -547,7 +533,8 @@ Last tag is **v0.12.0**. Everything below has shipped. Deferred work — includi
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
 `ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`, `feedback_items`,
-`feedback_notes`, `feedback_diagnostics`, `counters`, and the GridFS bucket `feedback_files`.
+`feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions` (both empty until the
+next game ships), and the GridFS bucket `feedback_files`.
 
 **Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
 venues plus the named friends-and-family accounts in `IDataSeeder.BetaTesterDisplayNames`, no

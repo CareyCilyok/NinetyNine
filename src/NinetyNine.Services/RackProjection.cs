@@ -55,7 +55,7 @@ public static class RackProjection
         {
             var rack = new Rack
             {
-                MatchId = Guid.Empty,           // a solo Game has no owning match
+                SessionId = Guid.Empty,         // a NinetyNine Game is not a session
                 RackNumber = frame.FrameNumber,
                 Discipline = discipline,
                 BreakingSeat = seat,

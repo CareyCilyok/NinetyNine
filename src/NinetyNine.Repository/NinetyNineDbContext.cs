@@ -80,6 +80,9 @@ public sealed class NinetyNineDbContext : INinetyNineDbContext
     public IMongoCollection<Rack> Racks =>
         _database.GetCollection<Rack>("racks");
 
+    public IMongoCollection<PlaySession> PlaySessions =>
+        _database.GetCollection<PlaySession>("play_sessions");
+
     public IMongoCollection<FeedbackItem> FeedbackItems =>
         _database.GetCollection<FeedbackItem>("feedback_items");
 

@@ -7,21 +7,21 @@ public enum ScoringUnit
 {
     /// <summary>
     /// A rack decides the score directly — you win it or you don't
-    /// (8-ball, 9-ball, 10-ball, one-pocket). Match score is racks won.
+    /// (8-ball, 9-ball, 10-ball, one-pocket, banks, rotation). Match score is racks won.
     /// </summary>
     Rack = 0,
 
     /// <summary>
     /// Points accumulate across innings and racks replenish underneath
-    /// (straight pool, three-cushion). The rack boundary is bookkeeping,
+    /// (straight pool, American Rotation, three-cushion). The rack boundary is bookkeeping,
     /// not scoring.
     /// </summary>
     Inning = 1,
 
     /// <summary>
     /// A frame is point-scored internally and won by whoever has more
-    /// when it ends (snooker), and NinetyNine's nine frames behave the
-    /// same way at the frame level.
+    /// when it ends (snooker). NinetyNine uses frames as nine single-inning
+    /// scoring slots: the game is compared, not the frame.
     /// </summary>
     Frame = 2,
 }
@@ -31,10 +31,13 @@ public enum ScoringUnit
 /// </summary>
 public enum RackResolution
 {
-    /// <summary>Pocketing a specific ball ends and wins the rack (9-ball's 9, 8-ball's 8).</summary>
+    /// <summary>
+    /// Legally pocketing one ball wins the rack. Pocketing it at the wrong time
+    /// may lose the rack (8-ball) or put the ball back (10-ball).
+    /// </summary>
     WinningBall = 0,
 
-    /// <summary>First to a ball or point target within the rack (one-pocket's 8).</summary>
+    /// <summary>First to a ball or point target within the rack (one-pocket's 8, banks' 5 or 8, rotation's 61).</summary>
     TargetWithinRack = 1,
 
     /// <summary>Highest points when the unit ends (NinetyNine, snooker).</summary>
@@ -119,8 +122,8 @@ public sealed record DisciplineRules(
     bool IsPlayable)
 {
     /// <summary>
-    /// True when a turn ends the whole unit as soon as it clears the table —
-    /// i.e. one turn per rack is the normal shape, not an anomaly.
+    /// True when each rack holds exactly one turn by one seat, ending at the
+    /// first miss or foul.
     /// NinetyNine is the only such discipline here.
     /// </summary>
     public bool IsSingleTurnPerRack => RacksPerGame is not null && ScoringUnit == ScoringUnit.Frame;
@@ -133,7 +136,7 @@ public sealed record DisciplineRules(
                 ScoringUnit.Frame, RackResolution.HighestScore,
                 TurnRecording.Points | TurnRecording.BallsPocketed
                     | TurnRecording.BreakBonus | TurnRecording.Scratches,
-                RacksPerGame: 9, DefaultPointTarget: 99,
+                RacksPerGame: 9, DefaultPointTarget: null,
                 UsesCallShot: false, IsPlayable: true),
 
             [GameDiscipline.Efren99] = new(
@@ -141,7 +144,7 @@ public sealed record DisciplineRules(
                 ScoringUnit.Frame, RackResolution.HighestScore,
                 TurnRecording.Points | TurnRecording.BallsPocketed
                     | TurnRecording.BreakBonus | TurnRecording.Scratches,
-                RacksPerGame: 9, DefaultPointTarget: 99,
+                RacksPerGame: 9, DefaultPointTarget: null,
                 UsesCallShot: false, IsPlayable: true),
 
             [GameDiscipline.EightBall] = new(
@@ -187,18 +190,18 @@ public sealed record DisciplineRules(
                 UsesCallShot: true, IsPlayable: false),
 
             [GameDiscipline.BankPool] = new(
-                GameDiscipline.BankPool, "Bank pool",
+                GameDiscipline.BankPool, "Full-rack banks",
                 ScoringUnit.Rack, RackResolution.TargetWithinRack,
                 TurnRecording.BallsPocketed | TurnRecording.Points | TurnRecording.Fouls
-                    | TurnRecording.Safeties | TurnRecording.Innings,
+                    | TurnRecording.Safeties | TurnRecording.Innings | TurnRecording.Scratches,
                 RacksPerGame: null, DefaultPointTarget: 8,
                 UsesCallShot: true, IsPlayable: false),
 
             [GameDiscipline.Rotation] = new(
-                GameDiscipline.Rotation, "Rotation",
+                GameDiscipline.Rotation, "Rotation (61)",
                 ScoringUnit.Rack, RackResolution.TargetWithinRack,
                 TurnRecording.BallsPocketed | TurnRecording.Points | TurnRecording.Fouls
-                    | TurnRecording.Safeties | TurnRecording.Innings,
+                    | TurnRecording.Safeties | TurnRecording.Innings | TurnRecording.Scratches,
                 RacksPerGame: null, DefaultPointTarget: 61,
                 UsesCallShot: false, IsPlayable: false),
 
@@ -216,6 +219,22 @@ public sealed record DisciplineRules(
                 TurnRecording.Points | TurnRecording.Innings,
                 RacksPerGame: null, DefaultPointTarget: 25,
                 UsesCallShot: false, IsPlayable: false),
+
+            [GameDiscipline.AmericanRotation] = new(
+                GameDiscipline.AmericanRotation, "American Rotation",
+                ScoringUnit.Inning, RackResolution.NoRackWinner,
+                TurnRecording.BallsPocketed | TurnRecording.Points | TurnRecording.Fouls
+                    | TurnRecording.Safeties | TurnRecording.Innings | TurnRecording.Scratches,
+                RacksPerGame: null, DefaultPointTarget: 100,
+                UsesCallShot: true, IsPlayable: false),
+
+            [GameDiscipline.NineBallBanks] = new(
+                GameDiscipline.NineBallBanks, "9-Ball Banks",
+                ScoringUnit.Rack, RackResolution.TargetWithinRack,
+                TurnRecording.BallsPocketed | TurnRecording.Points | TurnRecording.Fouls
+                    | TurnRecording.Safeties | TurnRecording.Innings | TurnRecording.Scratches,
+                RacksPerGame: null, DefaultPointTarget: 5,
+                UsesCallShot: true, IsPlayable: false),
         };
 
     /// <summary>Rules for one discipline. Every enum member has an entry.</summary>

@@ -54,13 +54,16 @@ public class DisciplineRulesTests
     [Fact]
     public void EnumBackingValues_AreStable()
     {
-        // Persisted on rating records; renumbering silently rewrites history.
+        // Stored by name, so a rename is what breaks data. The numbers stay
+        // put as well.
         ((int)GameDiscipline.Standard99).Should().Be(0);
         ((int)GameDiscipline.Efren99).Should().Be(1);
         ((int)GameDiscipline.EightBall).Should().Be(2);
         ((int)GameDiscipline.NineBall).Should().Be(3);
         ((int)GameDiscipline.OnePocket).Should().Be(5);
         ((int)GameDiscipline.StraightPool).Should().Be(6);
+        ((int)GameDiscipline.AmericanRotation).Should().Be(11);
+        ((int)GameDiscipline.NineBallBanks).Should().Be(12);
     }
 
     // ─── Scoring shape ────────────────────────────────────────────────────────
@@ -73,7 +76,7 @@ public class DisciplineRulesTests
         rules.ScoringUnit.Should().Be(ScoringUnit.Frame);
         rules.RackResolution.Should().Be(RackResolution.HighestScore);
         rules.RacksPerGame.Should().Be(9);
-        rules.DefaultPointTarget.Should().Be(99);
+        rules.DefaultPointTarget.Should().BeNull("99 is the most a game can score, not a target to reach");
         rules.IsSingleTurnPerRack.Should().BeTrue();
     }
 

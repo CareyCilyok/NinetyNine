@@ -83,6 +83,7 @@ public static class BsonConfiguration
         // Multi-discipline aggregate. Registered so racks round-trip, but
         // NinetyNine still writes Game + Frame — see RegisterRackClassMap.
         RegisterRackClassMap();
+        RegisterPlaySessionClassMaps();
 
         // Feedback mechanism
         RegisterFeedbackClassMaps();
@@ -174,12 +175,9 @@ public static class BsonConfiguration
     /// Class map for the multi-discipline <see cref="Rack"/> aggregate.
     ///
     /// <para>
-    /// Registering this does NOT switch NinetyNine over. Nine-frame games
-    /// still write <see cref="Game"/> + <see cref="Frame"/>, which hold live
-    /// production data; the <c>racks</c> collection starts empty and only
-    /// non-NinetyNine disciplines will write to it. A NinetyNine game can be
-    /// READ as racks on demand via <c>RackProjection</c>, so statistics and
-    /// UI can treat both storage shapes uniformly without a data rewrite.
+    /// NinetyNine does not use this: nine-frame games still write
+    /// <see cref="Game"/> + <see cref="Frame"/>, and can be READ as racks on
+    /// demand via <c>RackProjection</c>.
     /// </para>
     ///
     /// <para>
@@ -199,7 +197,7 @@ public static class BsonConfiguration
             cm.SetIdMember(cm.GetMemberMap(r => r.RackId));
             cm.GetMemberMap(r => r.RackId)
               .SetSerializer(new GuidSerializer(BsonType.String));
-            cm.GetMemberMap(r => r.MatchId)
+            cm.GetMemberMap(r => r.SessionId)
               .SetSerializer(new GuidSerializer(BsonType.String));
 
             // Computed — derived from Turns / CompletedAt on read.
@@ -211,6 +209,27 @@ public static class BsonConfiguration
             // build must still deserialize on an older one during a rolling
             // deploy rather than throwing.
             cm.SetIgnoreExtraElements(true);
+        });
+    }
+
+    /// <summary>Class maps for <see cref="PlaySession"/> and what it embeds.</summary>
+    private static void RegisterPlaySessionClassMaps()
+    {
+        if (BsonClassMap.IsClassMapRegistered(typeof(PlaySession))) return;
+        var nullableGuid = new NullableSerializer<Guid>(new GuidSerializer(BsonType.String));
+
+        BsonClassMap.RegisterClassMap<PlaySession>(cm =>
+        {
+            cm.AutoMap();
+            cm.SetIdMember(cm.GetMemberMap(s => s.SessionId));
+            cm.GetMemberMap(s => s.SessionId).SetSerializer(new GuidSerializer(BsonType.String));
+            cm.GetMemberMap(s => s.VenueId).SetSerializer(nullableGuid);
+        });
+
+        BsonClassMap.RegisterClassMap<SeatPlayer>(cm =>
+        {
+            cm.AutoMap();
+            cm.GetMemberMap(p => p.PlayerId).SetSerializer(nullableGuid);
         });
     }
 

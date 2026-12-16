@@ -44,6 +44,23 @@ public enum TurnEndReason
 
     /// <summary>Conceded the rack or frame.</summary>
     Conceded = 8,
+
+    // Stored by name: append, never rename.
+
+    /// <summary>Pushed out after the break.</summary>
+    PushOut = 9,
+
+    /// <summary>The break did not meet the rules, without being a foul.</summary>
+    IllegalBreak = 10,
+
+    /// <summary>
+    /// The turn lost the rack: an early 8, a third foul, or a ball that won it
+    /// for the opponent.
+    /// </summary>
+    LostRack = 11,
+
+    /// <summary>Cut short because the balls were racked again.</summary>
+    Stalemate = 12,
 }
 
 /// <summary>
@@ -104,7 +121,7 @@ public sealed class Turn
     ///
     /// <para>
     /// <b>Signed.</b> A straight-pool foul is −1 and a third consecutive foul
-    /// is −15; one-pocket and bank pool spot a ball back on a foul, which can
+    /// is −16 (the foul, then fifteen more); one-pocket and bank pool spot a ball back on a foul, which can
     /// leave a turn net-negative and can leave a player owing balls. A
     /// non-negative guard here made those disciplines unscoreable outright.
     /// </para>
@@ -147,7 +164,7 @@ public sealed class Turn
     /// </para>
     /// <list type="bullet">
     ///   <item><b>Points may be negative.</b> Straight pool fouls are −1, and
-    ///   a third consecutive foul is −15.</item>
+    ///   a third consecutive foul is −16.</item>
     ///   <item><b>Balls pocketed may repeat.</b> Snooker's fifteen reds are
     ///   interchangeable, so a three-red visit is a legitimate [1, 1, 1]. A
     ///   distinctness rule is correct for 8-, 9- and 10-ball and belongs in

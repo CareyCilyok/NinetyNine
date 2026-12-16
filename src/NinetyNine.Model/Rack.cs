@@ -23,21 +23,23 @@ namespace NinetyNine.Model;
 /// </para>
 ///
 /// <para>
-/// <b>Not yet persisted.</b> Nothing reads or writes this type yet — there is
-/// no repository, no BSON class map, and no collection. It exists so the
-/// shape can be proven against real disciplines before any migration is
-/// designed. <see cref="Game"/> and <see cref="Frame"/> remain the storage of
-/// record for NinetyNine, and there is live data in them.
+/// <b><see cref="Events"/> is the record.</b> For games scored by
+/// <see cref="RackEngine"/>, the turns, scores and winner are a summary the
+/// engine writes. Do not change them directly. A rack projected from a
+/// NinetyNine <see cref="Game"/> has turns and no events.
 /// </para>
 /// </summary>
 public sealed class Rack
 {
     public Guid RackId { get; set; } = Guid.NewGuid();
 
-    /// <summary>The match this rack belongs to.</summary>
-    public Guid MatchId { get; set; }
+    /// <summary>The <see cref="PlaySession"/> this rack belongs to.</summary>
+    public Guid SessionId { get; set; }
 
-    /// <summary>1-based order within the match.</summary>
+    /// <summary>The part of the session it belongs to.</summary>
+    public string PartKey { get; set; } = SessionPart.Main;
+
+    /// <summary>1-based order within the part.</summary>
     public int RackNumber { get; set; }
 
     /// <summary>
@@ -46,6 +48,19 @@ public sealed class Rack
     /// session or a bar — stays representable.
     /// </summary>
     public GameDiscipline Discipline { get; set; } = GameDiscipline.Standard99;
+
+    /// <summary>What happened at the table, in order.</summary>
+    public List<TableEvent> Events { get; set; } = [];
+
+    /// <summary>
+    /// Points by seat, where the engine worked them out. They can differ from
+    /// the turns: a ball in the opponent's pocket in One Pocket is scored by a
+    /// seat that was not shooting.
+    /// </summary>
+    public List<int> SeatScores { get; set; } = [];
+
+    /// <summary>Why the rack ended.</summary>
+    public RackEndReason? EndReason { get; set; }
 
     /// <summary>Turns in the order they were played.</summary>
     public List<Turn> Turns { get; set; } = [];
@@ -76,11 +91,14 @@ public sealed class Rack
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;
     public DateTime? CompletedAt { get; set; }
 
+    /// <summary>Goes up with every save, so a stale page cannot overwrite a newer one.</summary>
+    public long Version { get; set; }
+
     public bool IsComplete => CompletedAt is not null;
 
     /// <summary>Points scored by one seat across this rack.</summary>
     public int ScoreForSeat(int seat) =>
-        Turns.Where(t => t.Seat == seat).Sum(t => t.TotalScore);
+        seat < SeatScores.Count ? SeatScores[seat] : Turns.Where(t => t.Seat == seat).Sum(t => t.TotalScore);
 
     /// <summary>Every seat that took a turn in this rack, in first-appearance order.</summary>
     public IReadOnlyList<int> SeatsPlayed =>
@@ -126,11 +144,13 @@ public sealed class Rack
         // A completed rack cannot still hold an open turn.
         if (IsComplete && open.Count > 0) return false;
 
-        // Only the breaking seat's first turn may be flagged as the break, and
-        // a rack nobody broke cannot contain a break turn.
-        var breakTurns = Turns.Where(t => t.IsBreak).ToList();
-        if (breakTurns.Count > 1) return false;
-        if (breakTurns.Count == 1 && breakTurns[0].Seat != BreakingSeat) return false;
+        // A rack can be broken more than once (an illegal break taken again),
+        // so the breaking seat is the one whose break stood: the last. A rack
+        // nobody broke cannot contain a break turn. While a new break is still
+        // to come, the breaking seat is already the next one.
+        var lastBreak = Turns.Where(t => t.IsBreak).MaxBy(t => t.TurnNumber);
+        if (lastBreak is not null && BreakingSeat is null) return false;
+        if (lastBreak is not null && Events.Count == 0 && lastBreak.Seat != BreakingSeat) return false;
 
         return true;
     }

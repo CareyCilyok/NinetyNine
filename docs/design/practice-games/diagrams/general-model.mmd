@@ -10,11 +10,9 @@ classDiagram
         +long Version
     }
     class Seat {
-        +int Index
-        +Guid? PlayerId
-        +string? GuestName
+        +List~SeatPlayer~ Players
         +bool IsGhost
-        +int? Team
+        +int? RackTarget
         +int? Target
         +int StartingScore
     }
@@ -24,12 +22,12 @@ classDiagram
         +string? Description
     }
     class SessionPart {
-        +string PartKey
-        +string ActivityId
-        +int ActivityVersion
-        +PartResult? Result
+        +string Key
+        +GameDiscipline Discipline
+        +int FirstBreakingSeat
     }
     class Attempt {
+        <<later>>
         +bool Made
         +string? TargetKey
         +int? Level
@@ -42,35 +40,36 @@ classDiagram
         +int? BreakingSeat
         +int? WinningSeat
         +RackEndReason? EndReason
+        +List~int~ SeatScores
+        +long Version
     }
     class Turn {
         +int TurnNumber
         +int Seat
-        +Guid? PlayerId
+        +List~int~ BallsPocketed
+        +int Points
+        +int Fouls
         +TurnEndReason EndReason
     }
     class TableEvent {
-        +EventKind Kind
-        +int? Ball
+        +TableEventKind Kind
+        +List~int~ Balls
         +int Count
-        +int? CreditedSeat
-        +string? Detail
+        +int OpponentCount
+        +BreakOutcome? Break
+        +FoulKind? Foul
+        +TableChoice? Choice
     }
-    class ActivityDefinition {
-        +string Id
-        +int Version
-        +ActivityKind Kind
-        +GameDiscipline? Discipline
-        +string SourceUrl
+    class DrillDefinition {
+        <<later>>
     }
     class RuleSet {
-        +BallSet Balls
-        +ScoreUnit Score
-        +TargetScope Scope
-        +BreakRule Break
-        +FoulRule Fouls
-        +SpottingRule Spotting
-        +CallRule Call
+        +int BallsRacked
+        +bool NumbersMatter
+        +SessionScoring Scoring
+        +int? DefaultRackTarget
+        +bool AllowsGhost
+        +SessionOptions DefaultOptions
     }
     class RackState {
         <<derived, never stored>>
@@ -87,9 +86,9 @@ classDiagram
     PlaySession "1" *-- "1..*" SessionPart
     SessionPart "1" *-- "0..*" Attempt : shot drills
     SessionPart "1" o-- "0..*" Rack : games and rack drills
-    Rack "1" *-- "1..*" Turn
-    Turn "1" *-- "0..*" TableEvent
-    SessionPart ..> ActivityDefinition : id and version
-    ActivityDefinition ..> RuleSet : games
+    Rack "1" *-- "0..*" TableEvent : the record
+    Rack "1" *-- "0..*" Turn : summary
+    SessionPart ..> DrillDefinition
+    SessionPart ..> RuleSet : by discipline
     RackState ..> Rack : replayed from events
     RackState ..> RuleSet

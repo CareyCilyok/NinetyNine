@@ -1,6 +1,7 @@
 # One model for every game, drill and exam
 
-2026-12-15. Design only; nothing is built. This replaces the storage recommendation in
+2026-12-15. **Built so far:** sessions, racks, rule sets, the scoring engine and their storage, in
+`src/NinetyNine.Model/Play/`. No screen or service uses them yet. This replaces the storage recommendation in
 [05-model-fit.md](05-model-fit.md), which assumed that real scoring for other games was not coming.
 It is. Rules referred to here come from [04-game-rules-matrix.md](04-game-rules-matrix.md).
 
@@ -16,8 +17,8 @@ Owner decisions this rests on (2026-12-15):
 1. **`PlaySession`** is the container for everything that is not a 99 game: a match, a ghost race, a
    drill or an exam. It holds the seats, the table, the options and one or more parts.
 2. **`Rack` and `Turn` become the scoring base** for every game and every drill played by the rack.
-3. **A turn holds an ordered list of `TableEvent`s**: what fell, who it counts for, what was spotted,
-   what was fouled. Scores are worked out from events, not typed in.
+3. **A rack holds an ordered list of `TableEvent`s**: the break, balls, misses, fouls and choices.
+   Turns, scores and the winner are worked out from events, not typed in.
 4. **Each game is a `RuleSet`**, and one engine replays events against it. Screens ask the engine
    what is on the table and whose shot it is.
 5. **Shot drills with no rack** store `Attempt`s on the session part.
@@ -47,33 +48,33 @@ is built.
 
 ## 3. Events
 
-An event is recorded only if it changes the score or what may happen next. This is not a shot log: a
-miss is the turn ending, and needs no event.
+An event is something the scorekeeper taps. It is not a shot log: one event can cover a whole run.
 
-| Event | Used by | Notes |
-| --- | --- | --- |
-| `BallScored` | All | Ball number, or a count where balls are interchangeable. Credited seat. Points come from the rule set. |
-| `BallSpotted` | One Pocket, banks, straight pool, early 9 or 10 | Back on the table, with the reason |
-| `Foul` | All | Type: standard, scratch, breaking, ball off the table |
-| `SafetyCalled` | 8-ball, straight pool, American Rotation | Only where calling one changes the result |
-| `PushOut`, `Passed` | 9-ball, 10-ball, American Rotation, 61 | Explains why the same seat shoots again |
-| `BreakResult` | All with a break | Legal, illegal, re-break chosen, balls down |
-| `GroupTaken` | 8-ball | Solids or stripes |
-| `PocketChosen` | One Pocket | Which corner belongs to whom |
-| `Reracked` | Straight pool; stalemates in One Pocket and banks | Keeps one run in one turn |
-| `Conceded` | All | Rack or match, by option |
+| Event | Meaning |
+| --- | --- |
+| `Break` | Legal, illegal, foul or scratch, with what fell |
+| `Balls` | Balls legally made; the shooter stays. May cover several shots |
+| `RunOut` | Everything that was left |
+| `Miss`, `Safety` | The turn is over. Balls listed dropped without earning another shot |
+| `Foul` | Standard or scratch, with what fell |
+| `PushOut` | After the break in 9- and 10-ball |
+| `Choice` | The decision the rules give a player: play, pass back, break again, spot the 8 |
+| `Stalemate` | Rack again |
+| `Concede` | Who gave up the rack |
 
 Consequences:
 
-- **Derived, never stored:** running score, owed balls, fouls in a row, balls on the table, ball in
-  hand, next seat. Storing them would allow two answers. A finished rack or part also stores its
-  result, so lists and statistics need not replay it; the engine can always rebuild it.
-- **Undo removes the last event; editing replaces one and replays.** If an edit makes a later event
-  impossible, the engine names that event and refuses. It does not guess.
-- **Straight pool is one `Rack` per game** with `Reracked` events, so a 40-ball run is one turn.
-  American Rotation is one `Rack` per rack, because the break changes hands each time.
-- **Optional facts for statistics** (kick, bank, a safety that was not called) can be added later as
-  event detail. They never affect the score and are never required.
+- **An event never says who shot.** The engine knows, and storing it would allow the two to disagree.
+- **Worked out, never stored:** owed balls, fouls in a row, balls on the table, ball in hand, next seat,
+  8-ball groups. A spotted ball needs no event either: it follows from the foul.
+- **Turns, seat scores, the winner and the reason are saved on the rack as a summary**, so lists and
+  statistics need not replay it. Only the engine writes them.
+- **Undo removes the last event; a correction replaces one and replays.** If a later event no longer
+  fits, the engine names it and changes nothing.
+- **Straight pool is one `Rack` per game.** The engine racks again as the table empties, so a 40-ball
+  run is one turn. American Rotation is one `Rack` per rack, because the break changes hands each time.
+- **Optional facts for statistics** (a kick, a bank) can be added to events later. They will never
+  affect the score.
 
 ## 4. Rule sets
 
@@ -105,9 +106,9 @@ as the game to 61 and show it as "Rotation (61)". `BankPool` becomes full-rack b
 rule class with two settings, but two entries, because scores to 5 and to 8 do not belong in one
 statistic.
 
-**Corrections to make in the same change**, from 04: the 99 "target" of 99 is a maximum; a third foul
+**Corrections made in the same change**, from 04: the 99 "target" of 99 is a maximum; a third foul
 in straight pool costs 16 in total, not 15; `Rack` allows only one break; several comments are out of
-date. `CLAUDE.md` should say enum members must never be *renamed*, since they are stored by name.
+date. Enum members must never be *renamed*, since they are stored by name.
 
 ## 5. Seats
 
@@ -115,7 +116,7 @@ date. `CLAUDE.md` should say enum members must never be *renamed*, since they ar
 - **The ghost wins every rack you do not run.** So a ghost race is an ordinary 9-ball session and
   needs no separate scoring. Ghost sessions never count toward ratings or head-to-head records.
 - Targets and starting scores are per seat, which covers race handicaps and One Pocket spots.
-- Teams share a score through `Seat.Team`. `Turn.PlayerId` says who shot.
+- A doubles pair or a team shares one seat, so it shares a score. `Turn.PlayerId` can say who shot.
 - Every service call takes the caller's player id, and the caller must hold a seat.
 
 ## 6. Tables
@@ -190,8 +191,9 @@ Pocket inning with one ball is two. Anything a rule set does not need is not sho
 
 ## 10. How we know the model is right
 
-Before any screen is built, the engine has to score written-out games for every row in section 4,
-checked by someone who plays them. These cases have to pass:
+The engine scores written-out games for every row in section 4, in `RackEngineTests`. They all pass.
+**They still need checking by someone who plays each game**: the tests prove the engine does what we
+think the rules say. Among them:
 
 - One Pocket at 9-7: a foul at zero leaves a ball owed, the next ball repays it, and a ball in the
   opponent's pocket wins the rack for the opponent.
@@ -201,10 +203,24 @@ checked by someone who plays them. These cases have to pass:
 - 8-ball: an early 8 loses; an illegal break is broken again by the other player.
 - 9-ball: a push-out handed back, then a win on a combination.
 - 10-ball: an early 10 is spotted.
-- 99: the projection matches today's totals for every stored shape of frame.
 - For every game: undoing back to empty and replaying gives the same score.
 
+### Left to the screens
+
+- Warning a player who is on two fouls. The engine reports it, and takes "nobody warned them" as an
+  answer.
+- Which pocket belongs to whom in One Pocket, and 61's limit of two nearest-cushion safeties.
+- One Pocket spots that add up to more than 16, such as 10-8. Start the higher player two balls down.
+- In straight pool, if the last two balls of a rack fall on one shot, the count of balls left is one
+  low until the next rack. The score is right.
+
 ## 11. Not verified
+
+- What an incoming player may do after an illegal 9-ball break. It is in a WPA regulation we did not
+  read. The engine offers play or pass back.
+- Whether a ball banked on the break scores in banks. The engine says no.
+- The push-out in American Rotation. The inventor's older rules have one and his 2014 change may have
+  removed the need, so the engine does not offer it.
 
 - American Rotation's own site is gone. Its rules come from the inventor's patent application and his
   2014 forum posts. Have someone who plays it check the score sheet.
@@ -213,5 +229,3 @@ checked by someone who plays them. These cases have to pass:
   APA's handicap scoring is a different system and is not planned.
 - Snooker and three-cushion stay declared and unplayable. They are not pocket billiards in this sense
   and were not designed for, although snooker's points to the opponent would fit.
-- That the production `racks` collection is empty follows from no code writing to it. Check it before
-  changing the type.

@@ -8,9 +8,9 @@ namespace NinetyNine.Model;
 /// no-ball-in-hand variant is harder).
 ///
 /// <para>
-/// <b>Backing values are stable and must never be renumbered</b> — they are
-/// persisted on rating records and (once the Rack/Turn aggregate is wired to
-/// storage) on <see cref="Rack.Discipline"/>. Append only.
+/// <b>Stored by name, on <see cref="Rack.Discipline"/> and
+/// <see cref="SessionPart.Discipline"/>.</b> Append only: never rename a member,
+/// and do not renumber one either.
 /// </para>
 ///
 /// <para>
@@ -49,7 +49,7 @@ public enum GameDiscipline
 
     /// <summary>
     /// One-pocket: each player owns one corner pocket; first to a ball
-    /// target (usually 8) wins the rack. Inning-based and heavily
+    /// target (usually 8) wins the rack. A race of racks, and heavily
     /// defensive — the discipline the Rack/Turn shape matters most for.
     /// </summary>
     OnePocket = 5,
@@ -61,10 +61,16 @@ public enum GameDiscipline
     /// </summary>
     StraightPool = 6,
 
-    /// <summary>Bank pool: every scoring shot must be banked. Rack- or point-based.</summary>
+    /// <summary>
+    /// Full-rack bank pool: fifteen balls, first to 8, every scoring shot
+    /// banked. The short-rack game is <see cref="NineBallBanks"/>.
+    /// </summary>
     BankPool = 7,
 
-    /// <summary>Rotation: pocket in ascending order, ball number scores its own value.</summary>
+    /// <summary>
+    /// Rotation to 61: the lowest ball must be struck first, balls may fall in
+    /// any order, and each scores its own number.
+    /// </summary>
     Rotation = 8,
 
     /// <summary>
@@ -80,4 +86,13 @@ public enum GameDiscipline
     /// this model has to accommodate.
     /// </summary>
     ThreeCushion = 10,
+
+    /// <summary>
+    /// American Rotation: fifteen balls, lowest first and every shot called.
+    /// Balls 1 to 10 are worth one and 11 to 15 two, carried from rack to rack.
+    /// </summary>
+    AmericanRotation = 11,
+
+    /// <summary>9-Ball Banks: nine balls, first to 5, every scoring shot banked.</summary>
+    NineBallBanks = 12,
 }

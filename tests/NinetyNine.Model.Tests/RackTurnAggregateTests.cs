@@ -250,13 +250,16 @@ public class RackTurnAggregateTests
     }
 
     [Fact]
-    public void Rack_AtMostOneTurnIsTheBreak()
+    public void Rack_CanBeBrokenAgain_AndTheLastBreakStands()
     {
-        var rack = new Rack { RackNumber = 1, BreakingSeat = 0 };
-        rack.Turns.Add(Shot(1, 0, TurnEndReason.Miss, isBreak: true));
-        rack.Turns.Add(Shot(2, 0, TurnEndReason.Miss, isBreak: true));
+        // An illegal 8-ball break may be taken again by either player.
+        var rack = new Rack { RackNumber = 1, BreakingSeat = 1 };
+        rack.Turns.Add(Shot(1, 0, TurnEndReason.IllegalBreak, isBreak: true));
+        rack.Turns.Add(Shot(2, 1, TurnEndReason.Miss, isBreak: true));
+        rack.ValidateRack().Should().BeTrue();
 
-        rack.ValidateRack().Should().BeFalse();
+        rack.BreakingSeat = 0;
+        rack.ValidateRack().Should().BeFalse("seat 0's break did not stand");
     }
 
     // ─── Regressions caught in domain review ──────────────────────────────────
@@ -267,14 +270,14 @@ public class RackTurnAggregateTests
     [Fact]
     public void Turn_PointsMayBeNegative_ForStraightPoolFouls()
     {
-        // A 14.1 foul is −1; a third consecutive foul is −15. A non-negative
+        // A 14.1 foul is −1; a third consecutive foul is −16. A non-negative
         // guard on Points made straight pool impossible to record at all.
         var foul = Shot(2, 0, TurnEndReason.Foul, points: -1);
         foul.ValidateTurn().Should().BeTrue("a straight-pool foul scores −1");
 
-        var thirdFoul = Shot(3, 0, TurnEndReason.Foul, points: -15);
-        thirdFoul.ValidateTurn().Should().BeTrue("three consecutive fouls cost 15");
-        thirdFoul.TotalScore.Should().Be(-15);
+        var thirdFoul = Shot(3, 0, TurnEndReason.Foul, points: -16);
+        thirdFoul.ValidateTurn().Should().BeTrue("the third costs the foul and fifteen more");
+        thirdFoul.TotalScore.Should().Be(-16);
     }
 
     [Fact]

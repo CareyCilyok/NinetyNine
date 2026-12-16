@@ -78,6 +78,7 @@ public static class DependencyInjection
         // Multi-discipline aggregate. NinetyNine still writes Games; the
         // racks collection stays empty until a non-NinetyNine discipline ships.
         services.AddScoped<IRackRepository, RackRepository>();
+        services.AddScoped<IPlaySessionRepository, PlaySessionRepository>();
 
         return services;
     }

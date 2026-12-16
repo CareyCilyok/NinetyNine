@@ -32,6 +32,7 @@ public static class NinetyNineIndexes
         await EnsureVenueIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsureGameIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsureRackIndexes(context, cancellationToken).ConfigureAwait(false);
+        await EnsurePlaySessionIndexes(context, cancellationToken).ConfigureAwait(false);
 
         // Friends + Communities — plan Sprint 0 S0.3 (15 indexes) + Sprint 2 S2.1 (5 more)
         await EnsureFriendshipIndexes(context, cancellationToken).ConfigureAwait(false);
@@ -354,36 +355,39 @@ public static class NinetyNineIndexes
     }
 
     /// <summary>
-    /// Indexes for the multi-discipline <c>racks</c> collection.
-    ///
-    /// <para>
-    /// The collection is empty until a discipline other than NinetyNine ships,
-    /// so these cost nothing today — but every rack read is by match, and the
-    /// scoring path calls <c>GetActiveForMatchAsync</c> once per turn. Adding
-    /// them alongside the repository rather than after the first slow query.
-    /// </para>
+    /// Indexes for the <c>racks</c> collection. Every read is by session, and
+    /// scoring looks up the live rack once per recorded event.
     /// </summary>
     private static Task EnsureRackIndexes(INinetyNineDbContext context, CancellationToken cancellationToken)
     {
-        var racks = context.Racks;
         var indexModels = new List<CreateIndexModel<Rack>>
         {
-            // Serves both "all racks of a match, in order" and, as a prefix,
-            // the plain match lookup.
+            // Unique, so two open pages cannot both start the next rack.
             new(Builders<Rack>.IndexKeys
-                    .Ascending(r => r.MatchId)
+                    .Ascending(r => r.SessionId)
+                    .Ascending(r => r.PartKey)
                     .Ascending(r => r.RackNumber),
-                new CreateIndexOptions { Name = "idx_racks_matchId_rackNumber" }),
+                new CreateIndexOptions { Name = "ux_racks_session_part_number", Unique = true }),
 
-            // The live rack: CompletedAt == null, hit once per recorded turn.
+            // The live rack: CompletedAt == null.
             new(Builders<Rack>.IndexKeys
-                    .Ascending(r => r.MatchId)
+                    .Ascending(r => r.SessionId)
                     .Ascending(r => r.CompletedAt),
-                new CreateIndexOptions { Name = "idx_racks_matchId_completedAt" }),
+                new CreateIndexOptions { Name = "idx_racks_sessionId_completedAt" }),
         };
 
-        return racks.Indexes.CreateManyAsync(indexModels, cancellationToken);
+        return context.Racks.Indexes.CreateManyAsync(indexModels, cancellationToken);
     }
+
+    /// <summary>History and the resume list: one player's sessions, newest first.</summary>
+    private static Task EnsurePlaySessionIndexes(INinetyNineDbContext context, CancellationToken cancellationToken) =>
+        context.PlaySessions.Indexes.CreateOneAsync(
+            new CreateIndexModel<PlaySession>(
+                Builders<PlaySession>.IndexKeys
+                    .Ascending("seats.players.playerId")
+                    .Descending(s => s.StartedAt),
+                new CreateIndexOptions { Name = "idx_play_sessions_player_startedAt" }),
+            cancellationToken: cancellationToken);
 
     // ── Sprint 9 S9.1 indexes ──────────────────────────────────────
 

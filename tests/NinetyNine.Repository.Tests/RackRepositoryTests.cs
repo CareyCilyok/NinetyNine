@@ -19,14 +19,14 @@ public class RackRepositoryTests(MongoFixture fixture)
     }
 
     private static Rack RackFor(
-        Guid matchId,
+        Guid sessionId,
         int number,
         GameDiscipline discipline = GameDiscipline.NineBall,
         bool complete = false)
     {
         var rack = new Rack
         {
-            MatchId = matchId,
+            SessionId = sessionId,
             RackNumber = number,
             Discipline = discipline,
             BreakingSeat = 0,
@@ -61,23 +61,23 @@ public class RackRepositoryTests(MongoFixture fixture)
     }
 
     [Fact]
-    public async Task GetByMatch_ReturnsRacksInRackNumberOrder()
+    public async Task GetBySession_ReturnsRacksInRackNumberOrder()
     {
         var repo = CreateRepo();
-        var matchId = Guid.NewGuid();
+        var sessionId = Guid.NewGuid();
 
         // Insert out of order — ordering must come from the query, not luck.
-        await repo.CreateAsync(RackFor(matchId, 3, complete: true));
-        await repo.CreateAsync(RackFor(matchId, 1, complete: true));
-        await repo.CreateAsync(RackFor(matchId, 2, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 3, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 1, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 2, complete: true));
 
-        var racks = await repo.GetByMatchAsync(matchId);
+        var racks = await repo.GetBySessionAsync(sessionId);
 
         racks.Select(r => r.RackNumber).Should().ContainInOrder(1, 2, 3);
     }
 
     [Fact]
-    public async Task GetByMatch_IsScopedToThatMatch()
+    public async Task GetBySession_IsScopedToThatSession()
     {
         var repo = CreateRepo();
         var mine = Guid.NewGuid();
@@ -87,22 +87,22 @@ public class RackRepositoryTests(MongoFixture fixture)
         await repo.CreateAsync(RackFor(theirs, 1, complete: true));
         await repo.CreateAsync(RackFor(theirs, 2, complete: true));
 
-        (await repo.GetByMatchAsync(mine)).Should().ContainSingle();
-        (await repo.GetByMatchAsync(theirs)).Should().HaveCount(2);
+        (await repo.GetBySessionAsync(mine)).Should().ContainSingle();
+        (await repo.GetBySessionAsync(theirs)).Should().HaveCount(2);
     }
 
     [Fact]
-    public async Task GetActiveForMatch_ReturnsOnlyTheOpenRack()
+    public async Task GetActiveForSession_ReturnsOnlyTheOpenRack()
     {
         var repo = CreateRepo();
-        var matchId = Guid.NewGuid();
+        var sessionId = Guid.NewGuid();
 
-        await repo.CreateAsync(RackFor(matchId, 1, complete: true));
-        await repo.CreateAsync(RackFor(matchId, 2, complete: true));
-        var live = RackFor(matchId, 3);
+        await repo.CreateAsync(RackFor(sessionId, 1, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 2, complete: true));
+        var live = RackFor(sessionId, 3);
         await repo.CreateAsync(live);
 
-        var active = await repo.GetActiveForMatchAsync(matchId);
+        var active = await repo.GetActiveForSessionAsync(sessionId);
 
         active.Should().NotBeNull();
         active!.RackId.Should().Be(live.RackId);
@@ -111,15 +111,15 @@ public class RackRepositoryTests(MongoFixture fixture)
     }
 
     [Fact]
-    public async Task GetActiveForMatch_ReturnsNull_WhenEveryRackIsComplete()
+    public async Task GetActiveForSession_ReturnsNull_WhenEveryRackIsComplete()
     {
         var repo = CreateRepo();
-        var matchId = Guid.NewGuid();
+        var sessionId = Guid.NewGuid();
 
-        await repo.CreateAsync(RackFor(matchId, 1, complete: true));
-        await repo.CreateAsync(RackFor(matchId, 2, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 1, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 2, complete: true));
 
-        (await repo.GetActiveForMatchAsync(matchId)).Should().BeNull(
+        (await repo.GetActiveForSessionAsync(sessionId)).Should().BeNull(
             "a match between racks has no live rack");
     }
 
@@ -136,13 +136,13 @@ public class RackRepositoryTests(MongoFixture fixture)
     public async Task GetHighestRackNumber_ReturnsTheMaximum()
     {
         var repo = CreateRepo();
-        var matchId = Guid.NewGuid();
+        var sessionId = Guid.NewGuid();
 
-        await repo.CreateAsync(RackFor(matchId, 1, complete: true));
-        await repo.CreateAsync(RackFor(matchId, 2, complete: true));
-        await repo.CreateAsync(RackFor(matchId, 7, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 1, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 2, complete: true));
+        await repo.CreateAsync(RackFor(sessionId, 7, complete: true));
 
-        (await repo.GetHighestRackNumberAsync(matchId)).Should().Be(7);
+        (await repo.GetHighestRackNumberAsync(sessionId)).Should().Be(7);
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class RackRepositoryTests(MongoFixture fixture)
         rack.WinningSeat = 1;
         rack.CompletedAt = DateTime.UtcNow;
 
-        await repo.UpdateAsync(rack);
+        (await repo.TryUpdateAsync(rack)).Should().BeTrue();
         var back = await repo.GetByIdAsync(rack.RackId);
 
         back!.Turns.Should().HaveCount(2);
@@ -179,18 +179,37 @@ public class RackRepositoryTests(MongoFixture fixture)
     }
 
     [Fact]
-    public async Task Update_UnknownRack_Throws()
+    public async Task Update_UnknownRack_SavesNothing()
     {
         var repo = CreateRepo();
         var orphan = RackFor(Guid.NewGuid(), 1);
 
-        var act = async () => await repo.UpdateAsync(orphan);
-
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        (await repo.TryUpdateAsync(orphan)).Should().BeFalse();
+        (await repo.GetByIdAsync(orphan.RackId)).Should().BeNull();
     }
 
     [Fact]
-    public async Task DeleteByMatch_RemovesOnlyThatMatchesRacks()
+    public async Task Update_FromAStaleCopy_IsRefused()
+    {
+        var repo = CreateRepo();
+        var rack = RackFor(Guid.NewGuid(), 1);
+        await repo.CreateAsync(rack);
+
+        var phone = (await repo.GetByIdAsync(rack.RackId))!;
+        var laptop = (await repo.GetByIdAsync(rack.RackId))!;
+
+        phone.BreakingSeat = 1;
+        (await repo.TryUpdateAsync(phone)).Should().BeTrue();
+        laptop.BreakingSeat = 0;
+        (await repo.TryUpdateAsync(laptop)).Should().BeFalse();
+        laptop.Version.Should().Be(0, "a refused copy keeps the version it was read at");
+
+        (await repo.GetByIdAsync(rack.RackId))!.BreakingSeat.Should().Be(1);
+        (await repo.TryUpdateAsync(phone)).Should().BeTrue("the copy that was saved can be saved again");
+    }
+
+    [Fact]
+    public async Task DeleteBySession_RemovesOnlyThatSessionsRacks()
     {
         var repo = CreateRepo();
         var doomed = Guid.NewGuid();
@@ -200,10 +219,10 @@ public class RackRepositoryTests(MongoFixture fixture)
         await repo.CreateAsync(RackFor(doomed, 2, complete: true));
         await repo.CreateAsync(RackFor(kept, 1, complete: true));
 
-        await repo.DeleteByMatchAsync(doomed);
+        await repo.DeleteBySessionAsync(doomed);
 
-        (await repo.GetByMatchAsync(doomed)).Should().BeEmpty();
-        (await repo.GetByMatchAsync(kept)).Should().ContainSingle();
+        (await repo.GetBySessionAsync(doomed)).Should().BeEmpty();
+        (await repo.GetBySessionAsync(kept)).Should().ContainSingle();
     }
 
     [Fact]

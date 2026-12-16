@@ -42,7 +42,7 @@ public class RackPersistenceTests(MongoFixture fixture)
 
         var rack = new Rack
         {
-            MatchId = Guid.NewGuid(),
+            SessionId = Guid.NewGuid(),
             RackNumber = 3,
             Discipline = GameDiscipline.OnePocket,
             BreakingSeat = 0,
@@ -82,7 +82,7 @@ public class RackPersistenceTests(MongoFixture fixture)
 
         var rack = new Rack
         {
-            MatchId = Guid.NewGuid(),
+            SessionId = Guid.NewGuid(),
             RackNumber = 1,
             Discipline = GameDiscipline.NineBall,
             BreakingSeat = 0,
@@ -113,7 +113,7 @@ public class RackPersistenceTests(MongoFixture fixture)
         var racks = _db.GetCollection<Rack>("racks");
         var rack = new Rack
         {
-            MatchId = Guid.NewGuid(),
+            SessionId = Guid.NewGuid(),
             RackNumber = 1,
             Discipline = GameDiscipline.StraightPool,
             BreakingSeat = 0,
@@ -127,7 +127,7 @@ public class RackPersistenceTests(MongoFixture fixture)
 
         raw.Should().NotBeNull("the rack id must serialize as a string _id");
         raw!["discipline"].AsString.Should().Be("StraightPool");
-        raw["matchId"].BsonType.Should().Be(BsonType.String);
+        raw["sessionId"].BsonType.Should().Be(BsonType.String);
         raw["turns"].AsBsonArray[0]["endReason"].AsString.Should().Be("RackExhausted");
     }
 
@@ -137,7 +137,7 @@ public class RackPersistenceTests(MongoFixture fixture)
         var racks = _db.GetCollection<Rack>("racks");
         var rack = new Rack
         {
-            MatchId = Guid.NewGuid(),
+            SessionId = Guid.NewGuid(),
             RackNumber = 1,
             Discipline = GameDiscipline.EightBall,
             BreakingSeat = 0,
@@ -165,7 +165,7 @@ public class RackPersistenceTests(MongoFixture fixture)
         await _db.GetCollection<BsonDocument>("racks").InsertOneAsync(new BsonDocument
         {
             ["_id"] = id.ToString(),
-            ["matchId"] = Guid.NewGuid().ToString(),
+            ["sessionId"] = Guid.NewGuid().ToString(),
             ["rackNumber"] = 1,
             ["discipline"] = "NineBall",
             ["breakingSeat"] = 0,
