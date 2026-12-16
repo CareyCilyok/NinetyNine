@@ -77,6 +77,10 @@ the table on the break shot will be spotted as closely as possible to the foot s
 #### Equipment
 The use of break cues and jump cues is allowed. Use of template ("magic") racks is legal.
 
+## Authors
+
+Carey Cilyok, George, Kyle and Eli. See [AUTHORS.md](AUTHORS.md).
+
 ## License
 
 The code is under the [MIT License](LICENSE): change it, use it and fork it freely.

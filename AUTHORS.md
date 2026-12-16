@@ -1,0 +1,13 @@
+# Authors
+
+NinetyNine is by:
+
+- **Carey Cilyok**: started it in 2019; architecture
+- **George**: architecture
+- **Kyle**: the 2022 desktop version and its API
+- **Eli**
+
+Claude Code, Anthropic's AI coding tool, wrote today's version of the code under their direction.
+
+The sources, pictures and packages NinetyNine builds on are credited separately, at `/credits` in the
+app and in [Credits.cs](src/NinetyNine.Web/Credits.cs).

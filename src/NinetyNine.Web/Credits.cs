@@ -4,7 +4,7 @@ namespace NinetyNine.Web;
 /// <param name="Title">What it is.</param>
 /// <param name="By">Who made it.</param>
 /// <param name="Url">Where to find it.</param>
-/// <param name="UsedFor">What the app took from it.</param>
+/// <param name="UsedFor">What the app took from it. May be empty for a person.</param>
 /// <param name="License">License, for anything that ships with the app.</param>
 public sealed record Credit(string Title, string By, string? Url, string UsedFor, string? License = null);
 
@@ -27,6 +27,15 @@ public static class Credits
 
     public static IReadOnlyList<CreditGroup> Groups { get; } =
     [
+        new("authors", "Authors",
+            "The people behind NinetyNine. Claude Code wrote today's version of the code under their direction.",
+            [
+                new("Carey", "Author", null, "Started it in 2019; architecture"),
+                new("George", "Author", null, "Architecture"),
+                new("Kyle", "Author", null, "The 2022 desktop version and its API"),
+                new("Eli", "Author", null, ""),
+            ]),
+
         new("game", "The game of 99",
             "The app uses house scoring that differs from the published sheet: a ball on the break is worth 1, not 2, "
             + "and the 9-ball counts 2.",

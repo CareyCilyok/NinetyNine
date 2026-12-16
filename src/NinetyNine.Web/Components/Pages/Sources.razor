@@ -53,9 +53,12 @@
                                 <span class="nn-credits__name">@credit.Title</span>
                             }
                             <span class="nn-credits__by">@credit.By</span>
-                            <span class="nn-credits__use">
-                                @credit.UsedFor@(credit.License is { } license ? $". License: {license}" : "")
-                            </span>
+                            @if (credit.UsedFor.Length > 0)
+                            {
+                                <span class="nn-credits__use">
+                                    @credit.UsedFor@(credit.License is { } license ? $". License: {license}" : "")
+                                </span>
+                            }
                         </li>
                     }
                 </ul>
