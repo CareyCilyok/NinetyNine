@@ -479,6 +479,7 @@ async function main() {
   await countChecks(cdp);
   await aheadChecks(cdp);
   await rotationChecks(cdp);
+  await straightPoolChecks(cdp);
   await drillChecks(cdp);
   await runoutChecks(cdp);
   await examChecks(cdp);
@@ -820,6 +821,99 @@ async function rotationChecks(page) {
   await page.goto(`${BASE}/races`);
   check("american rotation: results show points a rack, not racks won",
         await page.waitFor(() => page.eval(`/American Rotation[^]*of 20 points/.test(document.querySelector('main').innerText)`), 8000));
+}
+
+/** Straight pool: runs that carry across racks, a game to a target, stopping, and practice alone. */
+async function straightPoolChecks(page) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const body = () => page.eval(`document.querySelector('.nn-race')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await body()), ms);
+  const totals = () => page.eval(`[...document.querySelectorAll('.nn-race__racks')].map(x => x.innerText.trim()).join(' ')`);
+  const scores = (want) => page.waitFor(async () => (await totals()) === want, 8000);
+  const click = async (scope, pattern) => {
+    await sleep(900);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('${scope} button')].find(x => ${pattern}.test((x.innerText || x.textContent).trim())); b?.click(); return !!b; })()`);
+  };
+  const made = async (n) => {
+    await sleep(900);
+    await page.eval(`document.querySelectorAll('.nn-run__count')[${n - 1}].click()`);
+    await sleep(300);
+  };
+  const fits = () => page.eval(`(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect();
+    const e = document.querySelector('.nn-run'); return r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1; })()`);
+  const start = async (against, points) => {
+    await page.goto(`${BASE}/play`);
+    await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+    await sleep(1500);
+    const set = (selector, value) => page.eval(`(() => { const s = document.querySelector('${selector}');
+      s.value = s.options ? [...s.options].find(o => o.text.startsWith(${JSON.stringify(value)})).value : ${JSON.stringify(value)};
+      s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await set("#race-game", "Straight pool");
+    await sleep(500);
+    const usual = await page.eval(`document.querySelector('#race-length-mine')?.value`);
+    await set("#race-opponent", against);
+    await sleep(500);
+    if (points) await set("#race-length-mine", points);
+    await sleep(500);
+    await page.eval(`document.querySelector('.nn-start-race__go').click()`);
+    await sees(/Inning 1/i, 15000);
+    return usual;
+  };
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+
+  check("straight pool: a game is to 100 unless you say", (await start(FRIEND, "20")) === "100");
+  check("straight pool: the break fits the phone", await fits());
+  check("straight pool: what the game is to can be read", await page.eval(
+    `(() => { const m = document.querySelector('.nn-play__meta'); return /Game to 20/.test(m.innerText) && m.scrollWidth <= m.clientWidth; })()`));
+  await click(".nn-race", "/^Safe break$/");
+  await sees(new RegExp(`${FRIEND} at the table, 15 up`));
+  await made(6);
+  check("straight pool: the buttons fit the phone with a count tapped", await fits());
+  await click(".nn-race", "/then fouled$/");
+  check("straight pool: a foul comes off the score and not off the run",
+        await scores("0 5") && await sees(/high run 6/), await body());
+  await sees(/carey at the table, 9 up/);
+  await made(8);
+  check("straight pool: the last ball stays up, unless two fell together", await page.eval(
+    `document.querySelectorAll('.nn-run__count').length === 14 && /The last ball fell too \\(9\\)/.test(document.querySelector('.nn-run__row').innerText)`));
+  await click(".nn-race", "/^Made 8, rack again$/");
+  await made(3);
+  await click(".nn-race", "/^Made 3, still shooting$/");
+  check("straight pool: the score leaves room for the names", await page.eval(
+    `[...document.querySelectorAll('.nn-race__name')].every(n => n.scrollWidth <= n.clientWidth)`));
+  check("straight pool: a run carries on into the next rack",
+        await scores("11 5") && await sees(/on 11 · high run 11/) && await sees(/carey at the table, 12 up/), await body());
+
+  await page.eval(`document.querySelector('.nn-play__more').open = true`);
+  await click(".nn-play__menu", "/^Stop here, keep the score$/");
+  await page.waitFor(() => page.eval(`location.pathname === '/races'`), 10000);
+  check("straight pool: stopping keeps the game", await page.waitFor(
+    () => page.eval(`/11–5/.test(document.querySelector('.nn-races__list li')?.innerText)`), 8000));
+  await page.eval(`document.querySelector('.nn-races__list li a').click()`);
+  await sees(/Stopped at 11–5/, 10000);
+  await page.waitFor(() => page.eval(`!!window.Blazor`), 10000);
+  await sleep(1500);
+  await click(".nn-race", "/^Undo the last thing$/");
+  check("straight pool: and it can be picked up again", await sees(/on 11 · high run 11/), await body());
+  await made(9);
+  await click(".nn-race", "/^Made 9, and the game$/");
+  check("straight pool: reaching the target wins, with the runs beside it",
+        await sees(/carey won 20–5/) && /20\s+2\s+10\.0/.test(await body()), await body());
+
+  await start("Nobody");
+  await made(4);
+  await click(".nn-race", "/then missed$/");
+  await sees(/Inning 2/i);
+  await made(7);
+  await click(".nn-race", "/still shooting$/");
+  check("straight pool: alone, the big number is the run you're on",
+        await scores("7") && await sees(/high run 7 · 11 balls in 2 innings/), await body());
+  check("straight pool: practice fits the phone", await fits());
+  await page.eval(`document.querySelector('.nn-play__more').open = true`);
+  await click(".nn-play__menu", "/^Finish practice$/");
+  check("straight pool: runs are kept by table, practice apart from games",
+        await page.waitFor(() => page.eval(`(() => { const t = document.querySelector('[aria-labelledby=nn-races-runs]')?.innerText ?? '';
+          return /against people/.test(t) && /practice/.test(t); })()`), 10000));
 }
 
 /** Drills: a ladder start to finish, resuming, a shot of your own, and privacy. */

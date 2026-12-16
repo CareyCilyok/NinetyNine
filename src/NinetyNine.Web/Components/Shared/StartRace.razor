@@ -4,7 +4,7 @@
 
 @* Start any race from the Play page. *@
 <section class="nn-start__section nn-start-race" aria-labelledby="nn-start-race-title">
-    <h2 class="nn-start__heading" id="nn-start-race-title">Play a race or an ahead set</h2>
+    <h2 class="nn-start__heading" id="nn-start-race-title">Play a race, an ahead set or straight pool</h2>
 
     @if (_error is not null)
     {
@@ -28,6 +28,10 @@
                 @if (RuleSet.For(_game).AllowsGhost)
                 {
                     <option value="ghost">The ghost</option>
+                }
+                @if (InRuns)
+                {
+                    <option value="nobody">Nobody, I'm after a high run</option>
                 }
                 @foreach (var friend in Friends)
                 {
@@ -56,12 +60,15 @@
         </label>
         }
 
+        @if (!Alone)
+        {
         <label class="nn-start__field">
             <span class="form-label">@(Ahead ? (_handicap ? "You win at (ahead)" : "Games ahead") : ToPoints ? (_handicap ? "Points you need" : "Points to win") : _handicap ? "Your race" : "Race to")</span>
             <input class="form-control" id="race-length-mine" type="number" min="1" max="999" inputmode="numeric" @bind="_mine" />
         </label>
+        }
 
-        @if (_handicap)
+        @if (_handicap && !Alone)
         {
             <label class="nn-start__field">
                 <span class="form-label">@(Ahead ? "They win at (ahead)" : ToPoints ? "Points they need" : "Their race")</span>
@@ -111,6 +118,12 @@
         </p>
     }
 
+    @if (Alone)
+    {
+        <p class="form-text">Keep shooting for as long as you like. A miss ends the run, not the practice.</p>
+    }
+    else
+    {
     <div class="nn-start-race__checks">
         <label class="nn-start__check">
             <input type="checkbox" id="race-handicap" @bind="_handicap" />
@@ -132,7 +145,7 @@
                         </label>
                         <label class="nn-start__field">
                             <span class="form-label">@(ToPoints ? "Points" : "Games") on the wire</span>
-                            <input class="form-control" id="race-wire" type="number" min="0" max="98" inputmode="numeric" @bind="_wire" />
+                            <input class="form-control" id="race-wire" type="number" min="0" max="@(ToPoints ? 998 : 98)" inputmode="numeric" @bind="_wire" />
                         </label>
                         @if (RaceText.SpotsFor(_game) is { Count: > 0 } spots)
                         {
@@ -148,10 +161,13 @@
                             </label>
                         }
                     </div>
-                    <label class="nn-start__check">
-                        <input type="checkbox" id="race-breaks" @bind="_theBreaks" />
-                        <span>And the breaks <small>(they go with the weight, every rack)</small></span>
-                    </label>
+                    @if (!InRuns)
+                    {
+                        <label class="nn-start__check">
+                            <input type="checkbox" id="race-breaks" @bind="_theBreaks" />
+                            <span>And the breaks <small>(they go with the weight, every rack)</small></span>
+                        </label>
+                    }
                 }
 
                 <label class="nn-start__field">
@@ -197,8 +213,10 @@
         }
     </div>
 
+    }
+
     <button type="button" class="btn btn-primary nn-start__go nn-start-race__go" disabled="@_starting" @onclick="StartAsync">
-        @(Ahead ? "Start ahead set" : "Start race")
+        @(Alone ? "Start practice" : Ahead ? "Start ahead set" : InRuns ? "Start game" : "Start race")
     </button>
     <p class="form-text"><a href="/races">All my races</a></p>
 </section>
@@ -215,7 +233,7 @@
     private int? _theirs = 5;
     private TableSize _table;
     private SessionFormat _format;
-    private bool _wasToPoints;
+    private int _usual = RaceText.UsualRace(GameDiscipline.NineBall);
     private bool _handicap;
     private bool _weightIsMine;
     private int? _wire;
@@ -241,6 +259,8 @@
     private bool Ahead => _format == SessionFormat.Ahead;
 
     private bool ToPoints => RaceText.PlaysToPoints(_game);
+    private bool InRuns => RaceText.IsRuns(_game);
+    private bool Alone => _opponent == "nobody";
 
     private void SetLengths() => _mine = _theirs = Ahead ? RaceText.UsualLead(_game) : RaceText.UsualRace(_game);
 
@@ -261,7 +281,7 @@
 
     private SeatHandicap? Weight(bool mine)
     {
-        if (!_handicap || _opponent == "ghost" || mine != _weightIsMine) return null;
+        if (!_handicap || Alone || _opponent == "ghost" || mine != _weightIsMine) return null;
         var spots = RaceText.SpotsFor(_game);
         return new SeatHandicap
         {
@@ -275,10 +295,12 @@
     {
         // Keep a length somebody typed, unless it was for another kind of game.
         if (ToPoints) _format = SessionFormat.Race;
-        if (Ahead || ToPoints != _wasToPoints) SetLengths();
-        _wasToPoints = ToPoints;
+        if (Ahead || _usual != RaceText.UsualRace(_game)) SetLengths();
+        _usual = RaceText.UsualRace(_game);
+        if (InRuns) _theBreaks = false;
         _spot = -1;
         _myBalls = _theirBalls = RuleSet.For(_game).DefaultRackTarget;
+        if (Alone && !InRuns) _opponent = "ghost";
         if (_opponent == "ghost" && !RuleSet.For(_game).AllowsGhost)
             _opponent = Friends.Count > 0 ? Friends[0].PlayerId.ToString() : "guest";
     }
@@ -295,20 +317,22 @@
         {
             Discipline = _game,
             Table = new TableSpec { Size = _table },
-            Opponent = ghost ? OpponentKind.Ghost : friend is null ? OpponentKind.Guest : OpponentKind.Friend,
+            Opponent = Alone ? OpponentKind.None : ghost ? OpponentKind.Ghost : friend is null ? OpponentKind.Guest : OpponentKind.Friend,
             FriendId = friend,
             GuestName = _guest,
             Format = _format,
-            MyTarget = _mine,
+            MyTarget = Alone ? null : _mine,
             OpponentTarget = _handicap ? _theirs : null,
             MyRackTarget = _handicap && RaceText.CountsBalls(_game) ? _myBalls : null,
             OpponentRackTarget = _handicap && RaceText.CountsBalls(_game) ? _theirBalls : null,
             MyHandicap = Weight(mine: true),
             OpponentHandicap = Weight(mine: false),
-            HandicapNote = _handicap ? _note : null,
+            HandicapNote = _handicap && !Alone ? _note : null,
             OpponentBreaksFirst = _theyBreak,
             Options = RuleSet.For(_game).DefaultOptions with
             {
+                // Nobody is there to warn them, and a foul ends the run anyway.
+                ThreeFouls = !Alone && RuleSet.For(_game).DefaultOptions.ThreeFouls,
                 WinnerBreaks = !ghost && !ToPoints && _winnerBreaks,
                 NoBallInHandAfterBreak = ghost && _hardGhost,
                 GhostWinsOnBreakScratch = ghost && _hardGhost,

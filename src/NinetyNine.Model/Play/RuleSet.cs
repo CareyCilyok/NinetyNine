@@ -28,6 +28,12 @@ public sealed record RuleSet(
     /// <summary>The published defaults for this game.</summary>
     public SessionOptions DefaultOptions { get; init; } = new();
 
+    /// <summary>
+    /// The whole game is one <see cref="Rack"/>, racked again as the table
+    /// empties, and is told in runs.
+    /// </summary>
+    public bool IsOneLongRack { get; init; }
+
     /// <summary>What a whole rack is worth, where points carry over and the number matters.</summary>
     public int RackValue => Enumerable.Range(1, BallsRacked).Sum(BallValue);
 
@@ -57,7 +63,10 @@ public sealed record RuleSet(
 
         // WPA section 7. One game is one rack: the engine racks again as the
         // table empties, so a long run stays one turn.
-        new RuleSet(GameDiscipline.StraightPool, 15, false, SessionScoring.Points, null, AllowsGhost: false),
+        new RuleSet(GameDiscipline.StraightPool, 15, false, SessionScoring.Points, null, AllowsGhost: false)
+        {
+            IsOneLongRack = true,
+        },
 
         // BCA rules, read from a secondary source.
         new RuleSet(GameDiscipline.Rotation, 15, true, SessionScoring.RacksWon, 61, AllowsGhost: false)

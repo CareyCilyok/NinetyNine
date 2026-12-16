@@ -56,6 +56,40 @@
             </section>
         }
 
+        @if (_runs.Count > 0)
+        {
+            <section aria-labelledby="nn-races-runs">
+                <h2 id="nn-races-runs">Straight pool runs</h2>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Table</th>
+                                <th scope="col">High run</th>
+                                <th scope="col">Balls an inning</th>
+                                <th scope="col">Games</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in _runs)
+                            {
+                                <tr>
+                                    <th scope="row">
+                                        @TableSizes.Label(r.Size)
+                                        <span class="nn-races__hint">@(r.Alone ? "practice" : "against people")</span>
+                                    </th>
+                                    <td>@r.HighRun <span class="nn-races__hint">@r.HighRunOn.ToString("MMM d, yyyy")</span></td>
+                                    <td>@r.BallsPerInning.ToString("0.0")</td>
+                                    <td>@r.Games</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="nn-races__hint">A run carries on from rack to rack. Fouls take points off your score, not off your run.</p>
+            </section>
+        }
+
         <section aria-labelledby="nn-races-list">
             <h2 id="nn-races-list">Latest</h2>
             <ul class="nn-races__list">
@@ -65,10 +99,11 @@
                         <a href="/race/@race.Session.SessionId">
                             <AvatarStack Players="RaceText.People(race.Session, _names)" SizePx="28" />
                             <span class="nn-races__who">@string.Join(" v ", race.Session.Seats.Select(s => RaceText.Name(s, _names)))</span>
-                            <span class="nn-races__score">@string.Join("–", race.Totals)</span>
+                            <span class="nn-races__score">@(RaceText.IsPractice(race.Session) ? race.Runs[0].High : RaceText.Score(race.Totals))</span>
                         </a>
                         <span class="nn-races__hint">
                             @RaceText.Game(race.Part.Discipline) &middot; @RaceText.Race(race.Session) &middot; @TableSizes.Label(race.Session.Table.Size)
+                            @if (RaceText.IsRuns(race.Part.Discipline)) { @(" · high run " + string.Join("–", race.Runs.Select(r => r.High))) }
                             &middot; @race.Session.StartedAt.ToString("MMM d")@(race.Session.Status == SessionStatus.InProgress ? " · still playing" : "")
                         </span>
                     </li>
@@ -81,6 +116,7 @@
 @code {
     private IReadOnlyList<SessionView> _races = [];
     private IReadOnlyList<RackRecord> _records = [];
+    private IReadOnlyList<RunRecord> _runs = [];
     private readonly Dictionary<Guid, string> _names = [];
 
     protected override async Task OnInitializedAsync()
@@ -90,6 +126,7 @@
 
         _races = await Sessions.ListAsync(viewerId, limit: 50);
         _records = await Sessions.GetRecordsAsync(viewerId);
+        _runs = await Sessions.GetRunRecordsAsync(viewerId);
         foreach (var id in _races.SelectMany(r => r.Session.PlayerIds).Distinct())
             _names[id] = (await PlayerRepository.GetByIdAsync(id))?.DisplayName ?? "Player";
     }

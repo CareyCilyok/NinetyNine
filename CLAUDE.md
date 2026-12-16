@@ -240,8 +240,8 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | `Rack` as an ordered list of `TableEvent`s, `RackEngine`, `RuleSet` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61), American Rotation, and the ghost |
 | `racks` and `play_sessions` collections, repositories, indexes | done |
 | `IPlaySessionService`, account deletion and `--prune` for sessions | done |
-| Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks and American Rotation, against a friend, a guest or (where it makes sense) the ghost |
-| Screens for rotation (61) and straight pool | **not built** |
+| Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool and American Rotation, against a friend, a guest or (where it makes sense) the ghost |
+| Screen for rotation (61) | **not built** |
 | Mock races for the Development seed | **not built** |
 | Shot drills: `Pages/Drills/`, `IDrillService`, `DrillCatalog` | done: five ladders, wagon wheel, five targets, the player's own shot, the runout ladder, draw and follow grids |
 | Exams: `Pages/Exams/`, `ExamCatalog` | done: the fundamentals exam; totals only for the ones that need BU's diagrams |
@@ -267,6 +267,11 @@ Rules for working on it:
   concession gives up the whole game, and `/races` shows average points a rack. Show
   `SessionView.Totals`, never `Score.Scores`, which leaves out the rack being played. Balls on a missed
   call or a safety sit in `RackState.PointsWaiting` until somebody takes the next shot.
+- **Straight pool is one rack for the whole game** (`RuleSet.IsOneLongRack`); the engine racks again as the
+  table empties. `Turn.Run` is balls in a row and a foul takes nothing off it, unlike `Turn.Points`.
+  `SessionView.Runs` is the one place runs are added up. `TableEvent.Stopped` ends a game early and keeps its
+  score; only this game has it, because elsewhere a half-played rack is thrown away. Played alone
+  (`OpponentKind.None`) it is practice for a high run, and friends can sweat it. `RunEntry.razor` is the entry.
 - An event never says who shot: the engine derives it. Never trust a seat sent by a client.
 - A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.
 - Where published rules differ, add a `SessionOptions` value and store it with the session. Don't

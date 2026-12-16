@@ -11,10 +11,28 @@ public static class RaceText
     public static IReadOnlyList<GameDiscipline> Games { get; } =
         [GameDiscipline.NineBall, GameDiscipline.TenBall, GameDiscipline.EightBall,
             GameDiscipline.OnePocket, GameDiscipline.NineBallBanks, GameDiscipline.BankPool,
-            GameDiscipline.AmericanRotation];
+            GameDiscipline.StraightPool, GameDiscipline.AmericanRotation];
 
     /// <summary>Whether points carry from rack to rack, so that no rack has a winner.</summary>
     public static bool PlaysToPoints(GameDiscipline game) => RuleSet.For(game).Scoring == SessionScoring.Points;
+
+    /// <summary>Straight pool: one long game, told in runs.</summary>
+    public static bool IsRuns(GameDiscipline game) => RuleSet.For(game).IsOneLongRack;
+
+    /// <summary>One player at straight pool, shooting for a high run.</summary>
+    public static bool IsPractice(PlaySession session) => session.Seats.Count == 1;
+
+    /// <summary>"on 12 · high run 23" while a run lasts, otherwise "high run 23".</summary>
+    public static string Run(SeatRuns runs) =>
+        (runs.Now > 0 ? $"on {runs.Now} · " : "") + $"high run {runs.High}";
+
+    /// <summary>"43 balls in 5 innings".</summary>
+    public static string Innings(SeatRuns runs) =>
+        $"{(runs.Balls == 1 ? "1 ball" : $"{runs.Balls} balls")} in {(runs.Innings == 1 ? "1 inning" : $"{runs.Innings} innings")}";
+
+    /// <summary>"62–45", or "62 to -3" where a dash would hide the minus.</summary>
+    public static string Score(IReadOnlyList<int> totals) =>
+        string.Join(totals.Any(t => t < 0) ? " to " : "–", totals);
 
     public static string Game(GameDiscipline game) => DisciplineRules.For(game).DisplayName;
 
@@ -52,14 +70,18 @@ public static class RaceText
 
     public static string Balls(IEnumerable<int> balls) => string.Join(", ", balls);
 
-    /// <summary>"Race to 5", "Race 7–5", "5 ahead", or that it has no end.</summary>
+    /// <summary>"Race to 5", "Race 7–5", "5 ahead", "Game to 100", or that it has no end.</summary>
     public static string Race(PlaySession session)
     {
+        if (IsPractice(session)) return "Practice";
         var targets = session.Seats.Select(s => s.Target).ToList();
         if (targets.Any(t => t is null)) return "No limit";
         if (session.Format == SessionFormat.Ahead)
             return $"{string.Join("–", targets.Distinct().Count() == 1 ? targets.Take(1) : targets)} ahead";
-        var race = targets.Distinct().Count() == 1 ? $"Race to {targets[0]}" : $"Race {string.Join("–", targets)}";
+        var runs = IsRuns(session.Parts[0].Discipline);
+        var kind = runs ? "Game" : "Race";
+        var race = targets.Distinct().Count() == 1 ? $"{kind} to {targets[0]}" : $"{kind} {string.Join("–", targets)}";
+        if (runs) return race;
         return PlaysToPoints(session.Parts[0].Discipline) ? $"{race} points" : race;
     }
 
@@ -149,8 +171,8 @@ public static class RaceText
         return [.. own, "Ball in hand once a rack", "Rack your own", "No jump cues"];
     }
 
-    /// <summary>The usual length of a race. American Rotation is usually played to 50 or 100 points.</summary>
-    public static int UsualRace(GameDiscipline game) => PlaysToPoints(game) ? 50 : 5;
+    /// <summary>The usual length. American Rotation is usually played to 50 or 100 points, straight pool to 100.</summary>
+    public static int UsualRace(GameDiscipline game) => IsRuns(game) ? 100 : PlaysToPoints(game) ? 50 : 5;
 
     /// <summary>The usual length of an ahead set: shorter where one rack takes longer.</summary>
     public static int UsualLead(GameDiscipline game) => CountsBalls(game) ? 3 : 5;
@@ -176,7 +198,8 @@ public static class RaceText
     /// <summary>"george won 5–3", or that it was stopped.</summary>
     public static string Result(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
     {
-        var scores = string.Join("–", view.Totals);
+        if (IsPractice(view.Session)) return $"High run {view.Runs[0].High}";
+        var scores = Score(view.Totals);
         if (view.Session.Format == SessionFormat.Ahead)
             return view.Session.WinningSeat is { } ahead
                 ? $"{Name(view.Session.Seats[ahead], accounts)} {(view.Session.Seats[ahead].IsGhost ? "wins" : "won")} {view.Session.Seats[ahead].Target} ahead, {scores}"
@@ -194,8 +217,8 @@ public static class RaceText
         _ => null,
     };
 
-    /// <summary>Whether this game counts balls, so that a player can owe some.</summary>
-    public static bool CountsBalls(GameDiscipline game) => !RuleSet.For(game).NumbersMatter;
+    /// <summary>Whether a rack is won by a number of balls, so that a player can owe some.</summary>
+    public static bool CountsBalls(GameDiscipline game) => !RuleSet.For(game).NumbersMatter && !PlaysToPoints(game);
 
     /// <summary>The balls a seat needs to win a rack.</summary>
     public static int RackTarget(SessionView view, int seat) =>

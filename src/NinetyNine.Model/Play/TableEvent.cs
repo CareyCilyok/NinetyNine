@@ -36,6 +36,9 @@ public enum TableEventKind
 
     /// <summary><see cref="TableEvent.Seat"/> gave up the rack.</summary>
     Concede = 9,
+
+    /// <summary>The players stopped. Only a game that is one long rack needs it, so that its score is kept.</summary>
+    Stop = 10,
 }
 
 /// <summary>How a break went.</summary>
@@ -166,6 +169,8 @@ public sealed record TableEvent
 
     public static TableEvent Rerack(int? breaker = null) =>
         new() { Kind = TableEventKind.Stalemate, Seat = breaker };
+
+    public static TableEvent Stopped() => new() { Kind = TableEventKind.Stop };
 
     public static TableEvent Conceded(int seat) =>
         new() { Kind = TableEventKind.Concede, Seat = seat };

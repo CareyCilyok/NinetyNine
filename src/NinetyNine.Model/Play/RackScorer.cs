@@ -64,6 +64,12 @@ internal abstract class RackScorer
             case TableEventKind.Choice:
                 Choose(e);
                 return;
+            case TableEventKind.Stop:
+                // Elsewhere an unfinished rack has no score worth keeping.
+                if (!Rules.IsOneLongRack) throw Refuse("NotSupported", "Stop between racks in this game.");
+                EndTurn(TurnEndReason.Stopped, e, onlyIfOpen: true);
+                Finish(null, RackEndReason.Stopped);
+                return;
         }
 
         if (State.Phase == RackPhase.Choosing)

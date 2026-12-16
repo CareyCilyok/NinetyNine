@@ -199,3 +199,12 @@
     font-weight: 400;
     color: var(--nn-text-secondary);
 }
+
+.nn-race__runs {
+    margin: 0;
+    text-align: left;
+}
+
+.nn-race__runs td {
+    font-family: var(--nn-font-mono);
+}

@@ -280,13 +280,16 @@ internal sealed class StraightPoolScorer(RackSetup setup) : RackScorer(setup)
     private void Pocket(TableEvent e)
     {
         AddPoints(e.Count);
+        CurrentTurn.Run += e.Count;
 
-        // Counting one at a time. If the last two balls fall together the
-        // count on the table is one low until the next rack; the score is not
-        // affected.
-        for (var i = 0; i < e.Count; i++)
-            if (--State.CountOnTable <= 1)
-                State.CountOnTable = Rules.BallsRacked;
+        // Fourteen are racked again around the last ball, or all fifteen when
+        // the last two fell together.
+        if (e.Count == State.CountOnTable)
+            State.CountOnTable = Rules.BallsRacked;
+        else
+            for (var i = 0; i < e.Count; i++)
+                if (--State.CountOnTable <= 1)
+                    State.CountOnTable = Rules.BallsRacked;
 
         var target = Shooter < Setup.PointTargets.Count ? Setup.PointTargets[Shooter] : null;
         var carried = Shooter < Setup.CarriedPoints.Count ? Setup.CarriedPoints[Shooter] : 0;

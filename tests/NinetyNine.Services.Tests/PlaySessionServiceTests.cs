@@ -291,6 +291,70 @@ public class PlaySessionServiceTests
         (await _service.GetRecordsAsync(_friend)).Single().PointsPerRack.Should().BeApproximately(16 / 3.0, 0.001);
     }
 
+    private StartSessionRequest StraightPool(int target) => Friend(target) with { Discipline = GameDiscipline.StraightPool };
+
+    [Fact]
+    public async Task StraightPool_EndsAtTheTarget_AndItsRunsAreKept()
+    {
+        var view = await Start(StraightPool(20));
+        view = await Record(view, BreakCount(0), PocketedCount(6), Fouled(), PocketedCount(14), PocketedCount(2));
+        view.Runs[0].Should().Be(new SeatRuns(16, 16, 16, 2));
+        view.Runs[1].Should().Be(new SeatRuns(6, 0, 6, 1));
+        view.Totals.Should().Equal(16, 5);
+
+        view = await Record(view, Missed(), Missed(), PocketedCount(4));
+        view.Session.WinningSeat.Should().Be(0);
+        view.Racks.Should().ContainSingle("the whole game is one rack");
+
+        var mine = (await _service.GetRunRecordsAsync(_me)).Should().ContainSingle().Subject;
+        (mine.Size, mine.Alone, mine.Games, mine.HighRun).Should().Be((TableSize.NineFoot, false, 1, 16));
+        mine.BallsPerInning.Should().BeApproximately(20 / 3.0, 0.001);
+        (await _service.GetRunRecordsAsync(_friend)).Single().HighRun.Should().Be(6);
+        (await _service.GetRecordsAsync(_me)).Should().BeEmpty("it has no racks to win");
+    }
+
+    [Fact]
+    public async Task StraightPool_StoppedPartWay_KeepsItsScore_AndCanBeTakenBack()
+    {
+        var view = await Record(await Start(StraightPool(100)), BreakCount(0), PocketedCount(9));
+        var id = view.Session.SessionId;
+        (await _service.FinishAsync(_friend, id)).Success.Should().BeTrue();
+
+        view = (await _service.GetAsync(_me, id)).Value!;
+        view.Session.Status.Should().Be(SessionStatus.Completed);
+        view.Session.WinningSeat.Should().BeNull();
+        view.Totals.Should().Equal(0, 9);
+        (await _service.AbandonAsync(_me, id)).ErrorCode.Should().Be("SessionFinished");
+
+        view = await Undo(view);
+        view.Session.Status.Should().Be(SessionStatus.InProgress);
+        view.Totals.Should().Equal(0, 9);
+        view.Runs[1].Now.Should().Be(9, "the run goes on");
+    }
+
+    [Fact]
+    public async Task StraightPoolPractice_HasNoEnd_AndIsNeverMixedWithGames()
+    {
+        var practice = StraightPool(1) with { Opponent = OpponentKind.None, FriendId = null, MyTarget = null };
+        var view = await Record(await Start(practice), BreakCount(3), PocketedCount(11), PocketedCount(14), Missed(), PocketedCount(2), Missed());
+        view.Session.Status.Should().Be(SessionStatus.InProgress);
+        (await _service.GetRunRecordsAsync(_me)).Should().BeEmpty("it is not finished");
+        (await _service.FinishAsync(_me, view.Session.SessionId)).Success.Should().BeTrue();
+
+        await Record(await Start(practice with { Table = new TableSpec { Size = TableSize.SevenFoot } }), BreakCount(0));
+        var other = await Record(await Start(StraightPool(2)), BreakCount(2));
+        other.Session.WinningSeat.Should().Be(0);
+
+        var records = await _service.GetRunRecordsAsync(_me);
+        records.Select(r => (r.Size, r.Alone, r.HighRun, r.BallsPerInning)).Should().Equal(
+            (TableSize.NineFoot, false, 2, 2.0), (TableSize.NineFoot, true, 28, 15.0));
+
+        // Nothing was shot, so there is nothing to keep.
+        var empty = await Start(practice);
+        (await _service.FinishAsync(_me, empty.Session.SessionId)).Success.Should().BeTrue();
+        (await _service.GetAsync(_me, empty.Session.SessionId)).ErrorCode.Should().Be("SessionNotFound");
+    }
+
     [Fact]
     public async Task Finish_KeepsFinishedRacks_AndAnUnplayedSessionIsDeleted()
     {

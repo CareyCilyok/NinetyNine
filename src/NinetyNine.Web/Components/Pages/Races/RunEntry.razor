@@ -1,0 +1,122 @@
+@using NinetyNine.Web.Services
+@using static NinetyNine.Model.TableEvent
+
+@*
+    The entry controls for straight pool. Any ball is as good as another, so
+    one tap says how many went down, and the next says how the inning goes on.
+    Race.razor owns the page, the score and the saving.
+*@
+<section class="nn-play__entry nn-run" aria-label="Score this inning">
+    <p class="nn-run__ask" id="nn-run-ask">@(Breaking ? "Called balls made on the break" : "Called balls made")</p>
+    <div class="nn-run__grid" role="group" aria-labelledby="nn-run-ask">
+        @for (var n = 1; n < RuleSet.For(GameDiscipline.StraightPool).BallsRacked; n++)
+        {
+            var count = n;
+            <button type="button" class="@(count <= _made ? "nn-run__count nn-run__count--made" : "nn-run__count")"
+                    data-nn-key="@(count <= 9 ? count.ToString() : null)"
+                    disabled="@(Busy || count > ToRack)" aria-pressed="@(count == _made ? "true" : "false")"
+                    aria-label="@(count == 1 ? "1 ball" : $"{count} balls")"
+                    @onclick="() => _made = _made == count ? 0 : count">@count</button>
+        }
+        @* The fifteenth ball is never shot in its own rack: it breaks the next one. *@
+        <span class="nn-run__stays">last one stays up</span>
+    </div>
+    <p class="nn-run__hint">Anything that falls on a miss, a safety or a foul goes back up.</p>
+
+    <div class="nn-run__row">
+        @foreach (var action in Actions())
+        {
+            <button type="button" class="nn-play__secondary" disabled="@Busy" @onclick="() => SendAsync(action.Events)">
+                @action.Label
+            </button>
+        }
+    </div>
+</section>
+
+<div class="nn-play__commit">
+    @if (CanUndo)
+    {
+        <button type="button" class="nn-play__secondary" disabled="@Busy" @onclick="OnUndo">Undo</button>
+    }
+    <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter"
+            disabled="@Busy" @onclick="() => SendAsync(Main().Events)">
+        @Main().Label
+    </button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RackState State { get; set; } = default!;
+
+    /// <summary>Points the shooter still needs, where the game has an end.</summary>
+    [Parameter] public int? Needs { get; set; }
+
+    [Parameter] public bool Alone { get; set; }
+    [Parameter] public bool ThreeFouls { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool CanUndo { get; set; }
+    [Parameter, EditorRequired] public EventCallback<TableEvent[]> OnRecord { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnUndo { get; set; }
+
+    private sealed record RunAction(string Label, params TableEvent[] Events);
+
+    private int _made;
+
+    /// <summary>Balls to make before the rest are racked again around the last one.</summary>
+    private int ToRack => State.CountOnTable - 1;
+
+    private bool Breaking => State.Phase == RackPhase.Break;
+
+    private TableEvent Made => Count(_made);
+
+    private TableEvent Count(int balls) => Breaking ? BreakCount(balls) : PocketedCount(balls);
+
+    private RunAction Main()
+    {
+        if (_made == 0)
+            return Breaking ? new(Alone ? "Missed" : "Safe break", BreakCount(0)) : new("Missed", Missed());
+        if (_made >= Needs) return new($"Made {_made}, and the game", Made);
+
+        return new(_made == ToRack ? $"Made {_made}, rack again" : $"Made {_made}, still shooting", Made);
+    }
+
+    private IEnumerable<RunAction> Actions()
+    {
+        if (_made > 0)
+        {
+            // The game would be over before the inning could end any other way.
+            if (_made >= Needs) yield break;
+
+            // The balls are racked before the next shot, so the inning can only
+            // end after that. What can differ is the last shot taking both.
+            if (_made == ToRack)
+            {
+                yield return new($"The last ball fell too ({_made + 1}), rack all 15", Count(_made + 1));
+                yield break;
+            }
+            yield return new("…then missed", Made, Missed());
+            yield return new("…then safe", Made, Safe());
+            yield return new("…then fouled", Made, Fouled());
+            yield return new("…then scratched", Made, Fouled(FoulKind.Scratch));
+            yield break;
+        }
+
+        if (Breaking)
+        {
+            yield return new("Scratched (−1)", BreakCount(0, BreakOutcome.Scratch));
+            if (!Alone) yield return new("Breaking foul (−2)", BreakCount(0, BreakOutcome.Foul));
+            yield break;
+        }
+
+        var cost = ThreeFouls && State.ConsecutiveFouls[State.SeatToAct] == 2 ? "third, −16" : "−1";
+        if (Alone) yield return new("Rack again", Rerack());
+        else yield return new("Safety", Safe());
+        yield return new($"Fouled ({cost})", Fouled());
+        yield return new($"Scratched ({cost})", Fouled(FoulKind.Scratch));
+    }
+
+    private async Task SendAsync(TableEvent[] events)
+    {
+        await OnRecord.InvokeAsync(events);
+        _made = 0;
+    }
+}

@@ -26,9 +26,10 @@
         var view = _race.View;
         var toPoints = RaceText.PlaysToPoints(view.Part.Discipline);
         var counts = RaceText.CountsBalls(view.Part.Discipline);
+        var inRuns = RaceText.IsRuns(view.Part.Discipline);
         <h1 aria-live="polite" aria-atomic="true">@RaceText.AtTheTable(view, _race.Names)</h1>
         <p class="nn-sweat-race__meta">
-            <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active ? $" · rack {active.RackNumber}" : "")</span>
+            <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active && !inRuns ? $" · rack {active.RackNumber}" : "")</span>
             @if (counts) { <span>@RaceText.OwedRule(view.Session.Options)</span> }
             <RailCount TableId="_race.Id" />
         </p>
@@ -47,7 +48,8 @@
                         @RaceText.Name(view.Session.Seats[i], _race.Names)
                         @if (RaceText.Group(view.State, i) is { } group) { <small>@group</small> }
                         @if (balls is { } n) { <small>@Math.Max(0, n) of @RaceText.RackTarget(view, i) balls</small> }
-                        @if (toPoints && view.State is { } rack) { <small>@rack.Scores[i] this rack</small> }
+                        @if (inRuns) { <small>@RaceText.Run(view.Runs[i])</small> }
+                        @if (toPoints && !inRuns && view.State is { } rack) { <small>@rack.Scores[i] this rack</small> }
                         @if (RaceText.Owes(view, i) is { } owes) { <small class="nn-sweat-race__owes">@owes</small> }
                     </span>
                     <span class="nn-sweat-race__racks">@view.Totals[i]</span>
@@ -70,7 +72,11 @@
             <p role="status">@cancelled.</p>
         }
 
-        @if (!counts && view.State is { Phase: not RackPhase.Break } state)
+        @if (inRuns && view.State is { Phase: not RackPhase.Break } table)
+        {
+            <p>@(table.CountOnTable == 1 ? "1 ball" : $"{table.CountOnTable} balls") on the table.</p>
+        }
+        @if (!counts && !inRuns && view.State is { Phase: not RackPhase.Break } state)
         {
             <h2>Still up</h2>
             <ul class="nn-sweat-race__balls">
@@ -87,7 +93,7 @@
             <p class="nn-sweat-race__handicap">@handicap</p>
         }
 
-        @if (_race.View.Racks.Where(r => r.IsComplete).ToList() is { Count: > 0 } done)
+        @if (!inRuns && _race.View.Racks.Where(r => r.IsComplete).ToList() is { Count: > 0 } done)
         {
             <h2>Racks so far</h2>
             <ol class="nn-sweat-race__racks-done">

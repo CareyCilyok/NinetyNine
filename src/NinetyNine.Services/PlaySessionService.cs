@@ -176,7 +176,14 @@ public sealed class PlaySessionService(
             return ServiceResult.Fail("SessionMovedOn", "This session is already finished.");
 
         var all = await racks.GetBySessionAsync(sessionId, ct);
-        if (!session.HasHadResult && !all.Any(r => r.IsComplete)) return await AbandonAsync(callerId, sessionId, ct);
+        if (!session.HasHadResult && !all.Any(r => r.IsComplete || IsUnderWay(r))) return await AbandonAsync(callerId, sessionId, ct);
+
+        // One long rack is the whole game, so it is closed and not thrown away.
+        if (all.FirstOrDefault(r => !r.IsComplete) is { } game && IsUnderWay(game))
+        {
+            var stopped = await RecordAsync(callerId, sessionId, game.RackId, game.Version, TableEvent.Stopped(), ct);
+            return stopped.Success ? ServiceResult.Ok() : ServiceResult.Fail(stopped.ErrorCode!, stopped.ErrorMessage!);
+        }
 
         session.Status = SessionStatus.Completed;
         session.HasHadResult = true;
@@ -259,6 +266,32 @@ public sealed class PlaySessionService(
             .ToList();
     }
 
+    /// <summary>An open rack that is a whole game, and has been played in.</summary>
+    private static bool IsUnderWay(Rack rack) =>
+        !rack.IsComplete && rack.Events.Count > 0 && RuleSet.For(rack.Discipline).IsOneLongRack;
+
+    public async Task<IReadOnlyList<RunRecord>> GetRunRecordsAsync(Guid callerId, CancellationToken ct = default)
+    {
+        var mine = (await sessions.GetForPlayerAsync(callerId, 0, RecordWindow, ct))
+            .Where(s => RuleSet.For(s.Parts[0].Discipline).IsOneLongRack).ToList();
+        var bySession = await RacksOfAsync(mine, ct);
+
+        return mine
+            .SelectMany(s => bySession[s.SessionId].Where(r => r.IsComplete).Select(r => (
+                s.Table.Size, Alone: s.Seats.Count == 1, On: r.CompletedAt!.Value,
+                Runs: SeatRuns.Of(r.Turns, SeatOf(s, callerId)))))
+            .Where(g => g.Runs.Innings > 0)
+            .GroupBy(g => (g.Size, g.Alone))
+            .Select(g =>
+            {
+                var best = g.OrderByDescending(x => x.Runs.High).ThenBy(x => x.On).First();
+                return new RunRecord(g.Key.Size, g.Key.Alone, g.Count(), best.Runs.High, best.On,
+                    (double)g.Sum(x => x.Runs.Balls) / g.Sum(x => x.Runs.Innings));
+            })
+            .OrderBy(r => r.Alone).ThenByDescending(r => r.Games)
+            .ToList();
+    }
+
     /// <summary>The seat a player is in, or -1.</summary>
     public static int SeatOf(PlaySession session, Guid playerId) =>
         session.Seats.FindIndex(s => s.Players.Any(p => p.PlayerId == playerId));
@@ -295,11 +328,11 @@ public sealed class PlaySessionService(
 
         var part = session.Parts[0];
         var score = SessionScorer.Score(session, part, all);
-        if (score.WinningSeat is { } winner)
+        if (score.WinningSeat is not null || all.LastOrDefault()?.EndReason == RackEndReason.Stopped)
         {
             session.Status = SessionStatus.Completed;
             session.HasHadResult = true;
-            session.WinningSeat = winner;
+            session.WinningSeat = score.WinningSeat;
             session.CompletedAt = all[^1].CompletedAt;
             if (!await sessions.TryUpdateAsync(session, ct)) return MovedOn();
             return ServiceResult<SessionView>.Ok(View(session, all));

@@ -1,0 +1,91 @@
+.nn-run {
+    display: flex;
+    flex-direction: column;
+    gap: var(--nn-space-2);
+}
+
+.nn-run__ask,
+.nn-run__hint {
+    margin: 0;
+    text-align: center;
+}
+
+.nn-run__ask {
+    font-weight: 600;
+    color: var(--nn-text-primary);
+}
+
+.nn-run__hint {
+    font-size: var(--nn-text-xs);
+    color: var(--nn-text-secondary);
+}
+
+.nn-run__grid {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: minmax(var(--nn-touch-target), 5.5rem);
+    gap: var(--nn-space-2);
+    align-content: center;
+    min-height: 0;
+}
+
+.nn-run__count {
+    min-width: 0;
+    padding: 0;
+    background: var(--nn-bg-secondary);
+    border: 2px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    color: var(--nn-text-primary);
+    font-family: var(--nn-font-mono);
+    font-size: 1.5rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.nn-run__count--made {
+    border-color: var(--nn-accent-gold);
+    background: var(--nn-accent-gold-muted);
+}
+
+.nn-run__count:disabled {
+    color: var(--nn-text-tertiary);
+    border-style: dashed;
+    cursor: default;
+}
+
+.nn-run__count:focus-visible {
+    outline: 3px solid var(--nn-text-primary);
+    outline-offset: 2px;
+}
+
+/* Two rows always, so the numbers stay put when the buttons change. */
+.nn-run__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 3rem;
+    gap: var(--nn-space-2);
+    min-height: calc(6rem + var(--nn-space-2));
+    align-content: end;
+}
+
+.nn-run__row .nn-play__secondary {
+    min-width: 0;
+    min-height: 0;
+    padding-inline: var(--nn-space-1);
+}
+
+.nn-run__row .nn-play__secondary:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
+.nn-run__stays {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--nn-space-1);
+    font-size: var(--nn-text-xs);
+    line-height: 1.2;
+    text-align: center;
+    color: var(--nn-text-secondary);
+}

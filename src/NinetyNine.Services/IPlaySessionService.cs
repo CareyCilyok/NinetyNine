@@ -84,8 +84,34 @@ public sealed record SessionView(
             ? [.. Score.Scores.Zip(state.Scores, (before, now) => before + now)]
             : Score.Scores;
 
+    /// <summary>Each seat's runs, in a game that is told in them.</summary>
+    public IReadOnlyList<SeatRuns> Runs =>
+        [.. Enumerable.Range(0, Session.Seats.Count).Select(seat => SeatRuns.Of(Racks.SelectMany(r => r.Turns), seat))];
+
     public bool CanUndo => Session.Status != SessionStatus.Abandoned && Racks.Any(r => r.Events.Count > 0);
 }
+
+/// <summary>One seat's runs in a game of straight pool.</summary>
+/// <param name="High">The longest run.</param>
+/// <param name="Now">The run being shot, or zero.</param>
+/// <param name="Balls">Balls made. Fouls are not taken off.</param>
+/// <param name="Innings">Turns at the table, the one being played included.</param>
+public sealed record SeatRuns(int High, int Now, int Balls, int Innings)
+{
+    public static SeatRuns Of(IEnumerable<Turn> turns, int seat)
+    {
+        var mine = turns.Where(t => t.Seat == seat).ToList();
+        return new SeatRuns(
+            mine.Select(t => t.Run).DefaultIfEmpty().Max(),
+            mine.LastOrDefault() is { IsComplete: false } open ? open.Run : 0,
+            mine.Sum(t => t.Run), mine.Count);
+    }
+}
+
+/// <summary>A player's straight pool on one size of table, alone or against people.</summary>
+/// <param name="HighRunOn">When the longest run was shot.</param>
+public sealed record RunRecord(
+    TableSize Size, bool Alone, int Games, int HighRun, DateTime HighRunOn, double BallsPerInning);
 
 /// <summary>A player's results at one game, on one size of table, against one kind of opponent.</summary>
 /// <param name="RunOuts">Racks the player won in their first turn after the break, or straight from it.</param>
@@ -142,7 +168,8 @@ public interface IPlaySessionService
         Guid callerId, Guid sessionId, string? note, CancellationToken ct = default);
 
     /// <summary>
-    /// Ends an open-ended session, keeping its finished racks. Nobody wins.
+    /// Ends an open-ended session, keeping its finished racks, or the score as
+    /// it stands in a game that is one long rack. Nobody wins.
     /// A session with no finished rack is deleted instead.
     /// </summary>
     Task<ServiceResult> FinishAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
@@ -158,4 +185,7 @@ public interface IPlaySessionService
 
     /// <summary>The caller's finished racks, never mixing table sizes.</summary>
     Task<IReadOnlyList<RackRecord>> GetRecordsAsync(Guid callerId, CancellationToken ct = default);
+
+    /// <summary>The caller's finished straight pool, never mixing table sizes or practice with games.</summary>
+    Task<IReadOnlyList<RunRecord>> GetRunRecordsAsync(Guid callerId, CancellationToken ct = default);
 }

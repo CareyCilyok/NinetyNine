@@ -94,7 +94,7 @@ Sizes are relative: S is a few files, M one vertical slice, L several slices.
 | 2 | Race screen: 9-ball, 10-ball, 8-ball, against a person or the ghost. History, resume, statistics by size. | L |
 | 3 | Attempts screen and drill catalog: adaptive drills, wagon wheel, grid target. Runout ladder on the race screen. | M |
 | 4 | Count screen: One Pocket, 9-Ball Banks, full-rack banks, American Rotation. | L |
-| 5 | Straight pool and 61. Fargo practice game, 10-ball by balls, Equal Offense and run drills. | M |
+| 5 | Straight pool (**done**: games, high runs and solo practice) and 61. Fargo practice game, 10-ball by balls, Equal Offense and run drills. | M |
 | 6 | Balls made on the break in 99, `RackProjection` fix, ghost racks won, break statistics. | M |
 | 7 | Draw and follow matrix, Exam I as one sitting, placement challenge if its layouts are cleared. | M |
 

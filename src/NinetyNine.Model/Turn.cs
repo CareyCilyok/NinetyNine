@@ -61,6 +61,9 @@ public enum TurnEndReason
 
     /// <summary>Cut short because the balls were racked again.</summary>
     Stalemate = 12,
+
+    /// <summary>Cut short because the players stopped.</summary>
+    Stopped = 13,
 }
 
 /// <summary>
@@ -128,6 +131,12 @@ public sealed class Turn
     /// </summary>
     public int Points { get; set; }
 
+    /// <summary>
+    /// Straight pool: balls in a row this turn. Unlike <see cref="Points"/> a
+    /// foul takes nothing off it, so it is what a high run is read from.
+    /// </summary>
+    public int Run { get; set; }
+
     /// <summary>Bonus for pocketing on the break, where the discipline awards one.</summary>
     public int BreakBonus { get; set; }
 
@@ -176,6 +185,7 @@ public sealed class Turn
         if (TurnNumber < 1) return false;
         if (Seat < 0) return false;
         if (BreakBonus < 0) return false;
+        if (Run < 0) return false;
         if (Fouls < 0) return false;
         if (BreakBonus > 0 && !IsBreak) return false;
         if (BallsPocketed.Any(b => b < 1)) return false;

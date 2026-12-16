@@ -591,6 +591,54 @@ public class RackEngineTests
         state.SeatToAct.Should().Be(1);
     }
 
+    [Fact]
+    public void StraightPool_ARunIsBallsInARow_AndAFoulTakesNothingOffIt()
+    {
+        var setup = Setup(GameDiscipline.StraightPool);
+        var state = Play(setup, BreakCount(0), PocketedCount(14), PocketedCount(3), Fouled(), Missed(), PocketedCount(2));
+
+        state.Scores.Should().Equal(0, 18);
+        state.Turns.Where(t => t.Seat == 1).Select(t => t.Run).Should().Equal(17, 2);
+        state.Turns.Where(t => t.Seat == 1).Select(t => t.Points).Should().Equal(16, 2);
+    }
+
+    [Theory]
+    [InlineData(14, 15)]    // fourteen around the last ball
+    [InlineData(15, 15)]    // the last two fell together, so all fifteen
+    [InlineData(13, 2)]
+    public void StraightPool_RacksAgain_WhenOneBallOrNoneIsLeft(int made, int up) =>
+        Play(Setup(GameDiscipline.StraightPool), BreakCount(0), PocketedCount(made)).CountOnTable.Should().Be(up);
+
+    [Fact]
+    public void StraightPool_Alone_AMissStartsTheNextInning()
+    {
+        var setup = Setup(GameDiscipline.StraightPool) with { Seats = 1 };
+        var state = Play(setup, BreakCount(5), Missed(), PocketedCount(8), Missed(), Rerack(), BreakCount(1));
+
+        state.SeatToAct.Should().Be(0);
+        state.Turns.Select(t => t.Run).Should().Equal(5, 8, 1);
+        state.CountOnTable.Should().Be(14);
+    }
+
+    [Fact]
+    public void Stopping_KeepsAStraightPoolScore_WithNoWinner_AndIsRefusedElsewhere()
+    {
+        var setup = Setup(GameDiscipline.StraightPool);
+        var rack = new Rack { RackNumber = 1 };
+        foreach (var e in new[] { BreakCount(0), PocketedCount(9), Stopped() })
+            RackEngine.Record(rack, setup, e).Problem.Should().BeNull();
+
+        rack.IsComplete.Should().BeTrue();
+        rack.ValidateRack().Should().BeTrue();
+        rack.WinningSeat.Should().BeNull();
+        rack.EndReason.Should().Be(RackEndReason.Stopped);
+        rack.SeatScores.Should().Equal(0, 9);
+
+        RackEngine.Undo(rack, setup).State.SeatToAct.Should().Be(1);
+        rack.IsComplete.Should().BeFalse();
+        Refused("NotSupported", Setup(GameDiscipline.NineBall), BreakShot(), Stopped());
+    }
+
     // ── Rotation (61) ────────────────────────────────────────────────────────
 
     [Fact]

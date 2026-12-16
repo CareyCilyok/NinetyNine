@@ -136,7 +136,7 @@ public class RaceTextTests
     {
         const GameDiscipline game = GameDiscipline.AmericanRotation;
         RaceText.PlaysToPoints(game).Should().BeTrue();
-        RaceText.Games.Where(RaceText.PlaysToPoints).Should().Equal(game);
+        RaceText.Games.Where(RaceText.PlaysToPoints).Should().Equal(GameDiscipline.StraightPool, game);
         RaceText.Worth(game, [1, 10, 11, 15]).Should().Be(6);
         RuleSet.For(game).RackValue.Should().Be(20);
         RaceText.UsualRace(game).Should().Be(50);
@@ -149,6 +149,32 @@ public class RaceTextTests
         RaceText.Choice(TableChoice.Play, "Bob", 3).Should().Be("Take the shot, and the 3 points");
         RaceText.Choice(TableChoice.PassBack, "Bob", 1).Should().Be("Make Bob shoot, and give up the 1 point");
         RaceText.Choice(TableChoice.PassBack, "Bob").Should().Be("Make Bob shoot");
+    }
+
+    [Fact]
+    public void StraightPool_IsSaidInRuns()
+    {
+        const GameDiscipline game = GameDiscipline.StraightPool;
+        RaceText.IsRuns(game).Should().BeTrue();
+        RaceText.Games.Where(RaceText.IsRuns).Should().Equal(game);
+        RaceText.CountsBalls(game).Should().BeFalse("nobody owes balls here");
+        RaceText.UsualRace(game).Should().Be(100);
+
+        var session = Ahead(0, 0, 100, 75).Session;
+        session.Format = SessionFormat.Race;
+        session.Parts = [new SessionPart { Discipline = game }];
+        RaceText.Race(session).Should().Be("Game 100–75");
+        session.Seats[1] = session.Seats[1] with { Target = 100 };
+        RaceText.Race(session).Should().Be("Game to 100");
+        session.Seats.RemoveAt(1);
+        RaceText.Race(session).Should().Be("Practice");
+
+        RaceText.Run(new SeatRuns(23, 12, 43, 5)).Should().Be("on 12 · high run 23");
+        RaceText.Run(new SeatRuns(23, 0, 43, 5)).Should().Be("high run 23");
+        RaceText.Innings(new SeatRuns(1, 0, 1, 1)).Should().Be("1 ball in 1 inning");
+        RaceText.Innings(new SeatRuns(23, 0, 43, 5)).Should().Be("43 balls in 5 innings");
+        RaceText.Score([62, 45]).Should().Be("62–45");
+        RaceText.Score([62, -3]).Should().Be("62 to -3");
     }
 
     [Fact]

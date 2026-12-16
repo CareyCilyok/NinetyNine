@@ -39,6 +39,9 @@ public enum RackEndReason
 
     /// <summary>9-ball and 10-ball: a ball the winner had been spotted went down.</summary>
     SpotBall = 8,
+
+    /// <summary>The players stopped before anybody won.</summary>
+    Stopped = 9,
 }
 
 /// <summary>What the engine needs to know before the first shot of a rack.</summary>

@@ -178,6 +178,9 @@ public sealed class RailPlaySessionService(IPlaySessionService inner, Rail rail)
     public Task<ServiceResult> AbandonAsync(Guid callerId, Guid sessionId, CancellationToken ct = default) =>
         EndAsync(callerId, sessionId, () => inner.AbandonAsync(callerId, sessionId, ct), ct);
 
+    public Task<IReadOnlyList<RunRecord>> GetRunRecordsAsync(Guid callerId, CancellationToken ct = default) =>
+        inner.GetRunRecordsAsync(callerId, ct);
+
     public Task<IReadOnlyList<PlaySession>> ListInProgressAsync(Guid callerId, CancellationToken ct = default) =>
         inner.ListInProgressAsync(callerId, ct);
 
