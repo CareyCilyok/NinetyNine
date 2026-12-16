@@ -121,11 +121,8 @@ public class SharedComponentTests : BunitContext
             .Add(x => x.Value, TableSize.SevenFoot));
 
         var options = cut.FindAll("[role='radio']");
-        options.Should().HaveCount(5,
-            "picker must render 6ft, 7ft, 8ft, 9ft and 10ft — every TableSize but Unknown");
-
-        options.Select(o => o.TextContent.Trim()).Should().ContainInOrder(
-            "6 ft", "7 ft", "8 ft", "9 ft", "10 ft");
+        options.Select(o => o.TextContent.Trim()).Should().Equal(
+            "6 ft", "7 ft", "8 ft", "Pro 8", "9 ft", "10 ft", "12 ft", "Other");
     }
 
     [Fact]

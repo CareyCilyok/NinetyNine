@@ -51,7 +51,7 @@
                         <span class="nn-details-page__sep" aria-hidden="true">&middot;</span>
                     }
                     <span class="nn-details-page__table-size">
-                        @TableSizeLabel(_game.TableSize)
+                        @TableSizes.Label(_game.TableSize)
                     </span>
                     <span class="nn-details-page__sep" aria-hidden="true">&middot;</span>
                     <time class="nn-details-page__when"
@@ -209,16 +209,6 @@
     }
 
     // ── Display helpers ───────────────────────────────────────────────
-
-    private static string TableSizeLabel(TableSize size) => size switch
-    {
-        TableSize.SixFoot   => "6 ft",
-        TableSize.SevenFoot => "7 ft",
-        TableSize.EightFoot => "8 ft",
-        TableSize.NineFoot  => "9 ft",
-        TableSize.TenFoot   => "10 ft",
-        _                   => size.ToString()
-    };
 
     private static string StatusLabel(GameState state) => state switch
     {

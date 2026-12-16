@@ -89,7 +89,7 @@
                                 @(_venueNames.TryGetValue(game.VenueId, out var vn) ? vn : "\u2014")
                             </td>
                             <td class="nn-list-page__cell-table">
-                                @TableSizeLabel(game.TableSize)
+                                @TableSizes.Label(game.TableSize)
                             </td>
                             <td class="nn-list-page__cell-score font-monospace">
                                 @game.TotalScore / 99
@@ -136,7 +136,7 @@
                         @(_venueNames.TryGetValue(game.VenueId, out var vn) ? vn : "Unknown venue")
                     </div>
                     <div class="nn-list-page__card-meta">
-                        <span>@TableSizeLabel(game.TableSize)</span>
+                        <span>@TableSizes.Label(game.TableSize)</span>
                         <span class="font-monospace nn-list-page__card-score">
                             @game.TotalScore / 99
                         </span>
@@ -219,16 +219,6 @@
              : diff.TotalDays < 365         ? $"{(int)(diff.TotalDays / 30)} months ago"
              : $"{(int)(diff.TotalDays / 365)} years ago";
     }
-
-    private static string TableSizeLabel(TableSize size) => size switch
-    {
-        TableSize.SixFoot   => "6 ft",
-        TableSize.SevenFoot => "7 ft",
-        TableSize.EightFoot => "8 ft",
-        TableSize.NineFoot  => "9 ft",
-        TableSize.TenFoot   => "10 ft",
-        _                   => "\u2014"
-    };
 
     private static string StatusLabel(GameState state) => state switch
     {

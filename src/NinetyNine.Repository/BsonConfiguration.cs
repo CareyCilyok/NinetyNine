@@ -42,7 +42,12 @@ public static class BsonConfiguration
         var conventionPack = new ConventionPack
         {
             new CamelCaseElementNameConvention(),
-            new EnumRepresentationConvention(BsonType.String)
+            new EnumRepresentationConvention(BsonType.String),
+
+            // A document written by a newer build must still load on an older
+            // one. Without this, adding one field to Frame and rolling back
+            // makes every game saved in between unreadable.
+            new IgnoreExtraElementsConvention(true),
         };
         ConventionRegistry.Register("NinetyNineConventions", conventionPack, _ => true);
 

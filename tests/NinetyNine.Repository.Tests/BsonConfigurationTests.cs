@@ -97,6 +97,36 @@ public class BsonConfigurationTests(MongoFixture fixture)
     }
 
     [Fact]
+    public async Task Game_WithUnknownFields_StillLoads()
+    {
+        // A newer build adds a field, saves games, and is rolled back. The
+        // older build must still read them.
+        var games = _db.GetCollection<Game>("games");
+        var game = new Game
+        {
+            PlayerId = Guid.NewGuid(),
+            VenueId = Guid.NewGuid(),
+            TableSize = TableSize.ProEight,
+        };
+        game.InitializeFrames();
+        await games.InsertOneAsync(game);
+
+        var raw = _db.GetCollection<BsonDocument>("games");
+        await raw.UpdateOneAsync(
+            new BsonDocument("_id", game.GameId.ToString()),
+            new BsonDocument("$set", new BsonDocument
+            {
+                ["someFutureField"] = 1,
+                ["frames.0.someFutureField"] = 2,
+            }));
+
+        var back = await games.Find(g => g.GameId == game.GameId).FirstAsync();
+
+        back.Frames.Should().HaveCount(9);
+        back.TableSize.Should().Be(TableSize.ProEight);
+    }
+
+    [Fact]
     public async Task Game_ComputedProperties_NotStoredInDocument()
     {
         var collection = _db.GetCollection<Game>("games");

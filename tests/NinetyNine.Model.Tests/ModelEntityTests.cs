@@ -177,4 +177,13 @@ public class ModelEntityTests
         TableSize.NineFoot.Should().Be((TableSize)9);
         TableSize.TenFoot.Should().Be((TableSize)10);
     }
+
+    [Fact]
+    public void TableSizes_All_OffersEverySizeButUnknown_EachWithItsOwnLabel()
+    {
+        TableSizes.All.Should().BeEquivalentTo(
+            Enum.GetValues<TableSize>().Where(s => s != TableSize.Unknown));
+        TableSizes.All.Select(TableSizes.Label).Should().OnlyHaveUniqueItems()
+            .And.NotContain("Unknown");
+    }
 }

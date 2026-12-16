@@ -10,31 +10,6 @@ public enum GameState
 }
 
 /// <summary>
-/// Billiard table size in feet. Backing values are the literal footage, so
-/// members can be added without renumbering and without migrating stored
-/// documents.
-/// </summary>
-public enum TableSize
-{
-    Unknown = 0,
-    SixFoot = 6,
-    SevenFoot = 7,
-
-    /// <summary>
-    /// 8-foot table. The most common size in North American homes and bars,
-    /// and the standard for several amateur leagues — it was missing from
-    /// this enum entirely, so those games could only be recorded as the
-    /// wrong size or as Unknown. Declared between 7 and 9 so the pickers,
-    /// which enumerate the enum in declaration order, list it in ascending
-    /// footage.
-    /// </summary>
-    EightFoot = 8,
-
-    NineFoot = 9,
-    TenFoot = 10
-}
-
-/// <summary>
 /// Aggregate root for a single-player NinetyNine game.
 /// A game consists of exactly 9 frames; maximum total score is 99.
 /// All game behavior methods enforce invariants and throw on violations.

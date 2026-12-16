@@ -62,7 +62,7 @@ else
                 </h1>
                 <p class="nn-play__meta">
                     @if (_game.IsEfrenVariant) { <span class="nn-play__efren">Efren</span> }
-                    @(_venueName ?? "Practice") &middot; @TableSizeLabel(_game.TableSize)
+                    @(_venueName ?? "Practice") &middot; @TableSizes.Label(_game.TableSize)
                 </p>
             </div>
 
@@ -753,14 +753,4 @@ else
         _toastCts?.Cancel();
         _toastCts?.Dispose();
     }
-
-    private static string TableSizeLabel(TableSize size) => size switch
-    {
-        TableSize.SixFoot   => "6 ft",
-        TableSize.SevenFoot => "7 ft",
-        TableSize.EightFoot => "8 ft",
-        TableSize.NineFoot  => "9 ft",
-        TableSize.TenFoot   => "10 ft",
-        _                   => "table"
-    };
 }

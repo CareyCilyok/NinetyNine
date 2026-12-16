@@ -15,7 +15,7 @@
                 tabindex="@(isSelected ? 0 : -1)"
                 @onclick="() => OnChange(s)"
                 @onkeydown="e => OnKeyDown(e, index)">
-            @Label(s)
+            @TableSizes.Label(s)
         </button>
     }
 </div>
@@ -24,8 +24,7 @@
     [Parameter] public TableSize Value { get; set; } = TableSize.SevenFoot;
     [Parameter] public EventCallback<TableSize> ValueChanged { get; set; }
 
-    private static readonly TableSize[] _sizes =
-        Enum.GetValues<TableSize>().Where(s => s != TableSize.Unknown).ToArray();
+    private static readonly TableSize[] _sizes = [.. TableSizes.All];
 
     private async Task OnChange(TableSize s)
     {
@@ -61,14 +60,4 @@
             await ValueChanged.InvokeAsync(_sizes[nextIndex]);
         }
     }
-
-    private static string Label(TableSize s) => s switch
-    {
-        TableSize.SixFoot => "6 ft",
-        TableSize.SevenFoot => "7 ft",
-        TableSize.EightFoot => "8 ft",
-        TableSize.NineFoot => "9 ft",
-        TableSize.TenFoot => "10 ft",
-        _ => s.ToString()
-    };
 }
