@@ -1,0 +1,56 @@
+@page "/credits"
+
+<PageTitle>Sources and credits &mdash; NinetyNine</PageTitle>
+
+@* Public on purpose: people credited here should be able to see it without an account. *@
+<div class="nn-page nn-credits">
+    <div class="nn-credits__inner">
+        <h1 class="nn-credits__title">Sources and credits</h1>
+        <p class="nn-credits__lead">
+            NinetyNine builds on other people&rsquo;s games, rules, drills, pictures and code. This page
+            lists them. Rules and drills are described in our own words, so use the links for the
+            originals. A listing here does not mean its author endorses this app.
+        </p>
+
+        <nav class="nn-credits__jump" aria-label="On this page">
+            <ul>
+                @foreach (var group in Credits.Groups)
+                {
+                    <li><a href="credits#@group.Id">@group.Title</a></li>
+                }
+            </ul>
+        </nav>
+
+        @foreach (var group in Credits.Groups)
+        {
+            <section class="nn-credits__group" id="@group.Id" aria-labelledby="@($"{group.Id}-title")">
+                <h2 id="@($"{group.Id}-title")">@group.Title</h2>
+                <p>@group.Intro</p>
+                <ul class="nn-credits__list">
+                    @foreach (var credit in group.Credits)
+                    {
+                        <li>
+                            @if (credit.Url is { } url)
+                            {
+                                <a class="nn-credits__name" href="@url" rel="noopener noreferrer">@credit.Title</a>
+                            }
+                            else
+                            {
+                                <span class="nn-credits__name">@credit.Title</span>
+                            }
+                            <span class="nn-credits__by">@credit.By</span>
+                            <span class="nn-credits__use">
+                                @credit.UsedFor@(credit.License is { } license ? $". License: {license}" : "")
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <p class="nn-credits__foot">
+            Is something missing or wrong? Use Feedback once you are signed in. If your work is listed
+            here and you would like that changed, please say so.
+        </p>
+    </div>
+</div>
