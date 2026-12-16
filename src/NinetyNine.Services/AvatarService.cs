@@ -117,6 +117,16 @@ public sealed class AvatarService(
         return ServiceResult<AvatarRef>.Ok(avatarRef);
     }
 
+    /// <summary>
+    /// A smaller copy of a stored avatar, or null when it cannot be read. Only
+    /// for images this class stored: those are its own output.
+    /// </summary>
+    public static (byte[] Bytes, string ContentType)? Shrink(byte[] stored, int maxSidePx)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        return Process(stored, maxSidePx) is { Success: true, Value: { } image } ? (image.Encoded, image.ContentType) : null;
+    }
+
     // ── Image pipeline ────────────────────────────────────────────────────────
 
     internal sealed record ProcessedImage(

@@ -47,6 +47,7 @@
         {
             <section @key="card.PlayerId" class="@CardClass(card)" aria-label="@card.Name">
                 <div class="nn-sweat__line">
+                    <PlayerAvatar PlayerId="card.PlayerId" Name="@card.Name" SizePx="40" />
                     <h2>@card.Name</h2>
                     @if (card.Game.IsEfrenVariant) { <span class="nn-sweat__efren">Efren</span> }
                     <span class="nn-sweat__thru">@SweatText.Thru(card.Game)</span>

@@ -478,6 +478,7 @@ async function main() {
   await drillChecks(cdp);
   await runoutChecks(cdp);
   await examChecks(cdp);
+  await avatarChecks(cdp);
   await raceSweatChecks(cdp);
   ws.close();
 }
@@ -986,6 +987,59 @@ async function examChecks(page) {
   await page.eval(`(() => { const i = document.querySelector('#drill-total'); i.value = '37'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await click("Save");
   check("exams on paper: a total is kept", await sees(/Last\s+37/), await main());
+}
+
+/** Pictures: upload one, see it wherever the player is named, at a size that fits, then take it away. */
+async function avatarChecks(page) {
+  const upload = async () => {
+    await page.goto(`${BASE}/players/me/edit`);
+    const path = await page.eval("location.pathname");
+    await page.waitFor(() => page.eval(`!!document.querySelector('input[type=file][name=file]')`), 10000);
+    await page.eval(`(async () => {
+      const c = document.createElement('canvas'); c.width = c.height = 600;
+      const g = c.getContext('2d'); g.fillStyle = '#c0392b'; g.fillRect(0, 0, 600, 600); g.fillStyle = '#f1c40f'; g.fillRect(150, 150, 300, 300);
+      const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+      const files = new DataTransfer(); files.items.add(new File([blob], 'me.png', { type: 'image/png' }));
+      const input = document.querySelector('input[type=file][name=file]'); input.files = files.files;
+      input.form.requestSubmit ? input.form.requestSubmit() : input.form.submit();
+    })()`);
+    await page.waitFor(() => page.eval(`/avatar=updated/.test(location.search)`), 10000);
+    return path;
+  };
+  const pictures = (scope) => page.eval(`[...document.querySelectorAll('${scope} .nn-avatar__img')].map(i => [i.naturalWidth, i.getBoundingClientRect().width, i.currentSrc])`);
+
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.goto(`${BASE}/players/me/edit`);
+  if (await page.eval(`!!document.querySelector('form[action$="avatars/remove"]')`)) {
+    console.log("  SKIP  avatar: this player has a picture already, and the check would replace it");
+    return;
+  }
+  await upload();
+  await page.goto(`${BASE}/`);
+  await page.waitFor(async () => (await pictures(".nn-mine__me"))[0]?.[0] > 0, 10000);
+  const [mine] = await pictures(".nn-mine__me");
+  check("avatar: my picture is at the top of my home page, at a size that fits",
+        mine?.[0] === 256 && mine?.[1] > 60 && mine?.[1] < 80, JSON.stringify(mine));
+  check("avatar: the sidebar shows a new picture without signing in again",
+        await page.waitFor(async () => (await page.eval(`document.querySelector('.nn-user__trigger .nn-avatar__img')?.naturalWidth`)) === 128, 8000));
+
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const friend = await secondBrowser();
+  await friend.goto(`${BASE}/mock/signin-as?displayName=${FRIEND}&returnUrl=/friends`);
+  check("avatar: a friend sees it in their list",
+        await friend.waitFor(() => friend.eval(`[...document.querySelectorAll('.nn-avatar__img')].some(i => i.naturalWidth > 0)`), 10000));
+  check("avatar: people without a picture get their initials",
+        await friend.eval(`[...document.querySelectorAll('main .nn-avatar')].some(a => !a.querySelector('img') && a.querySelector('text')?.textContent.trim().length > 0)`));
+  const src = mine[2].replace(/&s=\d+/, "");
+  const sizes = await page.eval(`(async () => { const n = async s => (await (await fetch('${src}&s=' + s)).blob()).size; return [await n(64), await n(256), await n(9999)]; })()`);
+  check("avatar: small ones are small, and an odd size gets the stored one", sizes[0] < sizes[1] && sizes[1] < sizes[2], JSON.stringify(sizes));
+
+  await page.goto(`${BASE}/players/me/edit`);
+  await page.eval(`document.querySelector('form[action$="avatars/remove"]').requestSubmit()`);
+  await page.waitFor(() => page.eval(`/avatar=removed/.test(location.search)`), 10000);
+  await page.goto(`${BASE}/`);
+  check("avatar: taking it away brings the initials back at once",
+        await page.eval(`!document.querySelector('.nn-mine__me .nn-avatar__img') && !!document.querySelector('.nn-mine__me svg')`));
 }
 
 /** A friend sweats a race against the ghost. */

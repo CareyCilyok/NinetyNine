@@ -53,6 +53,7 @@
 }
 
 .nn-races__who {
+    flex: 1;
     overflow-wrap: anywhere;
 }
 

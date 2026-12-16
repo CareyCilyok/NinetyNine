@@ -99,6 +99,10 @@ else
                     var seat = i;
                     var up = !over && _view.State!.SeatToAct == seat;
                     <li class="@(up ? "nn-race__side nn-race__side--up" : "nn-race__side")" aria-current="@(up ? "true" : null)">
+                        @foreach (var person in _view.Session.Seats[seat].Players)
+                        {
+                            <PlayerAvatar PlayerId="person.PlayerId" Name="@NameOf(seat)" SizePx="28" />
+                        }
                         <span class="nn-race__name">@NameOf(seat)</span>
                         @if (CountsBalls && !over)
                         {

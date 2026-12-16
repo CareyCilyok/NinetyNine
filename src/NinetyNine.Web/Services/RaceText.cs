@@ -26,6 +26,11 @@ public static class RaceText
         : string.Join(" & ", seat.Players.Select(p =>
             p.PlayerId is { } id ? accounts.GetValueOrDefault(id, "Player") : p.GuestName));
 
+    /// <summary>Everyone playing, with their account if they have one. The ghost is nobody's picture.</summary>
+    public static IEnumerable<(Guid? Id, string Name)> People(PlaySession session, IReadOnlyDictionary<Guid, string> accounts) =>
+        session.Seats.SelectMany(s => s.Players).Select(p =>
+            (p.PlayerId, p.PlayerId is { } id ? accounts.GetValueOrDefault(id, "Player") : p.GuestName ?? ""));
+
     /// <summary>What a choice is called. <paramref name="waiting"/> points go to whoever shoots next.</summary>
     public static string Choice(TableChoice choice, string other, int waiting = 0) => choice switch
     {

@@ -49,6 +49,7 @@
                         var name = _playerNames.GetValueOrDefault(playerId, "—");
                         var statValue = ScoreboardValueFor(playerId);
                         <div class="nn-match-detail-page__player-score">
+                            <PlayerAvatar PlayerId="playerId" Name="@name" SizePx="56" />
                             <span class="nn-match-detail-page__player-name">@name</span>
                             <span class="nn-match-detail-page__player-wins">@statValue</span>
                         </div>

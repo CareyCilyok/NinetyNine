@@ -34,6 +34,7 @@
                     aria-expanded="@(expanded ? "true" : "false")"
                     aria-label="@HeadLabel(row, isShooter)"
                     @onclick="() => OnRowSelected.InvokeAsync(gameId)">
+                <PlayerAvatar PlayerId="row.Game.PlayerId" Name="@row.Name" SizePx="24" />
                 <span class="nn-board__name">@row.Name</span>
                 @if (row.Game.IsEfrenVariant) { <span class="nn-board__efren" aria-hidden="true">E</span> }
                 @if (isShooter) { <span class="nn-board__tag" aria-hidden="true">up</span> }

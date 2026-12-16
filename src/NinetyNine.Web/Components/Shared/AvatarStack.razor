@@ -1,0 +1,12 @@
+@* The pictures of everyone at one table, overlapping. *@
+<span class="nn-avatar-stack">
+    @foreach (var (id, name) in Players)
+    {
+        <PlayerAvatar PlayerId="id" Name="@name" SizePx="@SizePx" />
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<(Guid? Id, string Name)> Players { get; set; } = [];
+    [Parameter] public int SizePx { get; set; } = 32;
+}

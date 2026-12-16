@@ -18,7 +18,7 @@
     <Authorized Context="authContext">
         @{
             var displayName = authContext.User.Identity?.Name ?? "Player";
-            var avatarUrl = authContext.User.FindFirst(ClaimNames.AvatarUrl)?.Value;
+            Guid? playerId = Guid.TryParse(authContext.User.FindFirst(ClaimNames.PlayerId)?.Value, out var id) ? id : null;
         }
 
         @if (_dropdownOpen)
@@ -99,9 +99,7 @@
                     @onclick="Toggle"
                     @onclick:stopPropagation="true">
 
-                <AvatarImage AvatarUrl="@avatarUrl"
-                             DisplayName="@displayName"
-                             SizePx="40" />
+                <PlayerAvatar PlayerId="playerId" Name="@displayName" SizePx="40" />
 
                 <span class="nn-user__name">@displayName</span>
 

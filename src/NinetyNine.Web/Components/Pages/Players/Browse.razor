@@ -43,6 +43,7 @@
                     <li class="nn-browse-players-page__row">
                         <a class="nn-browse-players-page__link"
                            href="/players/@p.PlayerId">
+                            <PlayerAvatar PlayerId="p.PlayerId" Name="@p.DisplayName" SizePx="32" />
                             <span class="nn-browse-players-page__name">@p.DisplayName</span>
                             @if (p.FargoRating is int fr)
                             {

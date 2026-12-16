@@ -98,6 +98,7 @@
 .nn-mine__list a {
     display: inline-flex;
     align-items: center;
+    gap: var(--nn-space-2);
     min-height: var(--nn-touch-target);
     overflow-wrap: anywhere;
 }
@@ -126,4 +127,23 @@
 
 .nn-mine__list--messages .nn-mine__when {
     margin-left: var(--nn-space-3);
+}
+
+.nn-mine__me {
+    display: flex;
+    align-items: center;
+    gap: var(--nn-space-4);
+    min-width: 0;
+}
+
+.nn-mine__said {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--nn-space-2);
+    padding-bottom: var(--nn-space-3);
+}
+
+.nn-mine__list--messages .nn-mine__said p {
+    margin: 0;
+    padding-top: 0.25rem;
 }

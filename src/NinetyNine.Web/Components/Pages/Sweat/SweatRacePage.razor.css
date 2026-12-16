@@ -103,3 +103,7 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
+
+.nn-sweat-race__name {
+    flex: 1;
+}

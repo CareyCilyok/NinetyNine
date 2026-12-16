@@ -1,0 +1,8 @@
+.nn-avatar-stack {
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.nn-avatar-stack ::deep .nn-avatar + .nn-avatar {
+    margin-left: -0.6rem;
+}

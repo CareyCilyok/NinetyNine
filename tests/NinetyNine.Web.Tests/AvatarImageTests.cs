@@ -18,8 +18,29 @@ public class AvatarImageTests : BunitContext
 
         var img = cut.Find("img");
         img.Should().NotBeNull();
-        img.GetAttribute("src").Should().Be("/api/avatars/some-id");
-        img.GetAttribute("alt").Should().Contain("Alice");
+        img.GetAttribute("src").Should().Be("/api/avatars/some-id?s=128", "twice 48, rounded up to a size we serve");
+        img.GetAttribute("alt").Should().BeEmpty("a picture that fails must leave the initials, not its alt text");
+        cut.Find(".nn-avatar").GetAttribute("aria-label").Should().Contain("Alice");
+        cut.Find("svg").Should().NotBeNull("the initials are always underneath");
+    }
+
+    [Theory]
+    [InlineData(24, 64)]
+    [InlineData(32, 64)]
+    [InlineData(40, 128)]
+    [InlineData(72, 256)]
+    [InlineData(160, 512)]
+    public void AvatarImage_AsksForASizeThatFits(int shown, int served) =>
+        Render<AvatarImage>(p => p.Add(x => x.AvatarUrl, "/api/avatars/x?v=1").Add(x => x.SizePx, shown))
+            .Find("img").GetAttribute("src").Should().Be($"/api/avatars/x?v=1&s={served}");
+
+    [Fact]
+    public void AvatarImage_BesideAName_IsNotReadOutTwice()
+    {
+        var avatar = Render<AvatarImage>(p => p.Add(x => x.DisplayName, "Alice").Add(x => x.Decorative, true)).Find(".nn-avatar");
+        avatar.GetAttribute("aria-hidden").Should().Be("true");
+        avatar.HasAttribute("role").Should().BeFalse();
+        avatar.HasAttribute("aria-label").Should().BeFalse();
     }
 
     [Fact]

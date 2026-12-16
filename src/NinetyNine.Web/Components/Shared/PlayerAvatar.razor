@@ -1,0 +1,36 @@
+@using Microsoft.Extensions.Caching.Memory
+@using NinetyNine.Web.Auth
+@inject IPlayerRepository PlayerRepository
+@inject IMemoryCache Cache
+
+@* A player's picture, from their id. Use this anywhere a person is named. It
+   sits next to their name, so a screen reader is not told twice. Guests and
+   the ghost have no account and get their initials. Whether this viewer may
+   see the picture is the endpoint's decision, not this component's. *@
+<AvatarImage AvatarUrl="@_url" DisplayName="@Name" SizePx="@SizePx" Decorative />
+
+@code {
+    [Parameter, EditorRequired] public Guid? PlayerId { get; set; }
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public int SizePx { get; set; } = 32;
+
+    private Guid? _loaded;
+    private string? _url;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loaded == PlayerId) return;
+        _loaded = PlayerId;
+        _url = PlayerId is { } id ? await UrlAsync(id) : null;
+    }
+
+    // Lists name the same people over and over. The key changes with the
+    // picture, so a new one shows at once; an upload also clears this.
+    private Task<string?> UrlAsync(Guid id) => Cache.GetOrCreateAsync(AvatarEndpoint.CacheKey(id), async entry =>
+    {
+        entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+        return (await PlayerRepository.GetByIdAsync(id)) is { RetiredAt: null, Avatar.StorageKey: { Length: > 0 } key }
+            ? $"/api/avatars/{id}?v={Uri.EscapeDataString(key)}"
+            : null;
+    });
+}

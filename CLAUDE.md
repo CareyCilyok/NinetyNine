@@ -412,6 +412,14 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 - A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
 - The shooter sees "2 on the rail" and nothing else. No pop-ups and no messages during play.
 
+### Pictures of people
+
+Use `Shared/PlayerAvatar` (from a player id) wherever a person is named, or `AvatarStack` for a table of
+them, at the size the spot needs: 24 to 32 in lists and scoring, 40 on cards, 72 at the top of a page.
+It is decorative, because the name is beside it. `AvatarImage` draws the initials underneath always, so a
+missing or hidden picture needs no script. Pictures are served at 64, 128, 256 or as stored (`?s=`); the
+endpoint decides who may see one and checks that before any cache.
+
 ### Community message boards
 
 Members post and read on the community's page (`Shared/CommunityBoard.razor`); new messages show on

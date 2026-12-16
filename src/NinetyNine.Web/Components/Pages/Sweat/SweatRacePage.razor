@@ -39,6 +39,10 @@
                 var up = view.State?.SeatToAct == i;
                 var balls = counts && view.State is { } s ? s.Scores[i] : (int?)null;
                 <li class="@(up ? "nn-sweat-race__side nn-sweat-race__side--up" : "nn-sweat-race__side")">
+                    @foreach (var person in view.Session.Seats[i].Players)
+                    {
+                        <PlayerAvatar PlayerId="person.PlayerId" Name="@(person.GuestName ?? RaceText.Name(view.Session.Seats[i], _race.Names))" SizePx="40" />
+                    }
                     <span class="nn-sweat-race__name">
                         @RaceText.Name(view.Session.Seats[i], _race.Names)
                         @if (RaceText.Group(view.State, i) is { } group) { <small>@group</small> }

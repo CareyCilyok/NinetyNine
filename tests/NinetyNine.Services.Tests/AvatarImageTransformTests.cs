@@ -95,4 +95,22 @@ public class AvatarImageTransformTests
         if (c == SKColors.Yellow) return "Y";
         return c.ToString();
     }
+
+    [Theory]
+    [InlineData(512, 512, 64, 64, 64)]
+    [InlineData(512, 256, 128, 128, 64)]
+    [InlineData(100, 50, 128, 100, 50)]
+    public void Shrink_FitsTheSize_AndNeverGrows(int width, int height, int max, int wantWidth, int wantHeight)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(width, height);
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        using var png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+
+        var small = AvatarService.Shrink(png.ToArray(), max);
+        small.Should().NotBeNull();
+        small!.Value.ContentType.Should().Be("image/png");
+        var info = SkiaSharp.SKBitmap.DecodeBounds(small.Value.Bytes);
+        (info.Width, info.Height).Should().Be((wantWidth, wantHeight));
+        AvatarService.Shrink([1, 2, 3], max).Should().BeNull();
+    }
 }

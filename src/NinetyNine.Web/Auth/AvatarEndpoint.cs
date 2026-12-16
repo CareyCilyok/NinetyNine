@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using NinetyNine.Repository.Storage;
 using NinetyNine.Services;
 
@@ -51,6 +52,15 @@ public static class AvatarEndpoint
         public const string Expired = "expired";
     }
 
+    /// <summary>The sizes a picture is served at. Anything else is refused, so nobody can fill the cache.</summary>
+    private static readonly int[] Sizes = [64, 128, 256];
+
+    /// <summary>The smallest size that covers <paramref name="px"/> pixels, or the stored one.</summary>
+    public static int SizeFor(int px) => Sizes.FirstOrDefault(s => s >= px, AvatarService.MaxDimensionPx);
+
+    /// <summary>Where <c>PlayerAvatar</c> remembers a player's picture address.</summary>
+    public static string CacheKey(Guid playerId) => $"avatar-url:{playerId:N}";
+
     public static void Map(WebApplication app)
     {
         app.MapGet("/api/avatars/{playerId:guid}", async (
@@ -58,7 +68,9 @@ public static class AvatarEndpoint
             HttpContext context,
             IAvatarStore avatarStore,
             IPlayerService playerService,
-            CancellationToken ct) =>
+            IMemoryCache cache,
+            CancellationToken ct,
+            int? s = null) =>
         {
             // Gate on ProfileVisibility.AvatarAudience through the single read path —
             // never re-implement the audience check here. Anonymous viewers are allowed
@@ -76,7 +88,8 @@ public static class AvatarEndpoint
             // costs a round trip but never shows a replaced avatar, and because the
             // audience check above runs first, a viewer whose access is revoked gets
             // 404 on revalidation rather than a 304 that keeps their cached copy alive.
-            var etag = $"\"{avatar.StorageKey}\"";
+            var size = s is { } asked && Sizes.Contains(asked) && asked < Math.Max(avatar.WidthPx, avatar.HeightPx) ? asked : 0;
+            var etag = size == 0 ? $"\"{avatar.StorageKey}\"" : $"\"{avatar.StorageKey}-{size}\"";
             context.Response.Headers.CacheControl = "private, no-cache";
             context.Response.Headers.ETag = etag;
             context.Response.Headers.XContentTypeOptions = "nosniff";
@@ -84,12 +97,27 @@ public static class AvatarEndpoint
             if (context.Request.Headers.IfNoneMatch == etag)
                 return Results.StatusCode(StatusCodes.Status304NotModified);
 
+            var smallKey = (nameof(AvatarEndpoint), avatar.StorageKey, size);
+            if (size > 0 && cache.TryGetValue(smallKey, out (byte[] Bytes, string ContentType) ready))
+                return Results.Bytes(ready.Bytes, ready.ContentType);
+
             var result = await avatarStore.DownloadAsync(avatar.StorageKey, ct);
             if (result is null)
                 return Results.NotFound();
 
             var (stream, contentType) = result.Value;
-            return Results.Stream(stream, contentType);
+            if (size == 0) return Results.Stream(stream, contentType);
+
+            byte[] stored;
+            await using (stream)
+            {
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer, ct);
+                stored = buffer.ToArray();
+            }
+            if (AvatarService.Shrink(stored, size) is not { } small) return Results.Bytes(stored, contentType);
+            cache.Set(smallKey, small, new MemoryCacheEntryOptions { SlidingExpiration = TimeSpan.FromHours(1) });
+            return Results.Bytes(small.Bytes, small.ContentType);
         })
         .AllowAnonymous();
 
@@ -97,6 +125,7 @@ public static class AvatarEndpoint
             HttpContext context,
             IAntiforgery antiforgery,
             IPlayerService playerService,
+            IMemoryCache cache,
             ILoggerFactory loggerFactory,
             CancellationToken ct) =>
         {
@@ -149,6 +178,7 @@ public static class AvatarEndpoint
                     "Avatar upload rejected for player {PlayerId}: {ErrorCode}", playerId, result.ErrorCode);
             }
 
+            cache.Remove(CacheKey(playerId));
             return Back(result.Success ? Status.Updated : ToStatus(result.ErrorCode));
         })
         .RequireAuthorization()
@@ -159,6 +189,7 @@ public static class AvatarEndpoint
             HttpContext context,
             IAntiforgery antiforgery,
             IPlayerService playerService,
+            IMemoryCache cache,
             CancellationToken ct) =>
         {
             if (!TryGetPlayerId(context, out var playerId))
@@ -174,6 +205,7 @@ public static class AvatarEndpoint
             }
 
             await playerService.RemoveAvatarAsync(playerId, ct);
+            cache.Remove(CacheKey(playerId));
             return Back(Status.Removed);
         })
         .RequireAuthorization()

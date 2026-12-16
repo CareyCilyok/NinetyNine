@@ -69,7 +69,7 @@ public class SharedComponentTests : BunitContext
             .Add(x => x.DisplayName, "Dave")
             .Add(x => x.AvatarUrl, "/api/avatars/dave-id"));
 
-        cut.Find("img").GetAttribute("src").Should().Be("/api/avatars/dave-id",
+        cut.Find("img").GetAttribute("src").Should().Be("/api/avatars/dave-id?s=64",
             "when avatar URL is set, an img element should be rendered");
     }
 

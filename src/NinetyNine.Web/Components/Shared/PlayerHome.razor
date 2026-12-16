@@ -13,7 +13,10 @@
    what is waiting for them. Links that only repeat the menu do not belong here. *@
 <div class="nn-mine">
     <header class="nn-mine__top">
-        <h1>@_name</h1>
+        <div class="nn-mine__me">
+            <a href="players/me" aria-label="Your profile"><PlayerAvatar PlayerId="ViewerId" Name="@_name" SizePx="72" /></a>
+            <h1>@_name</h1>
+        </div>
         @if (_resume is not null)
         {
             <a class="btn btn-primary btn-lg" href="games/@_resume.GameId/play">
@@ -69,7 +72,15 @@
                 <ul class="nn-mine__list">
                     @foreach (var item in _waiting)
                     {
-                        <li><a href="@item.Url">@item.Text</a></li>
+                        <li>
+                            <a href="@item.Url">
+                                @if (item.From is { } from)
+                                {
+                                    <PlayerAvatar PlayerId="from" Name="@item.FromName" SizePx="32" />
+                                }
+                                @item.Text
+                            </a>
+                        </li>
                     }
                 </ul>
             </section>
@@ -85,7 +96,10 @@
                         <li>
                             <a href="communities/@board.Community.CommunityId#messages">@board.Community.Name</a>
                             <span class="nn-mine__when">@NewMessages(board.Count)</span>
-                            <p>@board.Latest.AuthorName: @Preview(board.Latest.Message.Body)</p>
+                            <div class="nn-mine__said">
+                                <PlayerAvatar PlayerId="board.Latest.Message.AuthorId" Name="@board.Latest.AuthorName" SizePx="32" />
+                                <p>@board.Latest.AuthorName: @Preview(board.Latest.Message.Body)</p>
+                            </div>
                         </li>
                     }
                 </ul>
@@ -113,7 +127,7 @@
                     @foreach (var game in _friendGames)
                     {
                         <li>
-                            <a href="players/@game.PlayerId">@_friends[game.PlayerId]</a>
+                            <a href="players/@game.PlayerId"><PlayerAvatar PlayerId="game.PlayerId" Name="@_friends[game.PlayerId]" SizePx="32" />@_friends[game.PlayerId]</a>
                             <span class="nn-mine__when">@When(game.CompletedAt ?? game.WhenPlayed)</span>
                             <a class="nn-mine__score" href="games/@game.GameId"
                                aria-label="@($"{_friends[game.PlayerId]} scored {game.TotalScore}. See the card.")">@game.TotalScore</a>
@@ -128,7 +142,7 @@
 @code {
     [Parameter, EditorRequired] public Guid ViewerId { get; set; }
 
-    private sealed record Waiting(string Text, string Url);
+    private sealed record Waiting(string Text, string Url, Guid? From = null, string FromName = "");
 
     private const int FriendGames = 5;
 
@@ -184,7 +198,7 @@
         foreach (var request in await FriendService.ListIncomingRequestsAsync(ViewerId))
         {
             var from = (await PlayerRepository.GetByIdAsync(request.FromPlayerId))?.DisplayName ?? "Someone";
-            _waiting.Add(new($"{from} wants to be your friend", "friends?tab=requests"));
+            _waiting.Add(new($"{from} wants to be your friend", "friends?tab=requests", request.FromPlayerId, from));
         }
 
         var invitations = await InvitationRepository.ListByInviteeAsync(ViewerId, CommunityInvitationStatus.Pending);
