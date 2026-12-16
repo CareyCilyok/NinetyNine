@@ -33,7 +33,7 @@ public static class Credits
                 new("Carey", "Author", "https://github.com/CareyCilyok", "Started it in 2019; architecture"),
                 new("George", "Author", "https://github.com/gpeezynet", "Architecture. Sweating a game was his idea"),
                 new("Kyle", "Author", "https://github.com/KyleWorley", "The 2022 desktop version and its API"),
-                new("Eli", "Author", null, ""),
+                new("Eli", "Author", "https://github.com/daviseliED", ""),
             ]),
 
         new("game", "The game of 99",

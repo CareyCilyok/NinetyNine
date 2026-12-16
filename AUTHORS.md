@@ -5,7 +5,7 @@ NinetyNine is by:
 - **[Carey Cilyok](https://github.com/CareyCilyok)**: started it in 2019; architecture
 - **[George](https://github.com/gpeezynet)**: architecture; sweating a game was his idea
 - **[Kyle](https://github.com/KyleWorley)**: the 2022 desktop version and its API
-- **Eli**
+- **[Eli](https://github.com/daviseliED)**
 
 Claude Code, Anthropic's AI coding tool, wrote today's version of the code under their direction.
 
