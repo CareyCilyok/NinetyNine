@@ -1,0 +1,47 @@
+@* A grid's results: how far away down the side, how far the cue ball goes
+   across the top. The numbers carry the meaning; the shade only helps. *@
+<table class="nn-drill-map">
+    <caption>Diamonds away from the ball, down. Diamonds to @Grid.Travel, across.</caption>
+    <thead>
+        <tr>
+            <td></td>
+            @for (var c = 1; c <= Grid.Columns; c++)
+            {
+                <th scope="col">@c</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        @for (var r = 0; r < Grid.Rows; r++)
+        {
+            <tr>
+                <th scope="row">@(r + 1)</th>
+                @for (var c = 0; c < Grid.Columns; c++)
+                {
+                    var index = r * Grid.Columns + c;
+                    var step = Steps[index];
+                    <td class="@(index == Here ? "nn-drill-map__here" : null)" aria-current="@(index == Here ? "step" : null)"
+                        style="--nn-share: @(step.Tries == 0 ? 0 : 100 * step.Made / step.Tries)%">
+                        @if (step.Tries > 0)
+                        {
+                            @($"{step.Made}/{step.Tries}")
+                        }
+                        else
+                        {
+                            <span aria-hidden="true">&middot;</span>
+                            <span class="visually-hidden">not shot</span>
+                        }
+                    </td>
+                }
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired] public DrillGrid Grid { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<DrillStep> Steps { get; set; } = [];
+
+    /// <summary>The cell being shot, while it is being shot.</summary>
+    [Parameter] public int? Here { get; set; }
+}

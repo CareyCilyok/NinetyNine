@@ -43,6 +43,14 @@
                             run about one rack in three, so it&rsquo;s a place to practice, not a rating.
                         </text>
                     }
+                    else if (_drill.Grid is { } grid)
+                    {
+                        <text>@(grid.Rows * grid.Columns * grid.ShotsEach) shots, scored out of 100.</text>
+                    }
+                    else if (_drill.Kind == DrillKind.Paper)
+                    {
+                        <text>Up to @_drill.PaperMax.</text>
+                    }
                     else if (_drill.IsOwnShot)
                     {
                         <text>How many you make, as a percentage.</text>
@@ -155,7 +163,18 @@
                     </p>
                 }
             }
-            <button type="button" class="btn btn-primary nn-drill__go" disabled="@_starting" @onclick="StartAsync">Start</button>
+            @if (_drill.Kind == DrillKind.Paper)
+            {
+                <label>
+                    <span class="form-label">@(_drill.Id == "all-in-one" ? "Level you finished at" : "Your total")</span>
+                    <input class="form-control" id="drill-total" type="number" min="0" max="@_drill.PaperMax" inputmode="numeric" @bind="_total" />
+                </label>
+                <button type="button" class="btn btn-primary nn-drill__go" disabled="@_starting" @onclick="LogAsync">Save</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary nn-drill__go" disabled="@_starting" @onclick="StartAsync">Start</button>
+            }
         </section>
 
         @foreach (var p in _progress)
@@ -184,7 +203,14 @@
                         Latest first: @string.Join(", ", p.Results.Take(10).Select(r => DrillText.Result(_drill, r)))
                     </p>
                 }
-                <DrillSteps Drill="_drill" Steps="p.Steps" />
+                @if (_drill.Grid is { } map)
+                {
+                    <DrillMap Grid="map" Steps="p.Steps" />
+                }
+                else
+                {
+                    <DrillSteps Drill="_drill" Steps="p.Steps" />
+                }
             </section>
         }
     }
@@ -201,6 +227,7 @@
     private string? _shotName;
     private int? _shots = 10;
     private int _level = 1;
+    private int? _total;
     private bool _starting;
     private string? _error;
 
@@ -211,9 +238,7 @@
         if (_drill is null || !Guid.TryParse(claim, out _viewerId)) return;
 
         // Same table as last time, whichever drill that was.
-        var all = await Drills.GetProgressAsync(_viewerId);
-        if (all.Count > 0) _table = all.MaxBy(p => p.LastAt)!.Size;
-        _progress = [.. all.Where(p => p.Drill.Id == _drill.Id)];
+        if (await LoadAsync() is { } size) _table = size;
         _shotName = _progress.FirstOrDefault()?.ShotName;
         PickLevel();
     }
@@ -226,6 +251,39 @@
 
     private string Heading(DrillProgress p) =>
         $"{(p.ShotName is null ? "" : $"{p.ShotName}, ")}{TableSizes.Label(p.Size)}{(p.Drill.Version == _drill!.Version ? "" : " (older version)")}";
+
+    /// <summary>Reads the results. Returns the size of table drilled on last.</summary>
+    private async Task<TableSize?> LoadAsync()
+    {
+        var all = await Drills.GetProgressAsync(_viewerId);
+        _progress = [.. all.Where(p => p.Drill.Id == _drill!.Id)];
+        return all.MaxBy(p => p.LastAt)?.Size;
+    }
+
+    private async Task LogAsync()
+    {
+        if (_starting) return;
+        _starting = true;
+        _error = null;
+        if (_total is { } total)
+        {
+            var result = await Drills.LogPaperAsync(_viewerId, DrillId, new TableSpec { Size = _table }, total);
+            if (result.Success)
+            {
+                _total = null;
+                await LoadAsync();
+            }
+            else
+            {
+                _error = result.ErrorMessage;
+            }
+        }
+        else
+        {
+            _error = "Enter the total first.";
+        }
+        _starting = false;
+    }
 
     private async Task StartAsync()
     {

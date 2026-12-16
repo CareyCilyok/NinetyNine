@@ -152,6 +152,40 @@ public class DrillTests
         }
     }
 
+    // ── Grids and exams ──────────────────────────────────────────────────────
+
+    [Fact]
+    public void AGrid_GoesAlongEachRow_AndScoresTheShareMade()
+    {
+        var draw = DrillCatalog.Find("draw-grid")!;
+        DrillState Cells(params int[] made) =>
+            DrillScorer.Score(draw, draw.Shots, [.. made.Select(n => new DrillShot { Points = n })]);
+
+        Cells().Step.Should().Be(0);
+        Cells(3, 2, 1, 0, 3).Step.Should().Be(5);
+        var part = Cells(3, 2, 1, 0, 3);
+        part.Steps[1].Should().Be(new DrillStep("1 away, draw back 2", 3, 2, 0, 0));
+        part.Steps[4].Label.Should().Be("2 away, draw back 1");
+        part.Steps[5].Tries.Should().Be(0);
+        part.Made.Should().Be(9);
+        part.ShotsLeft.Should().Be(11);
+
+        // 24 of 48, and 23 of 48, which is 47.9.
+        Cells([.. Enumerable.Repeat(2, 8), .. Enumerable.Repeat(1, 8)]).Score.Should().Be(50);
+        Cells([.. Enumerable.Repeat(2, 7), .. Enumerable.Repeat(1, 9)]).Score.Should().Be(48);
+        DrillCatalog.Find("follow-grid")!.Grid.Should().Be(new DrillGrid(5, 5, 3, "follow"));
+    }
+
+    [Fact]
+    public void TheFundamentalsExam_IsEightDrills_AndAHundredPoints()
+    {
+        var exam = ExamCatalog.Find("fundamentals")!;
+        exam.Parts.Should().HaveCount(8).And.OnlyHaveUniqueItems();
+        exam.MaxScore.Should().Be(100);
+        exam.Parts.Sum(p => p.Shots).Should().Be(100);
+        exam.Name.Should().NotContain("BU ");
+    }
+
     [Fact]
     public void TheCatalog_HoldsTogether()
     {
@@ -161,7 +195,9 @@ public class DrillTests
             DrillCatalog.Find(drill.Id, drill.Version).Should().Be(drill);
             drill.Shots.Should().BePositive();
             (drill.Targets.Count == 0 || drill.Shots % drill.Targets.Count == 0).Should().BeTrue(drill.Id);
-            Score(drill, new string('x', drill.Shots)).Score.Should().Be(drill.MaxScore, drill.Id);
+            DrillScorer.Score(drill, drill.Shots, [.. Enumerable.Repeat(
+                    new DrillShot { Made = true, Points = drill.Grid?.ShotsEach ?? drill.PaperMax }, drill.Shots)])
+                .Score.Should().Be(drill.MaxScore, drill.Id);
             (drill.IsOwnShot || drill.LayoutUrl is not null || drill.IdeaUrl is not null).Should().BeTrue("the source is linked, not copied");
             $"{drill.Name} {drill.Summary}".Should().NotContain("BU ");
         }

@@ -224,6 +224,11 @@ public static class BsonConfiguration
             cm.GetMemberMap(s => s.DrillSessionId).SetSerializer(new GuidSerializer(BsonType.String));
             cm.GetMemberMap(s => s.PlayerId).SetSerializer(new GuidSerializer(BsonType.String));
         });
+        BsonClassMap.RegisterClassMap<ExamRun>(cm =>
+        {
+            cm.AutoMap();
+            cm.GetMemberMap(r => r.RunId).SetSerializer(new GuidSerializer(BsonType.String));
+        });
     }
 
     /// <summary>Class maps for <see cref="PlaySession"/> and what it embeds.</summary>

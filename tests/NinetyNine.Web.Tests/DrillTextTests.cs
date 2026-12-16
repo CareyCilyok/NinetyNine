@@ -51,6 +51,22 @@ public class DrillTextTests
     }
 
     [Fact]
+    public void AGridCell_IsSaidInDiamonds()
+    {
+        DrillView Grid(string id, int cells)
+        {
+            var drill = DrillCatalog.Find(id)!;
+            var session = new DrillSession { PlannedShots = drill.Shots, Shots = [.. Enumerable.Repeat(new DrillShot { Points = 2 }, cells)] };
+            return new DrillView(session, drill, DrillScorer.Score(drill, drill.Shots, session.Shots));
+        }
+
+        DrillText.Next(Grid("draw-grid", 0)).Should().Be("1 diamond away. Draw back 1 diamond.");
+        DrillText.Next(Grid("draw-grid", 6)).Should().Be("2 diamonds away. Draw back 3 diamonds.");
+        DrillText.Next(Grid("follow-grid", 24)).Should().Be("5 diamonds away. Follow 5 diamonds.");
+        DrillText.Score(Grid("draw-grid", 16)).Should().Be("67 out of 100, made 32 of 48");
+    }
+
+    [Fact]
     public void ALevel_IsSaidInOneLine()
     {
         var levels = DrillCatalog.Find("runout-ladder")!.Levels;

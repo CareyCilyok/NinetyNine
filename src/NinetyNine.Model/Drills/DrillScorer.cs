@@ -40,6 +40,8 @@ public static class DrillScorer
         ArgumentNullException.ThrowIfNull(shots);
 
         if (drill.Kind == DrillKind.Runout) return Runout(drill, plannedShots, shots, startLevel);
+        if (drill.Grid is { } grid) return Grid(grid, shots);
+        if (drill.Kind == DrillKind.Paper) return Paper(shots);
 
         var labels = drill.Kind == DrillKind.Ladder
             ? [.. Enumerable.Range(1, LadderPositions).Select(n => $"Position {n}")]
@@ -80,6 +82,27 @@ public static class DrillScorer
             IsSettled: drill.CanStopEarly && left > 0 && worst >= LadderCap);
 
         int TargetOf(int shot) => Math.Min(labels.Count - 1, shot * labels.Count / Math.Max(1, plannedShots));
+    }
+
+    /// <summary>One entry a cell, along each row in turn. The score is the share made, out of 100.</summary>
+    private static DrillState Grid(DrillGrid grid, IReadOnlyList<DrillShot> cells)
+    {
+        var count = grid.Rows * grid.Columns;
+        var made = cells.Sum(c => c.Points ?? 0);
+        var score = (int)Math.Round(100.0 * made / (count * grid.ShotsEach), MidpointRounding.AwayFromZero);
+        return new DrillState(
+            cells.Count, Math.Max(0, count - cells.Count), made, Math.Min(cells.Count, count - 1),
+            [.. Enumerable.Range(0, count).Select(i => new DrillStep(
+                $"{i / grid.Columns + 1} away, {grid.Travel} {i % grid.Columns + 1}",
+                i < cells.Count ? grid.ShotsEach : 0, i < cells.Count ? cells[i].Points ?? 0 : 0, 0, 0))],
+            score, score, IsOver: cells.Count >= count, IsSettled: false);
+    }
+
+    private static DrillState Paper(IReadOnlyList<DrillShot> entries)
+    {
+        var total = entries.Count == 0 ? 0 : entries[0].Points ?? 0;
+        return new DrillState(entries.Count, entries.Count == 0 ? 1 : 0, total, 0, [], total, total,
+            IsOver: entries.Count > 0, IsSettled: false);
     }
 
     private static DrillState Runout(Drill drill, int plannedRacks, IReadOnlyList<DrillShot> racks, int startLevel)

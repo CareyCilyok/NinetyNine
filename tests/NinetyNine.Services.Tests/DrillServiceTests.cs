@@ -157,6 +157,106 @@ public class DrillServiceTests(MongoFixture fixture)
         (await _service.GetAsync(_me, id)).Value!.Session.Shots.Select(s => s.BallsLeft).Should().Equal(3, null);
     }
 
+    private async Task<DrillView> FinishPart(DrillView part) =>
+        await Shoot(part, new string('x', part.State.ShotsLeft));
+
+    [Fact]
+    public async Task AnExam_RunsItsPartsInOrder_OnOneTable_AndAddsThemUp()
+    {
+        var part = (await _service.StartExamAsync(_me, "fundamentals", new TableSpec { Size = TableSize.EightFoot })).Value!;
+        var run = part.Session.Exam!.RunId;
+        var order = new List<string>();
+        while (true)
+        {
+            order.Add(part.Drill.Id);
+            part.Session.Table.Size.Should().Be(TableSize.EightFoot);
+            await FinishPart(part);
+            var next = await _service.NextExamPartAsync(_me, run);
+            if (next.Value is null)
+            {
+                next.ErrorCode.Should().Be("ExamOver");
+                break;
+            }
+            part = next.Value;
+        }
+
+        order.Should().Equal(ExamCatalog.Find("fundamentals")!.Parts.Select(p => p.Id));
+        var exam = (await _service.GetExamAsync(_me, run)).Value!;
+        exam.IsComplete.Should().BeTrue();
+        exam.Total.Should().Be(100);
+
+        // Each part is a result for its own drill too.
+        (await _service.GetProgressAsync(_me)).Should().HaveCount(8)
+            .And.OnlyContain(p => p.Size == TableSize.EightFoot && p.Results.Count == 1);
+        (await _service.ListExamsAsync(Guid.NewGuid())).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnExam_CanBeLeftAndPickedUp_AndAPartStoppedShortIsShotAgain()
+    {
+        var first = (await _service.StartExamAsync(_me, "fundamentals", new TableSpec())).Value!;
+        var run = first.Session.Exam!.RunId;
+        first = await Shoot(first, "x.x");
+
+        var back = (await _service.NextExamPartAsync(_me, run)).Value!;
+        back.Session.DrillSessionId.Should().Be(first.Session.DrillSessionId, "it is the part in hand");
+        back.State.ShotsTaken.Should().Be(3);
+
+        await _service.FinishAsync(_me, first.Session.DrillSessionId);
+        (await _service.GetExamAsync(_me, run)).Value!.Done.Should().Be(0);
+        var again = (await _service.NextExamPartAsync(_me, run)).Value!;
+        again.Drill.Id.Should().Be("cut-ladder");
+        again.State.ShotsTaken.Should().Be(0);
+
+        // A ladder that is already worth ten may stop early.
+        again = await Shoot(again, "xxxxxxxx");
+        await _service.FinishAsync(_me, again.Session.DrillSessionId);
+        var exam = (await _service.GetExamAsync(_me, run)).Value!;
+        exam.Total.Should().Be(10);
+        exam.Next!.Drill.Id.Should().Be("stop-ladder");
+        exam.Parts.Should().HaveCount(8);
+    }
+
+    [Fact]
+    public async Task NobodyElse_CanSeeOrTouchAnExam()
+    {
+        var part = (await _service.StartExamAsync(_me, "fundamentals", new TableSpec())).Value!;
+        var run = part.Session.Exam!.RunId;
+        var stranger = Guid.NewGuid();
+        (await _service.GetExamAsync(stranger, run)).ErrorCode.Should().Be("ExamNotFound");
+        (await _service.NextExamPartAsync(stranger, run)).ErrorCode.Should().Be("ExamNotFound");
+        (await _service.DeleteExamAsync(stranger, run)).ErrorCode.Should().Be("ExamNotFound");
+        (await _service.StartExamAsync(_me, "nope", new TableSpec())).ErrorCode.Should().Be("ExamNotFound");
+
+        var other = await Shoot(await Start(), "x");
+        (await _service.DeleteExamAsync(_me, run)).Success.Should().BeTrue();
+        (await _service.ListExamsAsync(_me)).Should().BeEmpty();
+        (await _service.GetAsync(_me, other.Session.DrillSessionId)).Success.Should().BeTrue("it was not part of the exam");
+    }
+
+    [Fact]
+    public async Task AGrid_TakesACellAtATime_AndAPaperExamOnlyItsTotal()
+    {
+        var view = await Start("draw-grid");
+        var id = view.Session.DrillSessionId;
+        foreach (var bad in new int?[] { null, -1, 4 })
+            (await _service.RecordAsync(_me, id, view.Session.Version, true, points: bad)).ErrorCode.Should().Be("BadPoints");
+        for (var i = 0; i < 16; i++)
+            view = (await _service.RecordAsync(_me, id, view.Session.Version, false, points: i % 4)).Value!;
+        view.Session.Status.Should().Be(SessionStatus.Completed);
+        view.State.Score.Should().Be(50);
+        view = (await _service.UndoAsync(_me, id, view.Session.Version)).Value!;
+        view.State.Made.Should().Be(21, "undo takes back the whole cell");
+
+        (await _service.StartAsync(_me, new StartDrillRequest { DrillId = "skills-1", Table = new TableSpec() }))
+            .ErrorCode.Should().Be("PaperOnly");
+        foreach (var bad in new[] { -1, 55 })
+            (await _service.LogPaperAsync(_me, "skills-1", new TableSpec(), bad)).ErrorCode.Should().Be("BadPoints");
+        (await _service.LogPaperAsync(_me, "draw-grid", new TableSpec(), 5)).ErrorCode.Should().Be("DrillNotFound");
+        (await _service.LogPaperAsync(_me, "skills-1", new TableSpec(), 31)).Success.Should().BeTrue();
+        (await _service.GetProgressAsync(_me)).Single(p => p.Drill.Id == "skills-1").Results.Should().Equal(31);
+    }
+
     [Fact]
     public async Task StoppingHalfWay_KeepsTheShots_ButNotTheScore()
     {
@@ -195,6 +295,9 @@ public class DrillServiceTests(MongoFixture fixture)
     {
         foreach (var drill in DrillCatalog.All)
             foreach (var size in TableSizes.All)
-                await Start(drill.Id, size, drill.IsOwnShot ? "Any" : null);
+                if (drill.Kind == DrillKind.Paper)
+                    (await _service.LogPaperAsync(_me, drill.Id, new TableSpec { Size = size }, 1)).Success.Should().BeTrue();
+                else
+                    await Start(drill.Id, size, drill.IsOwnShot ? "Any" : null);
     }
 }

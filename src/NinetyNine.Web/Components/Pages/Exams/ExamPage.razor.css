@@ -1,0 +1,83 @@
+.nn-exam {
+    width: 100%;
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-4);
+}
+
+.nn-exam h1 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+.nn-exam h2 {
+    margin: var(--nn-space-5) 0 var(--nn-space-3);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.nn-exam__hint {
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-exam__start {
+    display: grid;
+    gap: var(--nn-space-3);
+    margin: var(--nn-space-4) 0 var(--nn-space-5);
+    padding: var(--nn-space-4);
+    background-color: var(--nn-bg-secondary);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-lg);
+}
+
+.nn-exam__start p {
+    margin: 0;
+}
+
+.nn-exam__start label {
+    display: grid;
+    gap: var(--nn-space-1);
+}
+
+.nn-exam__go {
+    display: grid;
+    place-items: center;
+    min-height: 3.5rem;
+    font-weight: 700;
+}
+
+.nn-exam__numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--nn-space-5);
+    margin: 0 0 var(--nn-space-2);
+}
+
+.nn-exam__numbers dt {
+    font-size: var(--nn-text-sm);
+    font-weight: 400;
+    color: var(--nn-text-secondary);
+}
+
+.nn-exam__numbers dd {
+    margin: 0;
+    font-family: var(--nn-font-mono);
+    font-size: 1.75rem;
+    font-weight: 700;
+}
+
+.nn-exam__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-exam__list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--nn-touch-target);
+    border-top: 1px solid var(--nn-border-subtle);
+}

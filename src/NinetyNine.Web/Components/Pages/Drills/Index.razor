@@ -4,11 +4,11 @@
 @inject IDrillService Drills
 @inject IHttpContextAccessor HttpContextAccessor
 
-<PageTitle>Drills &mdash; NinetyNine</PageTitle>
+<PageTitle>Drills and exams &mdash; NinetyNine</PageTitle>
 
 <div class="nn-page nn-drills">
-    <h1>Drills</h1>
-    <p class="nn-drills__hint">One shot, over and over. Only you can see your results.</p>
+    <h1>Drills and exams</h1>
+    <p class="nn-drills__hint">Only you can see your results.</p>
 
     @if (_open.Count > 0)
     {
@@ -28,9 +28,56 @@
         </section>
     }
 
-    <section aria-label="All drills">
+    <section aria-labelledby="nn-drills-all">
+        <h2 id="nn-drills-all">Drills</h2>
+        @List(DrillCatalog.All.Where(d => d.Kind != DrillKind.Paper))
+    </section>
+
+    <section aria-labelledby="nn-drills-exams">
+        <h2 id="nn-drills-exams">Exams</h2>
         <ul class="nn-drills__list">
-            @foreach (var drill in DrillCatalog.All)
+            @foreach (var exam in ExamCatalog.All)
+            {
+                <li>
+                    <a href="/exams/@exam.Id">
+                        <span class="nn-drills__name">@exam.Name</span>
+                        <span class="nn-drills__about">@exam.Summary</span>
+                        @if (_exams.FirstOrDefault(e => e.Exam.Id == exam.Id) is { } last)
+                        {
+                            <span class="nn-drills__hint">
+                                @TableSizes.Label(last.Size): @(last.IsComplete ? $"last {last.Total} out of {exam.MaxScore}" : $"{last.Done} of {last.Parts.Count} parts done")
+                            </span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <section aria-labelledby="nn-drills-paper">
+        <h2 id="nn-drills-paper">Exams on paper</h2>
+        <p class="nn-drills__hint">These need Billiard University&rsquo;s diagrams. Shoot them from its sheets and keep your totals here.</p>
+        @List(DrillCatalog.All.Where(d => d.Kind == DrillKind.Paper))
+    </section>
+</div>
+
+@code {
+    private IReadOnlyList<DrillView> _open = [];
+    private IReadOnlyList<DrillProgress> _progress = [];
+    private IReadOnlyList<ExamView> _exams = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (!Guid.TryParse(claim, out var viewerId)) return;
+        _open = await Drills.ListInProgressAsync(viewerId);
+        _progress = await Drills.GetProgressAsync(viewerId);
+        _exams = await Drills.ListExamsAsync(viewerId);
+    }
+
+    private RenderFragment List(IEnumerable<Drill> drills) =>
+        @<ul class="nn-drills__list">
+            @foreach (var drill in drills)
             {
                 <li>
                     <a href="/drills/@drill.Id">
@@ -46,19 +93,5 @@
                     </a>
                 </li>
             }
-        </ul>
-    </section>
-</div>
-
-@code {
-    private IReadOnlyList<DrillView> _open = [];
-    private IReadOnlyList<DrillProgress> _progress = [];
-
-    protected override async Task OnInitializedAsync()
-    {
-        var claim = HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value;
-        if (!Guid.TryParse(claim, out var viewerId)) return;
-        _open = await Drills.ListInProgressAsync(viewerId);
-        _progress = await Drills.GetProgressAsync(viewerId);
-    }
+        </ul>;
 }

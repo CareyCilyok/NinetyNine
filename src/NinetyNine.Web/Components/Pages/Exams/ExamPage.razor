@@ -1,0 +1,110 @@
+@page "/exams/{ExamId}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using NinetyNine.Web.Services
+@inject IDrillService Drills
+@inject NavigationManager Navigation
+
+@* An exam: what it is, a way to start it, and every sitting so far. *@
+
+<PageTitle>@(_exam?.Name ?? "Exam") &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-exam">
+    <p><a href="/drills">All drills and exams</a></p>
+
+    @if (_exam is null)
+    {
+        <h1>There&rsquo;s no exam here</h1>
+    }
+    else
+    {
+        <h1>@_exam.Name</h1>
+        <p>@_exam.Summary</p>
+        <p class="nn-exam__hint">
+            You can stop between parts and come back. Set it up from
+            <a href="@_exam.SourceUrl" target="_blank" rel="noopener noreferrer">Billiard University&rsquo;s sheets</a>.
+            The exam is theirs, and they have no part in this app, so this is a practice score and not an official one.
+        </p>
+
+        <section class="nn-exam__start" aria-label="Start">
+            @if (_error is not null)
+            {
+                <div class="alert alert-danger" role="alert">@_error</div>
+            }
+            @if (_sittings.FirstOrDefault(s => !s.IsComplete) is { } open)
+            {
+                <p>You&rsquo;re @open.Done of @open.Parts.Count parts into one, on a @TableSizes.Label(open.Size) table.</p>
+                <a class="btn btn-primary nn-exam__go" href="/exams/sitting/@open.RunId">Carry on</a>
+            }
+            <label>
+                <span class="form-label">Table</span>
+                <select class="form-select" id="exam-table" @bind="_table">
+                    @foreach (var size in TableSizes.All)
+                    {
+                        <option value="@size">@TableSizes.Label(size)</option>
+                    }
+                </select>
+            </label>
+            <button type="button" class="@(_sittings.Any(s => !s.IsComplete) ? "btn btn-outline-secondary" : "btn btn-primary nn-exam__go")"
+                    disabled="@_starting" @onclick="StartAsync">Start the exam</button>
+        </section>
+
+        @foreach (var size in _sittings.Where(s => s.IsComplete).GroupBy(s => s.Size))
+        {
+            var totals = size.Select(s => s.Total).ToList();
+            <section aria-label="@TableSizes.Label(size.Key)">
+                <h2>@TableSizes.Label(size.Key)</h2>
+                <dl class="nn-exam__numbers">
+                    <div><dt>Last</dt><dd>@totals[0]</dd></div>
+                    <div><dt>Best</dt><dd>@totals.Max()</dd></div>
+                    <div>
+                        <dt>Average</dt>
+                        <dd>@(totals.Count < IDrillService.AverageOver ? "–" : DrillText.Number(totals.Take(IDrillService.AverageOver).Average()))</dd>
+                    </div>
+                </dl>
+                <ul class="nn-exam__list">
+                    @foreach (var sitting in size)
+                    {
+                        <li><a href="/exams/sitting/@sitting.RunId">@sitting.Total out of @sitting.Exam.MaxScore</a> <span>@sitting.StartedAt.ToLocalTime().ToString("MMM d")</span></li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public string ExamId { get; set; } = "";
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Exam? _exam;
+    private Guid _viewerId;
+    private IReadOnlyList<ExamView> _sittings = [];
+    private TableSize _table = TableSize.SevenFoot;
+    private bool _starting;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _exam = ExamCatalog.Find(ExamId);
+        var claim = (await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (_exam is null || !Guid.TryParse(claim, out _viewerId)) return;
+
+        _sittings = [.. (await Drills.ListExamsAsync(_viewerId)).Where(s => s.Exam.Id == _exam.Id && s.Exam.Version == _exam.Version)];
+        if (_sittings.Count > 0) _table = _sittings[0].Size;
+    }
+
+    private async Task StartAsync()
+    {
+        if (_starting) return;
+        _starting = true;
+        var result = await Drills.StartExamAsync(_viewerId, ExamId, new TableSpec { Size = _table });
+        if (result.Success)
+        {
+            Navigation.NavigateTo($"/exams/sitting/{result.Value!.Session.Exam!.RunId}");
+            return;
+        }
+        _error = result.ErrorMessage;
+        _starting = false;
+    }
+}

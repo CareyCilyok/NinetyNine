@@ -1,0 +1,39 @@
+.nn-drill-map {
+    width: 100%;
+    max-width: 26rem;
+    border-collapse: separate;
+    border-spacing: 3px;
+    table-layout: fixed;
+}
+
+.nn-drill-map caption {
+    caption-side: bottom;
+    padding: var(--nn-space-1) 0 0;
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-drill-map thead td {
+    width: 2rem;
+}
+
+.nn-drill-map th {
+    font-weight: 600;
+    text-align: center;
+    color: var(--nn-text-secondary);
+}
+
+.nn-drill-map tbody td {
+    height: 2rem;
+    text-align: center;
+    font-family: var(--nn-font-mono);
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-primary);
+    background-color: color-mix(in srgb, var(--nn-accent-teal) calc(var(--nn-share) * 0.45), var(--nn-bg-secondary));
+    border: 1.5px solid transparent;
+    border-radius: var(--nn-radius-sm);
+}
+
+.nn-drill-map tbody td.nn-drill-map__here {
+    border-color: var(--nn-accent-gold);
+}

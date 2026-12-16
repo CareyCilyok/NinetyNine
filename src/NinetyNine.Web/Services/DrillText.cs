@@ -12,13 +12,17 @@ public static class DrillText
     /// <summary>"7", or "62%" for a player's own shot.</summary>
     public static string Result(Drill drill, double value) => drill.IsOwnShot
         ? $"{Math.Round(value).ToString(CultureInfo.InvariantCulture)}%"
-        : value.ToString("0.#", CultureInfo.InvariantCulture);
+        : Number(value);
+
+    public static string Number(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
 
     /// <summary>What the next shot is for, and what it can do.</summary>
     public static string Next(DrillView view)
     {
         var state = view.State;
         if (view.Drill.Kind == DrillKind.Runout) return NextRack(view);
+        if (view.Drill.Grid is { } grid)
+            return $"{Diamonds(state.Step / grid.Columns + 1)} away. {char.ToUpperInvariant(grid.Travel[0])}{grid.Travel[1..]} {Diamonds(state.Step % grid.Columns + 1)}.";
         if (view.Drill.Kind != DrillKind.Ladder)
             return view.Drill.Targets.Count > 0 ? state.Steps[state.Step].Label : $"{state.Made} made so far";
 
@@ -27,6 +31,8 @@ public static class DrillText
         var down = at == 1 ? "miss and stay here" : $"miss and go to {at - 1}";
         return $"Position {at}. {up}, {down}.";
     }
+
+    private static string Diamonds(int n) => n == 1 ? "1 diamond" : $"{n} diamonds";
 
     /// <summary>What moved, and what the next rack can do.</summary>
     private static string NextRack(DrillView view)
@@ -57,7 +63,9 @@ public static class DrillText
         if (view.Drill.IsOwnShot) return $"{state.Made} of {state.ShotsTaken} made";
         return view.IsPartial
             ? $"Stopped after {state.ShotsTaken} of {view.Session.PlannedShots}"
-            : $"{state.Score} out of {view.Drill.MaxScore}";
+            : view.Drill.Grid is { } grid
+                ? $"{state.Score} out of 100, made {state.Made} of {grid.Rows * grid.Columns * grid.ShotsEach}"
+                : $"{state.Score} out of {view.Drill.MaxScore}";
     }
 
     /// <summary>"3 missed, 2 out of position", or null when nothing was missed.</summary>

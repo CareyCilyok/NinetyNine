@@ -1,0 +1,83 @@
+.nn-exam {
+    width: 100%;
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-4);
+}
+
+.nn-exam h1 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+.nn-exam h2 {
+    margin: var(--nn-space-5) 0 var(--nn-space-3);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.nn-exam__hint {
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-exam__start {
+    display: grid;
+    gap: var(--nn-space-3);
+    margin: var(--nn-space-4) 0 var(--nn-space-5);
+    padding: var(--nn-space-4);
+    background-color: var(--nn-bg-secondary);
+    border: 1px solid var(--nn-border-default);
+    border-radius: var(--nn-radius-lg);
+}
+
+.nn-exam__start p {
+    margin: 0;
+}
+
+.nn-exam__start label {
+    display: grid;
+    gap: var(--nn-space-1);
+}
+
+.nn-exam__go {
+    display: grid;
+    place-items: center;
+    min-height: 3.5rem;
+    font-weight: 700;
+}
+
+.nn-exam__parts {
+    display: grid;
+    margin: 0 0 var(--nn-space-4);
+    padding: 0;
+    list-style: none;
+}
+
+.nn-exam__parts li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5rem 3.5rem;
+    align-items: center;
+    gap: var(--nn-space-3);
+    min-height: var(--nn-touch-target);
+    border-top: 1px solid var(--nn-border-subtle);
+}
+
+.nn-exam__bar {
+    height: 0.625rem;
+    background-color: var(--nn-border-default);
+    border-radius: var(--nn-radius-sm);
+    overflow: hidden;
+}
+
+.nn-exam__bar span {
+    display: block;
+    height: 100%;
+    background-color: var(--nn-accent-gold);
+}
+
+.nn-exam__score {
+    text-align: right;
+    font-family: var(--nn-font-mono);
+}

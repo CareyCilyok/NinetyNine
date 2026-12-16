@@ -17,6 +17,15 @@ public enum DrillKind
     /// to the next session. Each <see cref="DrillShot"/> is a whole rack.
     /// </summary>
     Runout = 2,
+
+    /// <summary>
+    /// Every distance against every other, a few shots at each. Each
+    /// <see cref="DrillShot"/> is a whole cell, with how many were made.
+    /// </summary>
+    Grid = 3,
+
+    /// <summary>Shot from the author's own sheets. Only the total is recorded.</summary>
+    Paper = 4,
 }
 
 /// <summary>What went wrong. Stored by name: append, never rename.</summary>
@@ -44,8 +53,18 @@ public sealed record DrillShot
     /// <summary>Runout ladder: how many balls were left when the run ended, if the player said.</summary>
     public int? BallsLeft { get; init; }
 
+    /// <summary>Shots made in one cell of a grid, or the total of a drill scored on paper.</summary>
+    public int? Points { get; init; }
+
     public DateTime At { get; init; } = DateTime.UtcNow;
 }
+
+/// <summary>The two distances a grid sets against each other, in diamonds.</summary>
+/// <param name="Rows">Distances between the cue ball and the object ball, from one diamond up.</param>
+/// <param name="Columns">Distances the cue ball has to travel, from one diamond up.</param>
+/// <param name="ShotsEach">Shots at every combination.</param>
+/// <param name="Travel">What the cue ball does: "draw back" or "follow".</param>
+public sealed record DrillGrid(int Rows, int Columns, int ShotsEach, string Travel);
 
 /// <summary>One level of a runout ladder.</summary>
 /// <param name="Balls">How many balls have to be run.</param>
@@ -80,6 +99,12 @@ public sealed record Drill
     /// <summary>The levels of a <see cref="DrillKind.Runout"/>, easiest first.</summary>
     public IReadOnlyList<RunoutLevel> Levels { get; init; } = [];
 
+    /// <summary>The distances of a <see cref="DrillKind.Grid"/>.</summary>
+    public DrillGrid? Grid { get; init; }
+
+    /// <summary>The highest total of a <see cref="DrillKind.Paper"/>.</summary>
+    public int PaperMax { get; init; }
+
     /// <summary>The cue ball has to finish somewhere, so a miss has two kinds.</summary>
     public bool NeedsPosition { get; init; }
 
@@ -102,6 +127,8 @@ public sealed record Drill
     {
         DrillKind.Ladder => DrillScorer.LadderCap,
         DrillKind.Runout => Levels.Count,
+        DrillKind.Grid => 100,
+        DrillKind.Paper => PaperMax,
         _ => Shots,
     };
 }
@@ -109,7 +136,21 @@ public sealed record Drill
 /// <summary>The drills on offer.</summary>
 public static class DrillCatalog
 {
-    private const string Sheet = "https://billiarduniversity.org/documents/BU_Exam-I_Fundamentals.pdf#page=";
+    private const string Docs = "https://billiarduniversity.org/documents/";
+    private const string Sheet = Docs + "BU_Exam-I_Fundamentals.pdf#page=";
+
+    /// <summary>An exam we only keep the total of, because it needs its author's diagrams.</summary>
+    private static Drill OnPaper(string id, string name, int max, string summary, string file) => new()
+    {
+        Id = id,
+        Name = name,
+        Kind = DrillKind.Paper,
+        Shots = 1,
+        PaperMax = max,
+        Summary = summary,
+        Success = "Score it the way the sheet says, then enter the total here.",
+        LayoutUrl = Docs + file,
+    };
 
     // Descriptions are ours. The layouts belong to Billiard University, which
     // publishes no reuse terms, so they are linked and not reproduced.
@@ -153,6 +194,14 @@ public static class DrillCatalog
         },
         new()
         {
+            Id = "ten-shots", Name = "Ten shots to pot", Kind = DrillKind.Count, Shots = 10,
+            Targets = [.. Enumerable.Range(1, 10).Select(n => $"Shot {n}")],
+            Summary = "Ten different shots, one try at each: five from one cue ball spot, then five from another.",
+            Success = "The ball goes in and the cue ball doesn't.",
+            LayoutUrl = Sheet + "6",
+        },
+        new()
+        {
             Id = "wagon-wheel", Name = "Wagon wheel", Kind = DrillKind.Count, Shots = 20, NeedsPosition = true,
             Targets = [.. Enumerable.Range(1, 10).Select(n => $"Ball {n}")],
             Summary = "Make the same shot into the side every time, and send the cue ball to hit each of ten balls around the rails. Two tries at each.",
@@ -166,6 +215,22 @@ public static class DrillCatalog
             Summary = "Make the same shot into the corner every time, and leave the cue ball on each of five targets. Four tries at each, any route you like.",
             Success = "The ball goes in and the cue ball finishes on the target or touching it.",
             LayoutUrl = Sheet + "8",
+        },
+        new()
+        {
+            Id = "draw-grid", Name = "Draw grid", Kind = DrillKind.Grid, Shots = 16,
+            Grid = new(4, 4, 3, "draw back"),
+            Summary = "Draw the cue ball back one to four diamonds, from one to four diamonds away. Three shots at each of the sixteen.",
+            Success = "The ball goes in, the cue ball stops within half a diamond of the distance, and it stays within a diamond of the side rail.",
+            LayoutUrl = Docs + "BU_Exam-VII_Draw_Matrix_Drill.pdf",
+        },
+        new()
+        {
+            Id = "follow-grid", Name = "Follow grid", Kind = DrillKind.Grid, Shots = 25,
+            Grid = new(5, 5, 3, "follow"),
+            Summary = "Follow one to five diamonds, from one to five diamonds away. Three shots at each of the twenty-five. If the cue ball reaches the end rail, count the rest coming back.",
+            Success = "The ball goes in, the cue ball stops within half a diamond of the distance, and it stays within a diamond of the side rail.",
+            LayoutUrl = Docs + "BU_Exam-VIII_Follow_Matrix_Drill.pdf",
         },
         new()
         {
@@ -200,6 +265,25 @@ public static class DrillCatalog
             Summary = "The one that keeps beating you. Give it a name, set it up the same way each time, and count.",
             Success = "Whatever you decide, as long as it's the same every time.",
         },
+        OnPaper("skills-1", "Skills exam, Bachelors level", 54,
+            "Ten skills: running balls, patterns, safeties, kicks, banks, jumps and breaks. The easiest of three versions.",
+            "BU_Exam-II_Skills-Bachelors.pdf"),
+        OnPaper("skills-2", "Skills exam, Masters level", 77,
+            "The same ten skills with harder layouts and more shots.", "BU_Exam-II_Skills-Masters.pdf"),
+        OnPaper("skills-3", "Skills exam, Doctorate level", 100,
+            "The same ten skills at their hardest. Meant for a nine-foot table.", "BU_Exam-II_Skills-Doctorate.pdf"),
+        OnPaper("advanced-shots", "Advanced shots", 100,
+            "Twenty-five shots, up to three tries each, with power draw, jumps and massés.", "BU_Exam-III_Advanced_Shots.pdf"),
+        OnPaper("placement", "Placement pool", 100,
+            "Eighteen set layouts to run from ball in hand. Start at 100 and take off a point for every ball left.",
+            "BU_Exam-V_Placement_Pool_Challenge.pdf"),
+        OnPaper("safeties", "Safety exam", 100,
+            "Twenty safeties, two tries each. You judge whether the cue ball is hidden.", "BU_Exam-VI_Safety_Challenge.pdf"),
+        OnPaper("all-in-one", "All in one pocket", 15,
+            "Run a set number of balls into one pocket within a budget of strokes. Enter the level you finish at.",
+            "BU_Exam-IX_All-in-One.pdf"),
+        OnPaper("sidespin", "Sidespin exam", 100,
+            "Twenty shots that need english to get to the 8, two tries each.", "BU_Exam-X_Sidespin_Challenge.pdf"),
     ];
 
     public const string OwnShotId = "own-shot";

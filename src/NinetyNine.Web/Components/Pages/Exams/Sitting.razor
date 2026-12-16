@@ -1,0 +1,130 @@
+@page "/exams/sitting/{RunId:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using NinetyNine.Web.Services
+@inject IDrillService Drills
+@inject NavigationManager Navigation
+
+@* One sitting of an exam: what is done, what is next, and the total. *@
+
+<PageTitle>@(_exam?.Exam.Name ?? "Exam") &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-exam">
+    @if (_loading)
+    {
+        <p aria-live="polite" aria-busy="true">Loading exam&hellip;</p>
+    }
+    else if (_exam is null)
+    {
+        <h1>Exam not found</h1>
+        <a class="btn btn-outline-secondary" href="/drills">All drills and exams</a>
+    }
+    else
+    {
+        <p><a href="/exams/@_exam.Exam.Id">@_exam.Exam.Name</a></p>
+        <h1>@(_exam.IsComplete ? $"{_exam.Total} out of {_exam.Exam.MaxScore}" : $"{_exam.Total} points, {_exam.Done} of {_exam.Parts.Count} parts done")</h1>
+        <p class="nn-exam__hint">@TableSizes.Label(_exam.Size), started @_exam.StartedAt.ToLocalTime().ToString("MMM d")</p>
+
+        @if (_error is not null)
+        {
+            <div class="alert alert-danger" role="alert">@_error</div>
+        }
+
+        @if (_exam.Next is { } next)
+        {
+            <section class="nn-exam__start" aria-label="Next part">
+                <p><strong>@next.Drill.Name.</strong> @next.Drill.Summary</p>
+                <p class="nn-exam__hint">@next.Drill.Success</p>
+                <button type="button" class="btn btn-primary nn-exam__go" disabled="@_busy" @onclick="NextAsync">
+                    @(next.View switch
+                    {
+                        null or { State.ShotsTaken: 0 } => "Start this part",
+                        { Session.Status: SessionStatus.InProgress } => "Carry on with this part",
+                        _ => "Shoot this part again",
+                    })
+                </button>
+            </section>
+        }
+
+        <ol class="nn-exam__parts">
+            @foreach (var part in _exam.Parts)
+            {
+                <li>
+                    <span class="nn-exam__name">
+                        @if (part.IsDone)
+                        {
+                            <a href="/drills/play/@part.View!.Session.DrillSessionId">@part.Drill.Name</a>
+                        }
+                        else
+                        {
+                            @part.Drill.Name
+                        }
+                    </span>
+                    <span class="nn-exam__bar" aria-hidden="true">
+                        <span style="width: @(part.IsDone ? 100 * part.View!.State.Score / part.Drill.MaxScore : 0)%"></span>
+                    </span>
+                    <span class="nn-exam__score">@(part.IsDone ? $"{part.View!.State.Score}/{part.Drill.MaxScore}" : "–")</span>
+                </li>
+            }
+        </ol>
+
+        @if (_exam.IsComplete)
+        {
+            <p class="nn-exam__hint">
+                One sitting moves around a lot by luck alone. Five or more tell you something.
+            </p>
+        }
+
+        @if (_confirmDelete)
+        {
+            <p>
+                <button type="button" class="btn btn-danger" @onclick="DeleteAsync">Yes, delete the exam and its parts</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="() => _confirmDelete = false">Keep it</button>
+            </p>
+        }
+        else
+        {
+            <p><button type="button" class="btn btn-link" @onclick="() => _confirmDelete = true">Delete this exam&hellip;</button></p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid RunId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Guid _viewerId;
+    private ExamView? _exam;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _confirmDelete;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = (await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (Guid.TryParse(claim, out _viewerId)) _exam = (await Drills.GetExamAsync(_viewerId, RunId)).Value;
+        _loading = false;
+    }
+
+    private async Task NextAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        var result = await Drills.NextExamPartAsync(_viewerId, RunId);
+        if (result.Success)
+        {
+            Navigation.NavigateTo($"/drills/play/{result.Value!.Session.DrillSessionId}");
+            return;
+        }
+        _error = result.ErrorMessage;
+        _busy = false;
+    }
+
+    private async Task DeleteAsync()
+    {
+        var examId = _exam!.Exam.Id;
+        await Drills.DeleteExamAsync(_viewerId, RunId);
+        Navigation.NavigateTo($"/exams/{examId}");
+    }
+}

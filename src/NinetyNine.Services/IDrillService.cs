@@ -46,6 +46,25 @@ public sealed record DrillProgress(
     Drill Drill, string? ShotName, TableSize Size, IReadOnlyList<double> Results, double? Best, double? Average,
     IReadOnlyList<DrillStep> Steps, DateTime LastAt);
 
+/// <summary>One part of an exam: the drill, and how it went if it has been started.</summary>
+public sealed record ExamPart(Drill Drill, DrillView? View)
+{
+    /// <summary>Finished with a score that counts.</summary>
+    public bool IsDone => View is { IsPartial: false, Session.Status: SessionStatus.Completed };
+}
+
+/// <summary>One sitting of an exam.</summary>
+public sealed record ExamView(
+    Exam Exam, Guid RunId, TableSize Size, DateTime StartedAt, IReadOnlyList<ExamPart> Parts)
+{
+    public int Total => Parts.Where(p => p.IsDone).Sum(p => p.View!.State.Score);
+    public int Done => Parts.Count(p => p.IsDone);
+    public bool IsComplete => Done == Parts.Count;
+
+    /// <summary>The part to shoot next, or null when it is finished.</summary>
+    public ExamPart? Next => Parts.FirstOrDefault(p => !p.IsDone);
+}
+
 /// <summary>
 /// Shot drills. A session belongs to the player who started it; anybody else
 /// gets <c>DrillNotFound</c>, the same as one that does not exist.
@@ -64,7 +83,7 @@ public interface IDrillService
     /// </summary>
     Task<ServiceResult<DrillView>> RecordAsync(
         Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, int? ballsLeft = null,
-        CancellationToken ct = default);
+        int? points = null, CancellationToken ct = default);
 
     /// <summary>Takes back the last shot, reopening a finished session.</summary>
     Task<ServiceResult<DrillView>> UndoAsync(Guid callerId, Guid sessionId, long version, CancellationToken ct = default);
@@ -73,6 +92,28 @@ public interface IDrillService
     Task<ServiceResult> FinishAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
 
     Task<ServiceResult> DeleteAsync(Guid callerId, Guid sessionId, CancellationToken ct = default);
+
+    /// <summary>Keeps the total of a drill shot from its author's sheets.</summary>
+    Task<ServiceResult<DrillView>> LogPaperAsync(
+        Guid callerId, string drillId, TableSpec table, int total, CancellationToken ct = default);
+
+    /// <summary>Begins an exam. Nothing is stored until its first part is.</summary>
+    Task<ServiceResult<DrillView>> StartExamAsync(
+        Guid callerId, string examId, TableSpec table, CancellationToken ct = default);
+
+    /// <summary>
+    /// The part of an exam to shoot now: the one in hand, or the next one,
+    /// started on the same table. <c>ExamOver</c> when there is none left.
+    /// </summary>
+    Task<ServiceResult<DrillView>> NextExamPartAsync(Guid callerId, Guid runId, CancellationToken ct = default);
+
+    Task<ServiceResult<ExamView>> GetExamAsync(Guid callerId, Guid runId, CancellationToken ct = default);
+
+    /// <summary>The caller's sittings of every exam, newest first.</summary>
+    Task<IReadOnlyList<ExamView>> ListExamsAsync(Guid callerId, CancellationToken ct = default);
+
+    /// <summary>Deletes a sitting and all its parts.</summary>
+    Task<ServiceResult> DeleteExamAsync(Guid callerId, Guid runId, CancellationToken ct = default);
 
     Task<IReadOnlyList<DrillView>> ListInProgressAsync(Guid callerId, CancellationToken ct = default);
 

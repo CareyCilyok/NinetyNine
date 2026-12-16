@@ -19,6 +19,8 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
         ArgumentNullException.ThrowIfNull(request);
         if (DrillCatalog.Find(request.DrillId) is not { } drill)
             return Fail("DrillNotFound", "There is no drill by that name.");
+        if (drill.Kind == DrillKind.Paper)
+            return Fail("PaperOnly", "This one is shot from its own sheets. Enter the total when you're done.");
 
         string? name = null;
         var shots = drill.Shots;
@@ -60,7 +62,7 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
 
     public async Task<ServiceResult<DrillView>> RecordAsync(
         Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, int? ballsLeft = null,
-        CancellationToken ct = default)
+        int? points = null, CancellationToken ct = default)
     {
         if (await FindAsync(callerId, sessionId, ct) is not { } view) return NotFound();
         var session = view.Session;
@@ -70,11 +72,23 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
         if (ballsLeft is { } left && (left < 1 || left > view.Drill.Levels[view.State.Step].Balls))
             return Fail("BadBallsLeft", "That is more balls than this level has.");
 
+        if (view.Drill.Grid is { } grid)
+        {
+            if (points is not { } cell || cell < 0 || cell > grid.ShotsEach)
+                return Fail("BadPoints", $"Say how many of the {grid.ShotsEach} you made.");
+            made = cell == grid.ShotsEach;
+        }
+        else
+        {
+            points = null;
+        }
+
         session.Shots.Add(new DrillShot
         {
             Made = made,
             Miss = made || !view.Drill.NeedsPosition ? null : miss,
             BallsLeft = ballsLeft,
+            Points = points,
             At = DateTime.UtcNow,
         });
         if (session.Shots.Count >= session.PlannedShots) Complete(session);
@@ -118,6 +132,105 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
             return ServiceResult.Fail("DrillNotFound", "Drill not found.");
         await sessions.DeleteAsync(sessionId, ct);
         return ServiceResult.Ok();
+    }
+
+    public async Task<ServiceResult<DrillView>> LogPaperAsync(
+        Guid callerId, string drillId, TableSpec table, int total, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        if (DrillCatalog.Find(drillId) is not { Kind: DrillKind.Paper } drill)
+            return Fail("DrillNotFound", "There is no drill by that name.");
+        if (total < 0 || total > drill.PaperMax)
+            return Fail("BadPoints", $"The total is from 0 to {drill.PaperMax}.");
+
+        var session = new DrillSession
+        {
+            PlayerId = callerId,
+            DrillId = drill.Id,
+            DrillVersion = drill.Version,
+            Table = table,
+            PlannedShots = 1,
+            Shots = [new DrillShot { Points = total }],
+        };
+        Complete(session);
+        await sessions.CreateAsync(session, ct);
+        return ServiceResult<DrillView>.Ok(View(session)!);
+    }
+
+    public async Task<ServiceResult<DrillView>> StartExamAsync(
+        Guid callerId, string examId, TableSpec table, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return ExamCatalog.Find(examId) is { } exam
+            ? await StartPartAsync(callerId, exam.Parts[0], table,
+                new ExamRun { ExamId = exam.Id, ExamVersion = exam.Version }, ct)
+            : Fail("ExamNotFound", "There is no exam by that name.");
+    }
+
+    public async Task<ServiceResult<DrillView>> NextExamPartAsync(
+        Guid callerId, Guid runId, CancellationToken ct = default)
+    {
+        if ((await GetExamAsync(callerId, runId, ct)).Value is not { } exam)
+            return Fail("ExamNotFound", "Exam not found.");
+        if (exam.Next is not { } next) return Fail("ExamOver", "That was the last part.");
+        if (next.View is { Session.Status: SessionStatus.InProgress } open) return ServiceResult<DrillView>.Ok(open);
+
+        // A part that was stopped too soon to score is shot again from the start.
+        if (next.View is { } tooShort) await sessions.DeleteAsync(tooShort.Session.DrillSessionId, ct);
+
+        var any = exam.Parts.First(p => p.View is not null).View!.Session;
+        return await StartPartAsync(callerId, next.Drill, any.Table, any.Exam!, ct);
+    }
+
+    public async Task<ServiceResult<ExamView>> GetExamAsync(Guid callerId, Guid runId, CancellationToken ct = default) =>
+        (await ListExamsAsync(callerId, ct)).FirstOrDefault(e => e.RunId == runId) is { } exam
+            ? ServiceResult<ExamView>.Ok(exam)
+            : ServiceResult<ExamView>.Fail("ExamNotFound", "Exam not found.");
+
+    public async Task<IReadOnlyList<ExamView>> ListExamsAsync(Guid callerId, CancellationToken ct = default) =>
+        [.. (await ViewsAsync(callerId, ct))
+            .Where(v => v.Session.Exam is not null)
+            .GroupBy(v => v.Session.Exam!.RunId)
+            .Select(Sitting)
+            .OfType<ExamView>()
+            .OrderByDescending(e => e.StartedAt)];
+
+    public async Task<ServiceResult> DeleteExamAsync(Guid callerId, Guid runId, CancellationToken ct = default)
+    {
+        var parts = (await ViewsAsync(callerId, ct)).Where(v => v.Session.Exam?.RunId == runId).ToList();
+        if (parts.Count == 0) return ServiceResult.Fail("ExamNotFound", "Exam not found.");
+        foreach (var part in parts) await sessions.DeleteAsync(part.Session.DrillSessionId, ct);
+        return ServiceResult.Ok();
+    }
+
+    private static ExamView? Sitting(IGrouping<Guid, DrillView> run)
+    {
+        var first = run.MinBy(v => v.Session.StartedAt)!.Session;
+        if (ExamCatalog.Find(first.Exam!.ExamId, first.Exam.ExamVersion) is not { } exam) return null;
+
+        // Two open pages could have started the same part twice: the one with
+        // more in it counts.
+        return new ExamView(exam, run.Key, first.Table.Size, first.StartedAt,
+            [.. exam.Parts.Select(drill => new ExamPart(drill, run
+                .Where(v => v.Drill.Id == drill.Id)
+                .OrderByDescending(v => v.State.ShotsTaken)
+                .FirstOrDefault()))]);
+    }
+
+    private async Task<ServiceResult<DrillView>> StartPartAsync(
+        Guid callerId, Drill drill, TableSpec table, ExamRun run, CancellationToken ct)
+    {
+        var session = new DrillSession
+        {
+            PlayerId = callerId,
+            DrillId = drill.Id,
+            DrillVersion = drill.Version,
+            Table = table,
+            PlannedShots = drill.Shots,
+            Exam = run,
+        };
+        await sessions.CreateAsync(session, ct);
+        return ServiceResult<DrillView>.Ok(View(session)!);
     }
 
     public async Task<IReadOnlyList<DrillView>> ListInProgressAsync(Guid callerId, CancellationToken ct = default) =>

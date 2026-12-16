@@ -477,6 +477,7 @@ async function main() {
   await rotationChecks(cdp);
   await drillChecks(cdp);
   await runoutChecks(cdp);
+  await examChecks(cdp);
   await raceSweatChecks(cdp);
   ws.close();
 }
@@ -923,6 +924,68 @@ async function runoutChecks(page) {
   await open();
   check("runout ladder: next time starts there",
         await page.waitFor(() => page.eval(`document.querySelector('#drill-level').selectedOptions[0].text === 'Level 14, where you left off'`), 5000));
+}
+
+/** The fundamentals exam, the draw grid, and a total from paper. */
+async function examChecks(page) {
+  const main = () => page.eval(`document.querySelector('main')?.innerText ?? ''`);
+  const sees = (pattern, ms = 10000) => page.waitFor(async () => pattern.test(await main()), ms);
+  const click = async (label) => {
+    await sleep(650);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('main button, main a')].find(x => (x.innerText || x.textContent).trim() === ${JSON.stringify(label)}); b?.click(); return !!b; })()`);
+  };
+  const open = async (path, ready) => {
+    await page.goto(`${BASE}${path}`);
+    await page.waitFor(() => page.eval(`!!document.querySelector('${ready}') && !!window.Blazor`), 20000);
+    await sleep(1500);
+  };
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+
+  await page.goto(`${BASE}/drills`);
+  check("exams: they are listed with the drills", await sees(/Fundamentals exam/) && await sees(/Exams on paper/));
+  await open("/exams/fundamentals", "#exam-table");
+  await click("Start the exam");
+  check("exams: a new one shows its eight parts",
+        await sees(/0 points, 0 of 8 parts done/) && await page.eval(`document.querySelectorAll('.nn-exam__parts li').length === 8`), await main());
+  const sitting = await page.eval("location.pathname");
+  await sleep(1200);
+  await click("Carry on with this part") || await click("Start this part");
+  await sees(/Shot 1 of 10/);
+  await sleep(1000);
+  for (let n = 2; n <= 9; n++) { await click("Made it"); await sees(new RegExp(`Shot ${n} of 10`)); }
+  await click("Stop here");
+  check("exams: a ladder that is safe at ten can stop early", await sees(/10 out of 10/), await main());
+  await click("On with the exam");
+  check("exams: the total moves and the next part is ready",
+        await sees(/10 points, 1 of 8 parts done/) && await sees(/Stop shots\./), await main());
+  const other = await secondBrowser();
+  await other.goto(`${BASE}/mock/signin-as?displayName=${process.env.UX_SMOKE_FRIEND || "tom"}&returnUrl=${sitting}`);
+  check("exams: not even a friend can open one",
+        await other.waitFor(() => other.eval(`/Exam not found/.test(document.querySelector('main')?.innerText ?? '')`), 10000));
+  await open(sitting, ".nn-exam__parts");
+  await click("Delete this exam…");
+  await click("Yes, delete the exam and its parts");
+  check("exams: one can be deleted whole", await page.waitFor(() => page.eval(`location.pathname === '/exams/fundamentals'`), 8000));
+
+  await open("/drills/follow-grid", ".nn-drill__go");
+  await click("Start");
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-shoot__cell')`), 10000);
+  await sleep(800);
+  check("draw and follow: twenty-five cells and the buttons fit the phone",
+        await page.eval(`(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect();
+          const e = document.querySelector('.nn-shoot__entry'), m = document.querySelector('.nn-drill-map').getBoundingClientRect();
+          return document.querySelectorAll('.nn-drill-map tbody td').length === 25 && m.bottom <= e.getBoundingClientRect().top + 1
+            && r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1; })()`));
+  await click("All 3");
+  await sees(/Follow 2 diamonds/);
+  await click("1");
+  check("draw and follow: a cell is one tap, and the map fills in",
+        await sees(/1 diamond away\. Follow 3 diamonds\./) && await page.eval(`[...document.querySelectorAll('.nn-drill-map tbody td')].slice(0, 2).map(x => x.innerText.trim()).join() === '3/3,1/3'`), await main());
+
+  await open("/drills/skills-1", "#drill-total");
+  await page.eval(`(() => { const i = document.querySelector('#drill-total'); i.value = '37'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await click("Save");
+  check("exams on paper: a total is kept", await sees(/Last\s+37/), await main());
 }
 
 /** A friend sweats a race against the ghost. */
