@@ -347,6 +347,13 @@ lives in one place. Frames recorded through it store `Frame.BallsPocketed` (null
 frame) and `Frame.BreakScratch`. `Game.EditCompletedFrame` rewrites a finished frame and
 recomputes running totals, on in-progress and completed games alike.
 
+### Sources and credits (`/credits`)
+
+Every rule, drill, picture and package the app draws on is credited in `Web/Credits.cs`, shown at
+`/credits`. Add the source in the same change that uses it; `CreditsTests` catches a missing
+photograph or shipped package, but not a missing rule source. Describe rules in our own words and link
+to the original. If a site refuses automated access, stop: don't fetch it another way.
+
 ### Feedback (`docs/design/feedback-mechanism/`, phases 1 to 3)
 
 Players flag things; triagers reply and decide. Design and threat model are in
