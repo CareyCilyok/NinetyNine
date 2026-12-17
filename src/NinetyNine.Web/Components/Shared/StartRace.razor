@@ -198,6 +198,13 @@
                 </p>
             </fieldset>
         }
+        @if (OffersEarlyTen)
+        {
+            <label class="nn-start__check">
+                <input type="checkbox" id="race-early-ten" @bind="_earlyTen" />
+                <span>A called 10 wins any time <small>(CSI rules; otherwise it has to be the last ball)</small></span>
+            </label>
+        }
         @if (_opponent == "ghost")
         {
             <label class="nn-start__check">
@@ -255,6 +262,7 @@
     private int? _theirRackTarget;
     private OwedBalls _owed;
     private bool _hardGhost;
+    private bool _earlyTen;
     private bool _theyBreak;
     private bool _winnerBreaks;
     private bool _starting;
@@ -273,6 +281,9 @@
     private string RackUnit => RaceText.CountsBalls(_game) ? "Balls" : "Points a rack";
     private bool InRuns => RaceText.IsRuns(_game);
     private bool Alone => _opponent == "nobody";
+
+    /// <summary>Not against the ghost: there the point is to run the rack.</summary>
+    private bool OffersEarlyTen => _game == GameDiscipline.TenBall && _opponent != "ghost";
 
     private void SetLengths() => _mine = _theirs = Ahead ? RaceText.UsualLead(_game) : RaceText.UsualRace(_game);
 
@@ -348,6 +359,7 @@
                 WinnerBreaks = !ghost && !ToPoints && _winnerBreaks,
                 NoBallInHandAfterBreak = ghost && _hardGhost,
                 GhostWinsOnBreakScratch = ghost && _hardGhost,
+                EarlyTenWins = OffersEarlyTen && _earlyTen,
                 OwedBallsCancel = RaceText.CountsBalls(_game) && _owed is (OwedBalls.Cancel or OwedBalls.Both),
                 OwedBallsLose = RaceText.CountsBalls(_game) && _owed is (OwedBalls.FiveLoses or OwedBalls.Both) ? OwedLimit : null,
             },

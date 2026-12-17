@@ -41,6 +41,7 @@
         "threeFouls": { "type": "boolean" },
         "eightOnBreak": { "enum": ["breakerChooses", "wins"] },
         "nineOnBreakWins": { "type": "boolean" },
+        "earlyTenWins": { "type": "boolean" },
         "eightBallFoulsBehindHeadString": { "type": "boolean" },
         "owedBallsLose": { "type": "integer", "minimum": 1 },
         "owedBallsCancel": { "type": "boolean" },

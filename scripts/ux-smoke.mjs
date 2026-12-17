@@ -605,6 +605,43 @@ async function raceChecks(page) {
   await press("Made 1, 9");
   check("race: the 9 off a combination wins the rack for the shooter", await scoreIs("0-1"), await score());
   await remove();
+
+  // 10-ball by the CSI rule: a called 10 wins early, and one that only fell along does not.
+  await page.goto(`${BASE}/play`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  const choose = async (selector, text) => {
+    await page.eval(`(() => {
+      const s = document.querySelector('${selector}');
+      s.value = [...s.options].find(o => o.text === ${JSON.stringify(text)}).value;
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await sleep(600);
+  };
+  await choose("#race-game", "10-ball");
+  await choose("#race-opponent", FRIEND);
+  check("10-ball: the early 10 rule is offered, and off", await page.eval(`document.querySelector('#race-early-ten')?.checked === false`));
+  await page.eval(`document.querySelector('#race-early-ten').click()`);
+  await sleep(600);
+  await page.eval(`document.querySelector('.nn-start-race__go').click()`);
+  await until(/Rack 1/, ".nn-play__frame", 15000);
+  await sleep(1200);
+  check("10-ball: the rule in play is named", /A called 10 wins any time/.test(await text(".nn-play")));
+  await tapBall(2); await until(/2 down/, ".nn-play__finish");
+  await press("Broke: 2 down");
+  await until(/at the table/, ".nn-play__notice");
+  await sleep(800);
+  await tapBall(10); await sleep(250); await tapBall(1);
+  await until(/and the rack/, ".nn-play__finish");
+  check("10-ball: nothing is offered after a 10 that wins", !/then missed|then safe/.test(await text(".nn-race")));
+  await press("The 10 wasn't called");
+  await sleep(900);
+  check("10-ball: one that was not called is spotted", (await score()) === "0-0"
+        && await page.eval(`[...document.querySelectorAll('.nn-race__ball')].length > 0 && !document.querySelectorAll('.nn-race__ball')[9]?.disabled`), await score());
+  await tapBall(10); await until(/Made 10, and the rack/, ".nn-play__finish");
+  await press("Made 10, and the rack");
+  check("10-ball: one that was called wins the rack", await scoreIs("1-0"), await score());
+  await remove();
 }
 
 /** One Pocket, under each way of playing owed balls, and 9-Ball Banks. */

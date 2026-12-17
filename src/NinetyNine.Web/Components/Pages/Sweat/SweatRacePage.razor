@@ -31,6 +31,7 @@
         <p class="nn-sweat-race__meta">
             <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active && !inRuns ? $" · rack {active.RackNumber}" : "")</span>
             @if (counts) { <span>@RaceText.OwedRule(view.Session.Options)</span> }
+            @if (RaceText.UnusualRule(view.Session.Options) is { } unusual) { <span>@unusual</span> }
             <RailCount TableId="_race.Id" />
         </p>
 

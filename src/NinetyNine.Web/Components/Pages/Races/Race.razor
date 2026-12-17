@@ -148,6 +148,10 @@ else
             {
                 <p class="nn-race__rule">@RaceText.OwedRule(_view.Session.Options)</p>
             }
+            @if (RaceText.UnusualRule(_view.Session.Options) is { } unusual)
+            {
+                <p class="nn-race__rule">@unusual</p>
+            }
             @if (_editingNote)
             {
                 <div class="nn-race__note-edit">
@@ -423,8 +427,14 @@ else
 
         return _picked.Count == 0
             ? new($"Ran out{Worth(state.BallsOnTable)}", () => RecordAsync(RanOut()))
-            : new($"Made {RaceText.Balls(_picked)}{Worth(_picked)}{AndTheRack(state)}", () => RecordAsync(Pocketed([.. _picked])));
+            : new($"Made {RaceText.Balls(_picked)}{Worth(_picked)}{AndTheRack(state)}", () => RecordAsync(Pocketed(InOrder())));
     }
+
+    /// <summary>A called 10 that wins ends the rack, so it goes last, whichever ball was tapped first.</summary>
+    private int[] InOrder() => TenMayWin ? [.. _picked.OrderBy(b => b == 10)] : [.. _picked];
+
+    /// <summary>The 10 is tapped, and by the rule in play it wins now if it was called.</summary>
+    private bool TenMayWin => _view!.Session.Options.EarlyTenWins && _picked.Contains(10);
 
     private IEnumerable<RaceAction> Actions(RackState state)
     {
@@ -445,9 +455,17 @@ else
             yield break;
         }
 
-        yield return new(picked.Length == 0 ? "Missed" : "…then missed", () => EndTurnAsync(Missed()));
-        if (!AgainstGhost)
-            yield return new(picked.Length == 0 ? "Safety" : "…then safe", () => EndTurnAsync(Safe()));
+        // It fell along with the ball that was called: that one counts, and the 10 is spotted.
+        if (TenMayWin && picked.Length > 1)
+            yield return new("The 10 wasn't called", () => RecordAsync(Pocketed([.. picked.Where(b => b != 10)])));
+
+        // Nothing follows a 10 that wins.
+        if (!TenMayWin)
+        {
+            yield return new(picked.Length == 0 ? "Missed" : "…then missed", () => EndTurnAsync(Missed()));
+            if (!AgainstGhost)
+                yield return new(picked.Length == 0 ? "Safety" : "…then safe", () => EndTurnAsync(Safe()));
+        }
         yield return new("Scratched", () => FoulAsync(FoulKind.Scratch));
         yield return new("Fouled", () => FoulAsync(FoulKind.Standard));
         if (state.PushOutAvailable) yield return new("Pushed out", () => RecordAsync(Pushed(picked)));
@@ -471,6 +489,7 @@ else
 
     /// <summary>Rotation to 61: the balls tapped may be enough to win.</summary>
     private string AndTheRack(RackState state) =>
+        TenMayWin && state.Phase != RackPhase.Break ? ", and the rack" :
         NumbersToATarget && state.Scores[state.SeatToAct] + RaceText.Worth(_view!.Part.Discipline, _picked)
             >= RaceText.RackTarget(_view, state.SeatToAct) ? ", and the rack" : "";
 

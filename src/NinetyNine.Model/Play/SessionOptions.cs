@@ -28,6 +28,14 @@ public sealed record SessionOptions
     /// <summary>9-ball: a 9 made on a legal break wins. Otherwise it is spotted.</summary>
     public bool NineOnBreakWins { get; init; } = true;
 
+    /// <summary>
+    /// 10-ball: a called 10 wins at any time after the break, as CueSports
+    /// International plays it. Otherwise it has to be the last ball, as the WPA
+    /// plays it, and an early one is spotted. On the break it is spotted
+    /// either way.
+    /// </summary>
+    public bool EarlyTenWins { get; init; }
+
     /// <summary>8-ball: ball in hand after a foul is behind the head string only.</summary>
     public bool EightBallFoulsBehindHeadString { get; init; }
 

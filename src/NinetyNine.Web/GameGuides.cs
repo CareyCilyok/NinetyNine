@@ -164,7 +164,7 @@ public static class GameGuides
         },
 
         new("10-ball", "10-ball", [GameDiscipline.TenBall],
-            "Like 9-ball, but you call every shot, and the 10 has to be last.",
+            "Like 9-ball, but you call every shot, and the 10 usually has to be last.",
             [
                 new("The break",
                 [
@@ -184,10 +184,15 @@ public static class GameGuides
                     "A foul gives the other player ball in hand anywhere.",
                     "Three fouls in a row lose the rack. Tell a player who is on two: the app counts the third either way.",
                 ]),
-                new("Winning", ["Make the 10 when it is the only ball left. That wins the rack.", RaceLength.Points[0]]),
+                new("Winning",
+                [
+                    "Make the 10 when it is the only ball left. That wins the rack.",
+                    "You can choose the other common rule when you start: a called 10 wins at any time after the break.",
+                    RaceLength.Points[0],
+                ]),
             ])
         {
-            OfficialRules = [Wpa, Csi("A called 10 wins at any time after the break. Here it has to be the last ball.")],
+            OfficialRules = [Wpa, Csi("A called 10 wins at any time after the break. You can choose that when you start.")],
         },
 
         new("one-pocket", "One Pocket", [GameDiscipline.OnePocket],

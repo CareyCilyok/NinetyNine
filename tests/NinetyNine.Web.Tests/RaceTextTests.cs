@@ -210,4 +210,11 @@ public class RaceTextTests
         RaceText.RackTarget(view, 0).Should().Be(9);
         RaceText.RackTarget(view, 1).Should().Be(7);
     }
+
+    [Fact]
+    public void AnUnusualRule_IsNamed_AndTheUsualOnesAreNot()
+    {
+        RaceText.UnusualRule(new SessionOptions { EarlyTenWins = true }).Should().Contain("10 wins any time");
+        RaceText.UnusualRule(new SessionOptions()).Should().BeNull();
+    }
 }

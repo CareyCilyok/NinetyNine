@@ -509,8 +509,7 @@ either way are left out.
 
 Signed in, `/` is `Shared/PlayerHome.razor`: the player's form, who is on the table, what is waiting
 for them and friends' latest games. Don't add links that only repeat the menu. Signed out, it is the
-public front door. The owner's note is its own page, `/note` (`Pages/Note.razor`), linked from the "Built for the
-love of the game" line on Home. It is the
+public front door. The owner's note is its own page, `/note` (`Pages/Note.razor`), linked from the "Built by pool geeks" line on Home. It is the
 owner's own words: don't reword it unasked. 
 
 ### How to play (`/how-to-play`)

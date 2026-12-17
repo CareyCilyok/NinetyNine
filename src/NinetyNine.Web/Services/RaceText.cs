@@ -240,6 +240,10 @@ public static class RaceText
         (true, { } n) => $"Owed balls: cancel, and owing {n} loses",
     };
 
+    /// <summary>The rule in play where it is not the usual one, or null. Owed balls are always named: see <see cref="OwedRule"/>.</summary>
+    public static string? UnusualRule(SessionOptions options) =>
+        options.EarlyTenWins ? "A called 10 wins any time" : null;
+
     /// <summary>
     /// What a seat owes, as its rule needs it said: "owes 2", or "owes 3 of 5"
     /// where reaching the limit loses the rack. Null when it owes nothing.

@@ -145,6 +145,29 @@ public class RackEngineTests
             0, RackEndReason.WinningBall);
     }
 
+    /// <summary>CSI 4-1, 4-3.3 and 4-5.2: any called 10 after the break wins; on the break, or uncalled, it is spotted.</summary>
+    [Fact]
+    public void TenBall_WithEarlyTenWins_ACalledTenWinsAtAnyTime_ButNotOnTheBreak()
+    {
+        var csi = Setup(GameDiscipline.TenBall, new SessionOptions { EarlyTenWins = true });
+
+        var broke = Play(csi, BreakShot(BreakOutcome.Legal, 2, 10));
+        (broke.IsOver, broke.SeatToAct).Should().Be((false, 0));
+        broke.BallsOnTable.Should().Contain(10);
+
+        Won(Play(csi, BreakShot(BreakOutcome.Legal, 2), Pocketed(1, 10)), 0, RackEndReason.WinningBall);
+
+        // Fell without the called shot, or on a foul or a push-out: spotted.
+        foreach (var end in new[] { Missed(10), Fouled(FoulKind.Standard, 10), Pushed(10) })
+        {
+            var state = Play(csi, BreakShot(BreakOutcome.Legal, 2), end);
+            state.IsOver.Should().BeFalse();
+            state.BallsOnTable.Should().Contain(10);
+        }
+
+        RuleSet.For(GameDiscipline.TenBall).DefaultOptions.EarlyTenWins.Should().BeFalse("the WPA rule is the default");
+    }
+
     [Fact]
     public void TenBall_WrongPocket_LetsTheOpponentChooseWhoShoots()
     {

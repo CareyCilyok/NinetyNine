@@ -2,7 +2,8 @@ namespace NinetyNine.Model;
 
 /// <summary>
 /// 9-ball and 10-ball (WPA sections 5 and 6). The rack is won with the highest
-/// ball: in 9-ball on any legal shot, in 10-ball only as the last ball.
+/// ball: in 9-ball on any legal shot, in 10-ball only as the last ball, unless
+/// <see cref="SessionOptions.EarlyTenWins"/>.
 /// </summary>
 internal sealed class MoneyBallScorer(RackSetup setup) : RackScorer(setup)
 {
@@ -76,7 +77,9 @@ internal sealed class MoneyBallScorer(RackSetup setup) : RackScorer(setup)
         for (var i = 0; i < e.Balls.Count; i++)
         {
             var ball = e.Balls[i];
-            var early = ball == MoneyBall && IsTenBall && State.BallsOnTable.Count > 1;
+            // With EarlyTenWins a 10 recorded here is one that was called. One that
+            // only fell along with the called ball is spotted, so it is left out.
+            var early = ball == MoneyBall && IsTenBall && !Options.EarlyTenWins && State.BallsOnTable.Count > 1;
             var spot = Spot is { } given
                 && (given.Balls.Contains(ball) || State.BallsOnTable.Count <= given.Last);
             if (early && !spot) continue; // An early 10 is spotted and the shooter carries on.

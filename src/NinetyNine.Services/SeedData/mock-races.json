@@ -8,7 +8,7 @@
       "daysAgo": 2,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "carey", "target": 5 },
         { "displayName": "b_doug", "target": 5 }
@@ -180,7 +180,7 @@
       "daysAgo": 4,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "a_sarah", "target": 7 },
         { "ghost": true, "target": 7 }
@@ -345,7 +345,7 @@
       "format": "race",
       "firstBreakingSeat": 0,
       "handicapNote": "Rack your own",
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "ap_dom", "target": 5 },
         { "displayName": "c_marie", "target": 5, "startingScore": 1, "hasTheBreaks": true, "spotBalls": [ 7, 8 ] }
@@ -460,7 +460,7 @@
       "daysAgo": 6,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": true, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": true, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "a_mike", "target": 4 },
         { "displayName": "ap_riley", "target": 5 }
@@ -601,7 +601,7 @@
       "daysAgo": 13,
       "format": "ahead",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "bp_kevin", "target": 3 },
         { "displayName": "bp_dale", "target": 3 }
@@ -755,7 +755,7 @@
       "daysAgo": 3,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "tom", "target": 3 },
         { "displayName": "c_jason", "target": 3 }
@@ -843,7 +843,7 @@
       "daysAgo": 17,
       "format": "race",
       "firstBreakingSeat": 1,
-      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "c_ricky", "target": 3 },
         { "guestName": "Walt", "target": 3 }
@@ -924,7 +924,7 @@
       "daysAgo": 8,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "a_jorge", "target": 2, "rackTarget": 9 },
         { "displayName": "b_marco", "target": 2, "rackTarget": 7 }
@@ -1091,7 +1091,7 @@
       "daysAgo": 11,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsLose": 5, "owedBallsCancel": true, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsLose": 5, "owedBallsCancel": true, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "bp_anh", "target": 3 },
         { "displayName": "bp_sam", "target": 3 }
@@ -1249,7 +1249,7 @@
       "daysAgo": 21,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "a_quentin", "target": 2 },
         { "displayName": "elite_trent", "target": 2 }
@@ -1387,7 +1387,7 @@
       "daysAgo": 5,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "carey", "target": 60 },
         { "displayName": "ap_riley", "target": 75 }
@@ -1446,7 +1446,7 @@
       "daysAgo": 7,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "b_kaitlyn" }
       ],
@@ -1491,7 +1491,7 @@
       "daysAgo": 10,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "george", "target": 3 },
         { "displayName": "bp_kevin", "target": 3, "rackTarget": 50 }
@@ -1581,7 +1581,7 @@
       "daysAgo": 14,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "george", "target": 50 },
         { "displayName": "b_priya", "target": 40 }
@@ -1689,7 +1689,7 @@
       "daysAgo": 1,
       "format": "race",
       "firstBreakingSeat": 0,
-      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "earlyTenWins": false, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
       "seats": [
         { "displayName": "george", "target": 5 },
         { "displayName": "bp_dale", "target": 5 }
