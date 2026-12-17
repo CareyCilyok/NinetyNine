@@ -49,6 +49,14 @@ public class Frame
     /// </summary>
     public bool BreakScratch { get; set; }
 
+    /// <summary>
+    /// How many balls went down on the break, whether or not they earned the
+    /// bonus. The screen counts 1, 2 and "3 or more", which is stored as 3.
+    /// <c>null</c> means "not recorded": every frame before 2026-12-17, and a
+    /// scratch where nobody said.
+    /// </summary>
+    public int? BallsOnBreak { get; set; }
+
     // ── Computed properties (BsonIgnored in BSON class map) ──────────────────
 
     /// <summary>BreakBonus + BallCount. Maximum 11.</summary>
@@ -84,6 +92,12 @@ public class Frame
         }
         if (BreakScratch && BreakBonus != 0)
             return false;
+        if (BallsOnBreak is { } onBreak)
+        {
+            if (onBreak is < 0 or > 9) return false;
+            if (!BreakScratch && onBreak > 0 != (BreakBonus == 1)) return false;
+            if (!BreakScratch && onBreak > BallsPocketed?.Count) return false;
+        }
         return true;
     }
 
@@ -118,5 +132,6 @@ public class Frame
         Notes = null;
         BallsPocketed = null;
         BreakScratch = false;
+        BallsOnBreak = null;
     }
 }

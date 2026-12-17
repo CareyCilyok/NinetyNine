@@ -32,7 +32,8 @@ public static class RackProjection
     /// Each frame becomes a rack holding exactly one turn — the degenerate
     /// case. Every frame in NinetyNine is broken and shot by the same single
     /// player, so <see cref="Rack.BreakingSeat"/> is always seat 0 and there
-    /// is never a second seat to hand the table to.
+    /// is never a second seat to hand the table to. Nobody wins a frame, so
+    /// <see cref="Rack.WinningSeat"/> stays null.
     /// </para>
     /// </summary>
     /// <param name="game">The game to read. Frames are taken in frame order.</param>
@@ -73,28 +74,35 @@ public static class RackProjection
                 BreakBonus = frame.BreakBonus,
 
                 // BallCount is ball-derived POINTS, not a ball count — the
-                // 9-ball scores 2. It maps to Points, not to BallsPocketed,
-                // and which balls went down was never recorded, so
-                // BallsPocketed stays empty rather than being invented.
+                // 9-ball scores 2. Which balls went down is known only for
+                // frames recorded ball by ball; for the others the list stays
+                // empty rather than being invented.
                 Points = frame.BallCount,
+                BallsPocketed = [.. frame.BallsPocketed ?? []],
+                Fouls = frame.BreakScratch ? 1 : 0,
 
-                EndReason = frame.IsCompleted
-                    ? TurnEndReason.RackCleared
-                    : TurnEndReason.InProgress,
+                EndReason = EndOf(frame, game.IsEfrenVariant),
                 StartedAt = game.WhenPlayed,
                 EndedAt = frame.IsCompleted ? game.CompletedAt ?? game.WhenPlayed : null,
             };
 
             rack.Turns.Add(turn);
 
-            if (frame.IsCompleted)
-                rack.WinningSeat = seat;
-
             racks.Add(rack);
         }
 
         return racks;
     }
+
+    /// <summary>
+    /// How a frame ended. A miss and a foul are not told apart when a frame is
+    /// scored, so an inning that left balls up is a miss.
+    /// </summary>
+    private static TurnEndReason EndOf(Frame frame, bool isEfren) =>
+        !frame.IsCompleted ? TurnEndReason.InProgress
+        : isEfren && frame.BreakScratch ? TurnEndReason.Scratch
+        : frame.BallCount == 10 ? TurnEndReason.RackCleared
+        : TurnEndReason.Miss;
 
     /// <summary>
     /// Total across projected racks for one seat. Equals

@@ -166,6 +166,7 @@ else
             <section class="nn-play__entry"
                      aria-label="@(editing ? $"Edit {Name(entryGame)}, frame {_edit!.Frame}" : $"Score {Name(entryGame)}, frame {entryGame.CurrentFrameNumber}")">
                 <FrameRack BreakBonus="_entry.BreakBonus"
+                           BallsOnBreak="_entry.BallsOnBreak"
                            BallsPocketed="_entry.Balls"
                            BreakScratch="_entry.BreakScratch"
                            ScratchEndsFrame="entryGame.IsEfrenVariant"
@@ -341,7 +342,7 @@ else
 
     private string? EntryProblem => _entry.Entry.ProblemFor(IsEfren);
 
-    private string BlockedLabel => _entry.BreakBonus && _entry.Balls.Count == 0
+    private string BlockedLabel => _entry.BreakBonus && _entry.Balls.Count == 0 && _entry.BallsOnBreak is null or 1
         ? "Tap the ball made on the break"
         : EntryProblem ?? "";
 

@@ -285,8 +285,7 @@ Rules for working on it:
   template or rule: delete its session and restart. Regenerate `mock-races.json` after changing a race or a rule.
 - A `Rack` is ownerless and belongs to a `PlaySession`, not to a `Match`. `Game`, `Frame` and
   `Match` remain the storage of record for 99. **No 99 game is migrated**: `RackProjection.FromGame`
-  reads one as racks, one way only. It still drops ball sets and break scratches and marks every
-  finished frame as cleared, so fix it before building statistics on it (phase 6).
+  reads one as racks, one way only. Nobody wins a frame, so those racks have no winner.
 - **Every table size works for every game, drill and exam.** Use `TableSizes.All` and
   `TableSizes.Label`, never `Enum.GetValues<TableSize>()`. Compare results only within a size.
 
@@ -403,8 +402,20 @@ commit. In an Efren game the frame is over at 0/0/0.
 set of balls pocketed, break scratch. It derives the points, so the 9-counts-double rule
 lives in one place. Frames recorded through it store `Frame.BallsPocketed` (nullable —
 `null` means "not recorded", which is every frame before 2026-12-12 and every match-play
-frame) and `Frame.BreakScratch`. `Game.EditCompletedFrame` rewrites a finished frame and
+frame), `Frame.BreakScratch` and `Frame.BallsOnBreak`. `Game.EditCompletedFrame` rewrites a finished frame and
 recomputes running totals, on in-progress and completed games alike.
+
+### Breaks (`/stats/breaks`)
+
+`IBreakService` reads the caller's own breaks from 99 games and from races, and `BreakRecord` sums the last 100
+per game, table size and ghost or not. Nobody else can see them.
+
+- The break bar counts balls: each tap is one more, up to "3+" (stored as 3), then back to none.
+  **`Frame.BallsOnBreak` never changes the score.** `null` means nobody said; never show it as 0.
+- Only frames recorded ball by ball count, because a bare number cannot tell a dry break from a scratch.
+- What followed a break leaves out the balls made on it. Otherwise a good break looks good by being good.
+- One Pocket and straight pool are left out: their break is a safety.
+- Under 20 breaks show a count ("7 of 12"), not a percentage. Never show a professional rate as a goal.
 
 ### Sweating a game (`/sweat/{gameId}`, `/sweat/race/{sessionId}`)
 

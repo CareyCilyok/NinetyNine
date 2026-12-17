@@ -20,6 +20,7 @@ namespace NinetyNine.Services.Models;
 /// lowest one left on the table — the ball the run stopped on. Frames where
 /// all nine went in are not counted.
 /// </param>
+/// <param name="AllNineRate">Share of frames in which all nine balls went in, 0–1.</param>
 public sealed record PracticeProgress(
     IReadOnlyList<int> RecentTotals,
     double? RecentAverage,
@@ -29,7 +30,8 @@ public sealed record PracticeProgress(
     int FramesWithBallSet,
     double? NineBallRate,
     double? ScratchBreakRate,
-    IReadOnlyDictionary<int, int> StoppedOn)
+    IReadOnlyDictionary<int, int> StoppedOn,
+    double AllNineRate)
 {
     public const int TrendLength = 12;
     public const int WindowSize = 5;
@@ -73,6 +75,7 @@ public sealed record PracticeProgress(
             FramesWithBallSet: recorded.Count,
             NineBallRate: recorded.Count > 0 ? recorded.Count(f => f.BallsPocketed!.Contains(9)) / (double)recorded.Count : null,
             ScratchBreakRate: recorded.Count > 0 ? recorded.Count(f => f.BreakScratch) / (double)recorded.Count : null,
-            StoppedOn: stoppedOn);
+            StoppedOn: stoppedOn,
+            AllNineRate: frames.Count > 0 ? frames.Count(f => f.BallCount == 10) / (double)frames.Count : 0);
     }
 }

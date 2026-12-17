@@ -95,7 +95,7 @@ Sizes are relative: S is a few files, M one vertical slice, L several slices.
 | 3 | Attempts screen and drill catalog: adaptive drills, wagon wheel, grid target. Runout ladder on the race screen. | M |
 | 4 | Count screen: One Pocket, 9-Ball Banks, full-rack banks, American Rotation. | L |
 | 5 | Straight pool (**done**: games, high runs and solo practice) and 61 (**done**). Fargo practice game, 10-ball by balls, Equal Offense and run drills. | M |
-| 6 | Balls made on the break in 99, `RackProjection` fix, ghost racks won, break statistics. | M |
+| 6 | Balls made on the break in 99, `RackProjection` fix, ghost racks won, break statistics (**done**, without the shot after the break). | M |
 | 7 | Draw and follow matrix, Exam I as one sitting, placement challenge if its layouts are cleared. | M |
 
 - **Built by 2026-12-15:** phases 0 to 4, and phase 7 without copying layouts: the fundamentals exam

@@ -208,6 +208,7 @@ public class Game
 
         frame.BallsPocketed = entry.BallsPocketed.Order().ToList();
         frame.BreakScratch = entry.BreakScratch;
+        frame.BallsOnBreak = entry.BallsOnBreak;
         CompleteCurrentFrame(entry.BreakBonusPoints, entry.BallCount, notes);
     }
 
@@ -233,6 +234,7 @@ public class Game
         frame.BallCount = entry.BallCount;
         frame.BallsPocketed = entry.BallsPocketed.Order().ToList();
         frame.BreakScratch = entry.BreakScratch;
+        frame.BallsOnBreak = entry.BallsOnBreak;
 
         int running = 0;
         foreach (var f in Frames.Where(f => f.IsCompleted).OrderBy(f => f.FrameNumber))
@@ -256,7 +258,7 @@ public class Game
 
         var entry = frame.BallsPocketed is null
             ? null
-            : new FrameEntry(frame.BreakBonus == 1, frame.BallsPocketed.ToArray(), frame.BreakScratch);
+            : new FrameEntry(frame.BreakBonus == 1, frame.BallsPocketed.ToArray(), frame.BreakScratch, frame.BallsOnBreak);
 
         foreach (var f in Frames) f.IsActive = false;
         frame.ResetFrame();

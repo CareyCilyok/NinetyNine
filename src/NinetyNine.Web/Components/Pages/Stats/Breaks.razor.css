@@ -1,0 +1,78 @@
+.nn-breaks {
+    width: 100%;
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-4);
+}
+
+.nn-breaks h1 {
+    margin: 0 0 var(--nn-space-5);
+    font-size: 1.625rem;
+    font-weight: 700;
+}
+
+.nn-breaks h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.nn-breaks section {
+    margin-bottom: var(--nn-space-5);
+    padding-top: var(--nn-space-4);
+    border-top: 1px solid var(--nn-border-subtle);
+}
+
+.nn-breaks section p {
+    margin: var(--nn-space-2) 0 0;
+}
+
+.nn-breaks .nn-breaks__hint {
+    margin: 0;
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-breaks__bar {
+    display: flex;
+    gap: 2px;
+    height: 0.75rem;
+    margin: var(--nn-space-3) 0;
+    overflow: hidden;
+    border-radius: var(--nn-radius-sm);
+}
+
+.nn-breaks__bar span {
+    flex: 0 1 0;
+}
+
+.nn-breaks__made { background: var(--nn-accent-teal); }
+.nn-breaks__dry { background: var(--nn-border-strong); }
+.nn-breaks__foul { background: var(--nn-danger); }
+
+.nn-breaks__key {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-right: var(--nn-space-2);
+    border-radius: 2px;
+}
+
+.nn-breaks__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: var(--nn-space-3);
+    margin: 0;
+}
+
+.nn-breaks__facts dt {
+    font-size: var(--nn-text-sm);
+    font-weight: 400;
+    color: var(--nn-text-secondary);
+}
+
+.nn-breaks__facts dd {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+}

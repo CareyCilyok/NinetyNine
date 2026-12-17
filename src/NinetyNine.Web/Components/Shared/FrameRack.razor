@@ -32,6 +32,7 @@
 
     Parameters
         BreakBonus     : did the player pocket on the break
+        BallsOnBreak   : how many, if known. Each tap on the bar counts one more
         BallsPocketed  : set of pocketed ball numbers (1-9)
         Disabled       : true while the parent is persisting
         OnBreakToggle  : Break bar tapped
@@ -40,6 +41,8 @@
         OnBreakAndRun  : "All nine" tapped — the host fills all nine balls
         BreakScratch / ScratchEndsFrame / OnBreakScratch : scratch on the break
 *@
+
+@using NinetyNine.Web.Services
 
 <div class="nn-rack" role="group" aria-label="Score this frame">
 
@@ -52,7 +55,7 @@
                 disabled="@(Disabled || BreakScratch)"
                 data-nn-key="b"
                 aria-pressed="@(BreakBonus ? "true" : "false")"
-                aria-label="Ball on the break. Worth 1 bonus point."
+                aria-label="@BreakAriaLabel"
                 @onclick="HandleBreakToggle">
             <span class="nn-rack__break-mark" aria-hidden="true">
                 @if (BreakBonus)
@@ -64,7 +67,7 @@
                     </svg>
                 }
             </span>
-            <span class="nn-rack__break-label">Ball on the break</span>
+            <span class="nn-rack__break-label">@BreakLabel</span>
             <span class="nn-rack__break-worth" aria-hidden="true">+1</span>
         </button>
 
@@ -148,6 +151,7 @@
 
 @code {
     [Parameter] public bool BreakBonus { get; set; }
+    [Parameter] public int? BallsOnBreak { get; set; }
     [Parameter] public IReadOnlySet<int>? BallsPocketed { get; set; }
     [Parameter] public bool Disabled { get; set; }
 
@@ -185,6 +189,22 @@
         if (Disabled) return;
         if (OnBreakScratch.HasDelegate) await OnBreakScratch.InvokeAsync();
     }
+
+    private string BreakLabel => BallsOnBreak switch
+    {
+        null or 0 => "Ball on the break",
+        1 => "1 on the break",
+        FrameEntryBuffer.MostOnBreak => $"{FrameEntryBuffer.MostOnBreak}+ on the break",
+        var n => $"{n} on the break",
+    };
+
+    private string BreakAriaLabel => (BallsOnBreak switch
+    {
+        null or 0 => BreakBonus ? "Ball on the break." : "Ball on the break, none yet.",
+        1 => "1 ball on the break.",
+        FrameEntryBuffer.MostOnBreak => $"{FrameEntryBuffer.MostOnBreak} or more balls on the break.",
+        var n => $"{n} balls on the break.",
+    }) + " Worth 1 bonus point however many. Tap again for one more.";
 
     private string BreakButtonClass =>
         BreakBonus ? "nn-rack__break nn-rack__break--on" : "nn-rack__break";

@@ -12,10 +12,15 @@ namespace NinetyNine.Model;
 /// The break was a scratch. In a standard game that forfeits the break bonus
 /// and nothing else; in an Efren game the frame is over at zero.
 /// </param>
+/// <param name="BallsOnBreak">
+/// How many balls went down on the break (3 means three or more), or null when
+/// that is not known. It never changes the score.
+/// </param>
 public sealed record FrameEntry(
     bool BreakBonus,
     IReadOnlyCollection<int> BallsPocketed,
-    bool BreakScratch = false)
+    bool BreakScratch = false,
+    int? BallsOnBreak = null)
 {
     /// <summary>An empty frame: nothing pocketed, no bonus.</summary>
     public static FrameEntry Empty { get; } = new(false, []);
@@ -49,6 +54,12 @@ public sealed record FrameEntry(
                 return "A ball can only be pocketed once.";
             if (BreakBonus && BreakScratch)
                 return "A scratch on the break forfeits the break bonus.";
+            if (BallsOnBreak is < 0 or > 9)
+                return "Balls on the break must be 0 through 9.";
+            if (!BreakScratch && BallsOnBreak is { } onBreak && onBreak > 0 != BreakBonus)
+                return "The break bonus goes with a ball on the break.";
+            if (!BreakScratch && BallsOnBreak > BallsPocketed.Count && BallsOnBreak > 1)
+                return $"Tap the {BallsOnBreak} balls made on the break.";
             if (BreakBonus && BallsPocketed.Count == 0)
                 return "The break bonus needs at least one ball pocketed.";
             return null;
@@ -65,6 +76,9 @@ public sealed record FrameEntry(
         if (Problem is { } problem) return problem;
         if (isEfrenVariant && BreakScratch && Points != 0)
             return "In an Efren game a scratch on the break scores nothing.";
+        // Elsewhere the balls are kept, so they have to be among those tapped.
+        if (!isEfrenVariant && BreakScratch && BallsOnBreak > BallsPocketed.Count)
+            return BallsOnBreak == 1 ? "Tap the ball made on the break." : $"Tap the {BallsOnBreak} balls made on the break.";
         return null;
     }
 }

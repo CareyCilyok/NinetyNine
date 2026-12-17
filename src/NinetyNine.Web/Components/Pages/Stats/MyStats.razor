@@ -117,6 +117,11 @@
                         <div>
                             <dt>Ball on the break</dt>
                             <dd>@pr.BreakBallRate.ToString("P0")</dd>
+                            <dd class="nn-progress__delta"><a href="/stats/breaks">All my breaks</a></dd>
+                        </div>
+                        <div>
+                            <dt>All nine made</dt>
+                            <dd>@pr.AllNineRate.ToString("P0")</dd>
                         </div>
                         @if (pr.NineBallRate is { } nine)
                         {

@@ -242,6 +242,14 @@ async function main() {
   await click(`document.querySelector('.nn-rack__break')`);
   const afterBreak = await until(/\+4/);
   check("break bonus adds 1 (total now +4)", /\+4/.test(afterBreak), afterBreak);
+  await click(`document.querySelector('.nn-rack__break')`);
+  check("a second tap counts a second ball on the break, for the same point",
+        await cdp.waitFor(() => cdp.eval(`/^2 on the break/.test(document.querySelector('.nn-rack__break-label').innerText)`), 5000)
+        && /\+4/.test(await readPending()), await readPending());
+  for (let i = 0; i < 2; i++) { await click(`document.querySelector('.nn-rack__break')`); await sleep(400); }
+  check("after 3 or more, the next tap goes back to none", /\+3/.test(await until(/\+3/)));
+  await click(`document.querySelector('.nn-rack__break')`);
+  await until(/\+4/);
 
   // ── Scratch on the break: forfeits the bonus, keeps the balls, and does
   //    NOT end the frame (standard game). ─────────────────────────────────
@@ -253,7 +261,9 @@ async function main() {
   check("scratch on the break does not end the frame",
         (await readFrame()) === frameBefore, await readFrame());
   await click(`document.querySelector('.nn-rack__scratch')`);
-  await sleep(400);
+  check("taking the scratch back restores the bonus", /\+4/.test(await until(/\+4/)));
+  await click(`document.querySelector('.nn-rack__scratch')`);
+  await until(/\+3/);
 
   // ── Keyboard: "5" toggles ball 5 ─────────────────────────────────────────
   await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }))`);
@@ -480,6 +490,7 @@ async function main() {
   await aheadChecks(cdp);
   await rotationChecks(cdp);
   await sixtyOneChecks(cdp);
+  await breakChecks(cdp);
   await straightPoolChecks(cdp);
   await drillChecks(cdp);
   await runoutChecks(cdp);
@@ -897,6 +908,19 @@ async function sixtyOneChecks(page) {
   await click(".nn-play__menu", "/^Stop here, keep the racks$/");
   check("rotation: the racks are kept", await page.waitFor(
     () => page.eval(`/Rotation \\(61\\)/.test(document.querySelector('[aria-labelledby=nn-races-results]')?.innerText ?? '')`), 10000));
+}
+
+/** How I break: 99 and the races played above, each on its own. */
+async function breakChecks(page) {
+  await page.goto(`${BASE}/stats/breaks`);
+  const main = () => page.eval(`document.querySelector('main')?.innerText ?? ''`);
+  check("breaks: 99 and the races are there, and safety breaks are not", await page.waitFor(async () => {
+    const t = await main();
+    return /99/.test(t) && /9-ball/.test(t) && /Rotation \(61\)/.test(t) && !/One Pocket, /.test(t);
+  }, 10000), await main());
+  check("breaks: each game says how many made a ball", await page.eval(
+    `[...document.querySelectorAll('.nn-breaks section')].every(s => /Made a ball\\s+(\\d+ of \\d+|\\d+%)/.test(s.innerText))`));
+  check("breaks: the page fits a phone", await page.eval(`document.documentElement.scrollWidth <= innerWidth`));
 }
 
 /** Straight pool: runs that carry across racks, a game to a target, stopping, and practice alone. */

@@ -11,14 +11,21 @@ namespace NinetyNine.Web.Services;
 /// </summary>
 public sealed class FrameEntryBuffer
 {
+    /// <summary>The most the break bar counts to. It means this many or more.</summary>
+    public const int MostOnBreak = 3;
+
     private HashSet<int> _balls = new();
+    private int? _onBreak;
 
     public bool BreakBonus { get; private set; }
     public bool BreakScratch { get; private set; }
     public IReadOnlySet<int> Balls => _balls;
 
+    /// <summary>Balls made on the break. No bonus and no scratch is a dry break; otherwise null is "nobody said".</summary>
+    public int? BallsOnBreak => _onBreak ?? (BreakBonus || BreakScratch ? null : 0);
+
     /// <summary>The entry as it stands.</summary>
-    public FrameEntry Entry => new(BreakBonus, _balls.ToArray(), BreakScratch);
+    public FrameEntry Entry => new(BreakBonus, _balls.ToArray(), BreakScratch, BallsOnBreak);
 
     public bool HasInput => BreakBonus || BreakScratch || _balls.Count > 0;
 
@@ -26,30 +33,47 @@ public sealed class FrameEntryBuffer
     {
         // An Efren scratch frame is 0/0/0. Tapping a ball on one (reopened by
         // Undo or an edit) means "it was not a scratch after all".
-        if (isEfren) BreakScratch = false;
+        if (isEfren) NotAScratch();
         if (!_balls.Add(ball)) _balls.Remove(ball);
     }
 
+    /// <summary>
+    /// The break bar: one tap for each ball made on the break, and after
+    /// <see cref="MostOnBreak"/> back to none. The bonus is 1 however many.
+    /// </summary>
     public void ToggleBreak(bool isEfren)
     {
         if (BreakScratch)
         {
             if (!isEfren) return;   // standard: a scratch forfeits the bonus
-            BreakScratch = false;   // Efren: see ToggleBall
+            NotAScratch();          // Efren: see ToggleBall
+            if (BreakBonus) return;
         }
-        BreakBonus = !BreakBonus;
+
+        var next = BreakBonus ? (_onBreak ?? 1) + 1 : 1;
+        _onBreak = next > MostOnBreak ? null : next;
+        BreakBonus = _onBreak is not null;
+    }
+
+    /// <summary>It was not a scratch after all, so balls made on the break earn their bonus again.</summary>
+    private void NotAScratch()
+    {
+        if (!BreakScratch) return;
+        BreakScratch = false;
+        BreakBonus = _onBreak > 0;
     }
 
     /// <summary>All nine balls. The break bonus is a separate fact and is left as it is.</summary>
     public void AllNine(bool isEfren)
     {
-        if (isEfren) BreakScratch = false;
+        if (isEfren) NotAScratch();
         _balls = new HashSet<int> { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
     }
 
     public void Clear()
     {
         _balls = new();
+        _onBreak = null;
         BreakBonus = false;
         BreakScratch = false;
     }
@@ -65,16 +89,16 @@ public sealed class FrameEntryBuffer
     /// </returns>
     public bool ToggleScratch(bool isEfren)
     {
-        if (!isEfren)
+        if (BreakScratch)
         {
-            BreakScratch = !BreakScratch;
-            if (BreakScratch) BreakBonus = false;
+            NotAScratch();
             return false;
         }
 
-        if (BreakScratch)
+        if (!isEfren)
         {
-            BreakScratch = false;
+            BreakScratch = true;
+            BreakBonus = false;
             return false;
         }
 
@@ -88,6 +112,7 @@ public sealed class FrameEntryBuffer
     {
         BreakBonus = entry.BreakBonus;
         BreakScratch = entry.BreakScratch;
+        _onBreak = entry.BallsOnBreak > 0 ? entry.BallsOnBreak : null;
         _balls = new HashSet<int>(entry.BallsPocketed);
     }
 
@@ -113,17 +138,18 @@ public sealed class FrameEntryBuffer
     public static FrameEntry? Of(Frame frame) =>
         frame.BallsPocketed is null
             ? null
-            : new FrameEntry(frame.BreakBonus == 1, frame.BallsPocketed.ToArray(), frame.BreakScratch);
+            : new FrameEntry(frame.BreakBonus == 1, frame.BallsPocketed.ToArray(), frame.BreakScratch, frame.BallsOnBreak);
 
-    // Storage form "b|s|1,4,9": break bonus, break scratch, balls.
+    // Storage form "b|s|1,4,9|2": break bonus, break scratch, balls, balls on
+    // the break. The last part is missing in an entry saved before it existed.
     public string Serialize() =>
-        $"{(BreakBonus ? 1 : 0)}|{(BreakScratch ? 1 : 0)}|{string.Join(',', _balls.Order())}";
+        $"{(BreakBonus ? 1 : 0)}|{(BreakScratch ? 1 : 0)}|{string.Join(',', _balls.Order())}|{_onBreak}";
 
     public static bool TryParse(string? value, out FrameEntry entry)
     {
         entry = FrameEntry.Empty;
         var parts = value?.Split('|');
-        if (parts is not { Length: 3 }) return false;
+        if (parts is not { Length: 3 or 4 }) return false;
 
         var balls = new List<int>();
         foreach (var token in parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -132,7 +158,14 @@ public sealed class FrameEntryBuffer
             balls.Add(b);
         }
 
-        entry = new FrameEntry(parts[0] == "1", balls, parts[1] == "1");
+        int? onBreak = null;
+        if (parts is [_, _, _, { Length: > 0 } last])
+        {
+            if (!int.TryParse(last, out var n) || n is < 1 or > 9) return false;
+            onBreak = n;
+        }
+
+        entry = new FrameEntry(parts[0] == "1", balls, parts[1] == "1", onBreak);
         return true;
     }
 }

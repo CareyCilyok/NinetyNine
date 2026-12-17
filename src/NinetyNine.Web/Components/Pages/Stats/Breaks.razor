@@ -1,0 +1,69 @@
+@page "/stats/breaks"
+@attribute [Authorize]
+@using System.Globalization
+@using NinetyNine.Services.Models
+@using NinetyNine.Web.Services
+@inject IBreakService BreakService
+@inject IHttpContextAccessor HttpContextAccessor
+
+@* Your own breaks, game by game. Nobody else can see them. *@
+
+<PageTitle>How I break &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-breaks">
+    <h1>How I break</h1>
+
+    @if (_records.Count == 0)
+    {
+        <p>No breaks yet. They&rsquo;re counted as you score a game of 99 or a race.</p>
+        <a class="btn btn-primary" href="/play">Play</a>
+    }
+    else
+    {
+        @foreach (var r in _records)
+        {
+            <section>
+                <h2>@RaceText.Game(r.Game), @TableSizes.Label(r.Size)</h2>
+                <p class="nn-breaks__hint">@BreakText.Breaks(r.Breaks)@(r.AgainstGhost ? ", against the ghost" : "")</p>
+
+                <div class="nn-breaks__bar" aria-hidden="true">
+                    @if (r.Made > 0) { <span class="nn-breaks__made" style="flex-grow: @Grow(r.Made)"></span> }
+                    @if (r.Dry > 0) { <span class="nn-breaks__dry" style="flex-grow: @Grow(r.Dry)"></span> }
+                    @if (r.Fouled > 0) { <span class="nn-breaks__foul" style="flex-grow: @Grow(r.Fouled)"></span> }
+                </div>
+
+                <dl class="nn-breaks__facts">
+                    <div><dt><span class="nn-breaks__key nn-breaks__made"></span>Made a ball</dt><dd>@BreakText.Share(r.Made, r.Breaks)</dd></div>
+                    <div><dt><span class="nn-breaks__key nn-breaks__dry"></span>Dry</dt><dd>@BreakText.Share(r.Dry, r.Breaks)</dd></div>
+                    <div><dt><span class="nn-breaks__key nn-breaks__foul"></span>Fouled</dt><dd>@BreakText.Share(r.Fouled, r.Breaks)</dd></div>
+                    @if (r.BallsPerBreak is { } balls)
+                    {
+                        <div><dt>Balls a break</dt><dd>@balls.ToString("0.0", CultureInfo.InvariantCulture)</dd></div>
+                    }
+                </dl>
+
+                @if (BreakText.Trend(r) is { } trend) { <p>@trend.</p> }
+                @if (BreakText.After(r) is { } after) { <p>@after</p> }
+            </section>
+        }
+
+        <p class="nn-breaks__hint">
+            Each game covers your last @BreakRecord.Window breaks, and tables of different sizes are never mixed.
+            Even @BreakRecord.Window breaks can be 5 points out either way. &ldquo;Fouled&rdquo; includes scratches and
+            illegal breaks, and balls a break leaves them out. One Pocket and straight pool aren&rsquo;t here, because
+            their break is a safety.
+        </p>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<BreakRecord> _records = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var claim = HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value;
+        if (Guid.TryParse(claim, out var viewerId)) _records = await BreakService.GetBreaksAsync(viewerId);
+    }
+
+    private static string Grow(int n) => n.ToString(CultureInfo.InvariantCulture);
+}

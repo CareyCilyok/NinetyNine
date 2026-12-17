@@ -202,4 +202,37 @@ public class FrameEntryTests
         f.BallsPocketed.Should().BeNull();
         f.BreakScratch.Should().BeFalse();
     }
+
+    // ── Balls on the break ───────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(true, 2, false, 2, true)]
+    [InlineData(true, 3, false, 2, false)]   // three fell, two are tapped
+    [InlineData(true, 0, false, 2, false)]   // a bonus for nothing
+    [InlineData(false, 1, false, 2, false)]  // a ball and no bonus
+    [InlineData(false, 2, true, 2, true)]    // a scratch forfeits the bonus and keeps the balls
+    [InlineData(false, 3, true, 2, false)]
+    [InlineData(true, null, false, 2, true)] // nobody said
+    public void BallsOnBreak_HasToAgreeWithTheRest(bool bonus, int? onBreak, bool scratch, int tapped, bool ok)
+    {
+        var entry = new FrameEntry(bonus, Enumerable.Range(1, tapped).ToArray(), scratch, onBreak);
+        (entry.ProblemFor(isEfrenVariant: false) is null).Should().Be(ok);
+    }
+
+    [Fact]
+    public void BallsOnBreak_IsKept_Edited_AndHandedBack_AndNeverScores()
+    {
+        var game = new Game();
+        game.InitializeFrames();
+        game.CompleteCurrentFrame(new FrameEntry(true, [1, 2, 3], BallsOnBreak: 2));
+        game.Frames[0].BallsOnBreak.Should().Be(2);
+        game.Frames[0].FrameScore.Should().Be(4, "the bonus is 1 however many fell");
+
+        game.EditCompletedFrame(1, new FrameEntry(true, [1, 2, 3], BallsOnBreak: 3));
+        game.Frames[0].BallsOnBreak.Should().Be(3);
+        game.Frames[0].ValidateFrame().Should().BeTrue();
+
+        game.ReopenLastCompletedFrame()!.BallsOnBreak.Should().Be(3);
+        game.Frames[0].BallsOnBreak.Should().BeNull("the frame is empty again");
+    }
 }

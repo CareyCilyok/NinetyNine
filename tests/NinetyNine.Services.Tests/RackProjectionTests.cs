@@ -138,7 +138,25 @@ public class RackProjectionTests
 
         turn.Points.Should().Be(10);
         turn.BallsPocketed.Should().BeEmpty(
-            "NinetyNine never recorded which balls were pocketed");
+            "a frame scored as a number never said which balls were pocketed");
+    }
+
+    [Fact]
+    public void Projection_KeepsTheBalls_TheScratch_AndHowTheFrameEnded()
+    {
+        var game = GameWith();
+        game.CompleteCurrentFrame(new FrameEntry(false, [1, 4], BreakScratch: true));
+        game.CompleteCurrentFrame(new FrameEntry(true, [1, 2, 3, 4, 5, 6, 7, 8, 9]));
+        var efren = GameWith();
+        efren.IsEfrenVariant = true;
+        efren.CompleteCurrentFrame(new FrameEntry(false, [], BreakScratch: true));
+
+        var turns = RackProjection.FromGame(game).Select(r => r.Turns[0]).ToList();
+        turns[0].BallsPocketed.Should().Equal(1, 4);
+        turns[0].Fouls.Should().Be(1);
+        turns[0].EndReason.Should().Be(TurnEndReason.Miss, "in a standard game the inning went on");
+        turns[1].EndReason.Should().Be(TurnEndReason.RackCleared);
+        RackProjection.FromGame(efren)[0].Turns[0].EndReason.Should().Be(TurnEndReason.Scratch);
     }
 
     [Fact]
@@ -173,7 +191,8 @@ public class RackProjectionTests
 
         var racks = RackProjection.FromGame(game);
 
-        racks[0].Turns[0].EndReason.Should().Be(TurnEndReason.RackCleared);
+        racks[0].Turns[0].EndReason.Should().Be(TurnEndReason.Miss, "five balls were left up");
+        racks[0].WinningSeat.Should().BeNull("nobody wins a frame");
         racks[2].Turns[0].EndReason.Should().Be(TurnEndReason.InProgress,
             "an unplayed frame has not been cleared");
         racks[2].WinningSeat.Should().BeNull();
