@@ -29,7 +29,8 @@ public interface ICommunityMessageService
         Guid viewerId, Guid communityId, DateTime? before = null, CancellationToken ct = default);
 
     /// <summary>
-    /// Posts a message. Error codes: <c>NotAMember</c>, <c>MessageEmpty</c>,
+    /// Posts a message, and tells the other members unless they already have
+    /// unread word of this board. Error codes: <c>NotAMember</c>, <c>MessageEmpty</c>,
     /// <c>MessageTooLong</c>, <c>MessageRateLimited</c>.
     /// </summary>
     Task<ServiceResult<CommunityMessage>> PostAsync(

@@ -42,7 +42,20 @@ public sealed class NotificationRepository(
 
     public Task<long> MarkReadByLinkAsync(
         Guid playerId, string linkUrl, DateTime readAt, CancellationToken ct = default) =>
-        MarkReadAsync(Unread(playerId) & Builders<Notification>.Filter.Eq(n => n.LinkUrl, linkUrl), readAt, ct);
+        MarkReadAsync(
+            Unread(playerId) & Builders<Notification>.Filter.Where(
+                n => n.LinkUrl == linkUrl || n.LinkUrl!.StartsWith(linkUrl + "#")),
+            readAt, ct);
+
+    public async Task<IReadOnlyCollection<Guid>> ListPlayersWithUnreadAsync(
+        IReadOnlyCollection<Guid> playerIds, string type, string linkUrl, CancellationToken ct = default)
+    {
+        var found = await _collection.DistinctAsync(
+            n => n.PlayerId,
+            n => playerIds.Contains(n.PlayerId) && n.ReadAt == null && n.Type == type && n.LinkUrl == linkUrl,
+            cancellationToken: ct);
+        return await found.ToListAsync(ct);
+    }
 
     private static FilterDefinition<Notification> Unread(Guid playerId) =>
         Builders<Notification>.Filter.Eq(n => n.PlayerId, playerId)

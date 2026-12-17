@@ -22,6 +22,18 @@ public interface INotificationService
         CancellationToken ct = default);
 
     /// <summary>
+    /// The same for several players, leaving out anyone who has not read the
+    /// last one of this type and link yet. For things that can happen many
+    /// times before somebody looks, such as messages on a board.
+    /// </summary>
+    Task NotifyUnlessWaitingAsync(
+        IReadOnlyCollection<Guid> playerIds,
+        string type,
+        string message,
+        string linkUrl,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Lists notifications for a player, newest first.
     /// </summary>
     Task<IReadOnlyList<Notification>> ListAsync(

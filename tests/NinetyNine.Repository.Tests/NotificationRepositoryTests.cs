@@ -15,7 +15,7 @@ public class NotificationRepositoryTests(MongoFixture fixture)
         var (me, other) = (Guid.NewGuid(), Guid.NewGuid());
         foreach (var (player, link) in new (Guid, string?)[]
                  {
-                     (me, "/feedback/1"), (me, "/feedback/1"), (me, "/feedback/12"), (me, null), (other, "/feedback/1"),
+                     (me, "/feedback/1"), (me, "/feedback/1#replies"), (me, "/feedback/12"), (me, null), (other, "/feedback/1"),
                  })
         {
             await repo.CreateAsync(new Notification { PlayerId = player, Type = "T", Message = "m", LinkUrl = link });

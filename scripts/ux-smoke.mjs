@@ -1489,6 +1489,16 @@ async function boardChecks(writer) {
   const path = new URL(url, `${BASE}/`).pathname;
   const list = (page) => page.eval(`document.querySelector('.nn-board-messages__list')?.innerText ?? ''`);
 
+  // A member with some other page open, and nothing waiting.
+  const member = await secondBrowser();
+  await member.goto(`${BASE}/mock/signin-as?displayName=${FRIEND}&returnUrl=/notifications`);
+  await member.goto(`${BASE}/venues`);
+  await sleep(2500);
+  const bell = () => member.eval(`(() => {
+    const b = document.querySelector('[data-notification-badge]');
+    return !b || b.style.display === 'none' ? 0 : Number(b.textContent.trim());
+  })()`);
+
   // Markup has to come out as the characters that were typed.
   const text = `smoke ${Date.now()} <b>not bold</b>`;
   await writer.goto(`${BASE}${path}`);
@@ -1499,6 +1509,8 @@ async function boardChecks(writer) {
   })()`);
   check("board: a message is posted and shown as typed",
         await writer.waitFor(async () => (await list(writer)).includes(text), 10000), await list(writer));
+  check("board: a member hears of it on an open page by itself",
+        await member.waitFor(async () => (await bell()) === 1, 5000, 50), String(await bell()));
   check("board: markup in a message is never rendered",
         await writer.eval(`!document.querySelector('.nn-board-messages__list b')`));
 
@@ -1510,6 +1522,8 @@ async function boardChecks(writer) {
   check("board: the other member reads it, and cannot delete it",
         (await list(reader)).includes(text)
         && await reader.eval(`![...document.querySelectorAll('.nn-board-messages__list li')].find(li => li.innerText.includes(${JSON.stringify(text)})).querySelector('button')`));
+  check("board: reading it clears the count on that member's other page too",
+        await member.waitFor(async () => (await bell()) === 0, 5000, 50), String(await bell()));
   await reader.goto(`${BASE}/`);
   check("home: once read, it is not new any more",
         await reader.eval(`!document.querySelector('.nn-mine').innerText.includes(${JSON.stringify(text)})`));

@@ -452,8 +452,7 @@ circuit. `InboxNotificationRepository`, `InboxFriendRequestRepository` and `Inbo
 repositories, so a new way to notify somebody needs nothing extra. **Never update the menu from a script**: the sidebar
 is interactive, and Blazor replaces the prerendered copy a script would have found (DEF-036). Opening a page marks
 the notifications whose `LinkUrl` is that page as read, so give a notification the address of the page that deals
-with it. Owner commands run in another process: what they send shows at the next page. Community messages still
-raise no notification.
+with it; a `#place` after it is fine. Owner commands run in another process: what they send shows at the next page.
 
 ### Pictures of people
 
@@ -471,7 +470,9 @@ the home page. `ICommunityMessageService` enforces it all: members only, even in
 authors delete their own messages, the owner or an admin any; 20 an hour; blocked players hidden both
 ways. Text is plain text, cleaned by `FeedbackService.Clean` and never rendered as markup or links.
 `CommunityMembership.MessagesReadAt` is the read marker. Deleting an account or a community deletes
-its messages. No notifications are sent.
+its messages. A post notifies the other members in the app only, one unread notification a board
+(`INotificationService.NotifyUnlessWaitingAsync`), never by email and never repeating what was written. Players blocked
+either way are left out.
 
 ### Home
 

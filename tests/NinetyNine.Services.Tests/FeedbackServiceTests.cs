@@ -34,6 +34,7 @@ public class FeedbackServiceTests(MongoFixture fixture)
             => Task.FromResult<IReadOnlyList<Notification>>([]);
         public Task<long> CountUnreadAsync(Guid playerId, CancellationToken ct = default) => Task.FromResult(0L);
         public Task MarkAllReadAsync(Guid playerId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task NotifyUnlessWaitingAsync(IReadOnlyCollection<Guid> playerIds, string type, string message, string linkUrl, CancellationToken ct = default) => Task.CompletedTask;
         public Task MarkOpenedAsync(Guid playerId, string path, CancellationToken ct = default) => Task.CompletedTask;
     }
 

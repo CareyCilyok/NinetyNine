@@ -82,6 +82,8 @@ public class InboxTests
         public Task<long> MarkAllReadAsync(Guid p, DateTime at, CancellationToken ct = default) => Task.FromResult(Changed);
         public Task<long> MarkReadByLinkAsync(Guid p, string link, DateTime at, CancellationToken ct = default) =>
             Task.FromResult(Changed);
+        public Task<IReadOnlyCollection<Guid>> ListPlayersWithUnreadAsync(
+            IReadOnlyCollection<Guid> p, string type, string link, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class Requests(FriendRequest only) : IFriendRequestRepository

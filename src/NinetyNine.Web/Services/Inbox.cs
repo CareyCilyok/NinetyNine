@@ -51,6 +51,10 @@ public sealed class InboxNotificationRepository(INotificationRepository inner, I
         Guid playerId, string linkUrl, DateTime readAt, CancellationToken ct = default) =>
         Announce(playerId, await inner.MarkReadByLinkAsync(playerId, linkUrl, readAt, ct));
 
+    public Task<IReadOnlyCollection<Guid>> ListPlayersWithUnreadAsync(
+        IReadOnlyCollection<Guid> playerIds, string type, string linkUrl, CancellationToken ct = default) =>
+        inner.ListPlayersWithUnreadAsync(playerIds, type, linkUrl, ct);
+
     private long Announce(Guid playerId, long changed)
     {
         if (changed > 0) inbox.Announce(playerId);

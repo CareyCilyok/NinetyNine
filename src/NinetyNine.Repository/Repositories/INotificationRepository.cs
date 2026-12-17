@@ -26,9 +26,13 @@ public interface INotificationRepository
     Task<long> MarkAllReadAsync(Guid playerId, DateTime readAt, CancellationToken ct = default);
 
     /// <summary>
-    /// The same for the notifications that link to one page, for when the
-    /// player has opened that page.
+    /// The same for the notifications that link to one page, or to a place on
+    /// it (<c>/page#place</c>), for when the player has opened that page.
     /// </summary>
     Task<long> MarkReadByLinkAsync(
         Guid playerId, string linkUrl, DateTime readAt, CancellationToken ct = default);
+
+    /// <summary>Which of these players have an unread notification of this type with this link.</summary>
+    Task<IReadOnlyCollection<Guid>> ListPlayersWithUnreadAsync(
+        IReadOnlyCollection<Guid> playerIds, string type, string linkUrl, CancellationToken ct = default);
 }

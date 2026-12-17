@@ -14,26 +14,28 @@ public class CommunityMessageServiceTests
     private readonly INinetyNineDbContext _ctx;
     private readonly CommunityMessageService _service;
     private readonly FriendService _friends;
+    private readonly NotificationService _notifications;
 
     public CommunityMessageServiceTests(MongoFixture fixture)
     {
         _ctx = fixture.CreateDbContext();
         var players = new PlayerRepository(_ctx, NullLogger<PlayerRepository>.Instance);
+        _notifications = new NotificationService(
+            new NotificationRepository(_ctx, NullLogger<NotificationRepository>.Instance), players,
+            new ConsoleNotificationDeliveryService(NullLogger<ConsoleNotificationDeliveryService>.Instance),
+            NullLogger<NotificationService>.Instance);
         _friends = new FriendService(
             new FriendshipRepository(_ctx, NullLogger<FriendshipRepository>.Instance),
             new FriendRequestRepository(_ctx, NullLogger<FriendRequestRepository>.Instance),
             players,
             new PlayerBlockRepository(_ctx, NullLogger<PlayerBlockRepository>.Instance),
-            new NotificationService(
-                new NotificationRepository(_ctx, NullLogger<NotificationRepository>.Instance), players,
-                new ConsoleNotificationDeliveryService(NullLogger<ConsoleNotificationDeliveryService>.Instance),
-                NullLogger<NotificationService>.Instance),
+            _notifications,
             NullLogger<FriendService>.Instance);
         _service = new CommunityMessageService(
             new CommunityMessageRepository(_ctx),
             new CommunityRepository(_ctx, NullLogger<CommunityRepository>.Instance),
             new CommunityMemberRepository(_ctx, NullLogger<CommunityMemberRepository>.Instance),
-            players, _friends, NullLogger<CommunityMessageService>.Instance);
+            players, _friends, _notifications, NullLogger<CommunityMessageService>.Instance);
     }
 
     private async Task<Guid> Community(string name = "Regulars")
@@ -68,6 +70,45 @@ public class CommunityMessageServiceTests
         var result = await _service.PostAsync(author, community, body);
         result.Success.Should().BeTrue(result.ErrorMessage);
         return result.Value!;
+    }
+
+    [Fact]
+    public async Task AMessage_TellsTheOtherMembersOnce_UntilTheyLook()
+    {
+        var community = await Community();
+        var author = await Member(community, "tom");
+        var reader = await Member(community, "jeri");
+        var blocked = await Member(community, "eli");
+        (await _friends.BlockPlayerAsync(blocked, author)).Success.Should().BeTrue();
+        Task<long> Waiting(Guid player) => _notifications.CountUnreadAsync(player);
+
+        await Post(community, author);
+        await Post(community, author);
+
+        (await Waiting(reader)).Should().Be(1, "a second message adds nothing while the first is unread");
+        (await Waiting(author)).Should().Be(0);
+        (await Waiting(blocked)).Should().Be(0, "they cannot see the message");
+        var notice = (await _notifications.ListAsync(reader)).Single();
+        notice.Message.Should().Be("New messages in Regulars.", "it never repeats what somebody wrote");
+        NotificationService.IsEmailed(notice.Type).Should().BeFalse();
+
+        await _notifications.MarkOpenedAsync(reader, $"/communities/{community}");
+        (await Waiting(reader)).Should().Be(0);
+        await Post(community, author);
+        (await Waiting(reader)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AMessage_ReachesEveryMemberOfABigCommunity()
+    {
+        var community = await Community();
+        var author = await Member(community, "tom");
+        var crowd = Enumerable.Range(0, 120).Select(_ => Guid.NewGuid()).ToList();
+        foreach (var player in crowd) await Join(community, player);
+
+        await Post(community, author);
+
+        (await _ctx.Notifications.DistinctAsync(n => n.PlayerId, n => true)).ToList().Should().BeEquivalentTo(crowd);
     }
 
     [Fact]

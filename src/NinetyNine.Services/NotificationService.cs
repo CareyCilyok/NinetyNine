@@ -73,6 +73,14 @@ public sealed class NotificationService(
         }
     }
 
+    public async Task NotifyUnlessWaitingAsync(
+        IReadOnlyCollection<Guid> playerIds, string type, string message, string linkUrl, CancellationToken ct = default)
+    {
+        var waiting = await notifications.ListPlayersWithUnreadAsync(playerIds, type, linkUrl, ct);
+        foreach (var playerId in playerIds.Except(waiting))
+            await NotifyAsync(playerId, type, message, linkUrl, ct);
+    }
+
     public Task<IReadOnlyList<Notification>> ListAsync(
         Guid playerId, int skip = 0, int limit = 50, CancellationToken ct = default)
         => notifications.ListForPlayerAsync(playerId, skip, limit, ct);

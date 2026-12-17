@@ -12,6 +12,7 @@ public sealed class CommunityMessageService(
     ICommunityMemberRepository members,
     IPlayerRepository players,
     IFriendService friends,
+    INotificationService notifications,
     ILogger<CommunityMessageService> logger) : ICommunityMessageService
 {
     public async Task<ServiceResult<BoardPage>> GetPageAsync(
@@ -47,7 +48,40 @@ public sealed class CommunityMessageService(
 
         var message = new CommunityMessage { CommunityId = communityId, AuthorId = authorId, Body = text };
         await messages.AddAsync(message, ct);
+        await TellMembersAsync(authorId, communityId, ct);
         return ServiceResult<CommunityMessage>.Ok(message);
+    }
+
+    /// <summary>
+    /// One unread notification a board, however much is said on it, and no
+    /// email. The message is posted by now, so a failure here is only logged:
+    /// an error would make its author post it again.
+    /// </summary>
+    private async Task TellMembersAsync(Guid authorId, Guid communityId, CancellationToken ct)
+    {
+        try
+        {
+            if (await communities.GetByIdAsync(communityId, ct) is not { } community) return;
+
+            // Blocked players do not see the message, whichever of the two did the blocking.
+            var left = (await friends.GetBlockedIdsAsync(authorId, ct)).Append(authorId).ToHashSet();
+            const int batch = 100;
+            for (var skip = 0; ; skip += batch)
+            {
+                var page = await members.ListMembersAsync(communityId, skip, batch, ct);
+                await notifications.NotifyUnlessWaitingAsync(
+                    [.. page.Select(m => m.PlayerId).Where(id => !left.Contains(id))],
+                    "CommunityMessagePosted",
+                    $"New messages in {community.Name}.",
+                    $"/communities/{communityId}#messages",
+                    ct);
+                if (page.Count < batch) return;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not tell the members of {CommunityId} about a message", communityId);
+        }
     }
 
     public async Task<ServiceResult> DeleteAsync(
