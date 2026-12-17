@@ -298,8 +298,3 @@
     font-style: italic;
     color: var(--nn-text-tertiary);
 }
-
-.nn-home__note {
-    margin: 0 0 var(--nn-space-7);
-    text-align: center;
-}
