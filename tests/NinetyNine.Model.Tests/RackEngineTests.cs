@@ -677,6 +677,38 @@ public class RackEngineTests
         passed.BallInHand.Should().Be(BallInHand.BehindHeadString);
     }
 
+    [Fact]
+    public void Rotation_OnePointShortEach_GoesToTheLastBall_WithAHandicapToo()
+    {
+        // 72 plays 50. Seat 0 makes 71, then seat 1 clears the other 49.
+        var state = Play(Setup(GameDiscipline.Rotation) with { RackTargets = [72, 50] },
+            BreakShot(BreakOutcome.Legal, 15), Pocketed(14, 13, 12, 11, 6), Missed(), RanOut());
+
+        state.Scores.Should().Equal(71, 49);
+        Won(state, 1, RackEndReason.TargetReached);
+    }
+
+    [Fact]
+    public void Rotation_AnIllegalBreak_IsAFoul_WithBallInHandBehindTheLineOrANewBreak()
+    {
+        var setup = Setup(GameDiscipline.Rotation);
+        var state = Play(setup, BreakShot(BreakOutcome.Illegal));
+        state.SeatToAct.Should().Be(1);
+        state.BallInHand.Should().Be(BallInHand.BehindHeadString);
+        state.ConsecutiveFouls.Should().Equal(1, 0);
+        state.Choices.Should().Equal(TableChoice.Play, TableChoice.RebreakSelf, TableChoice.RebreakOther);
+
+        Play(setup, BreakShot(BreakOutcome.Illegal), Chose(TableChoice.RebreakSelf)).BreakingSeat.Should().Be(1);
+        Play(setup, BreakShot(BreakOutcome.Illegal), Chose(TableChoice.RebreakOther)).BreakingSeat.Should().Be(0);
+    }
+
+    [Fact]
+    public void Rotation_ThreeFoulsInARow_LoseTheRack() =>
+        Won(Play(Setup(GameDiscipline.Rotation),
+                BreakShot(), Missed(), Fouled(), Chose(TableChoice.Play), Missed(),
+                Fouled(), Chose(TableChoice.Play), Missed(), Fouled()),
+            1, RackEndReason.ThreeFouls);
+
     // ── American Rotation ────────────────────────────────────────────────────
 
     [Fact]

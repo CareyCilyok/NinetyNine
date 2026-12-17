@@ -38,7 +38,6 @@
             @for (var i = 0; i < view.Session.Seats.Count; i++)
             {
                 var up = view.State?.SeatToAct == i;
-                var balls = counts && view.State is { } s ? s.Scores[i] : (int?)null;
                 <li class="@(up ? "nn-sweat-race__side nn-sweat-race__side--up" : "nn-sweat-race__side")">
                     @foreach (var person in view.Session.Seats[i].Players)
                     {
@@ -47,7 +46,7 @@
                     <span class="nn-sweat-race__name">
                         @RaceText.Name(view.Session.Seats[i], _race.Names)
                         @if (RaceText.Group(view.State, i) is { } group) { <small>@group</small> }
-                        @if (balls is { } n) { <small>@Math.Max(0, n) of @RaceText.RackTarget(view, i) balls</small> }
+                        @if (RaceText.HasRackTarget(view.Part.Discipline) && view.State is not null) { <small>@RaceText.InTheRack(view, i)</small> }
                         @if (inRuns) { <small>@RaceText.Run(view.Runs[i])</small> }
                         @if (toPoints && !inRuns && view.State is { } rack) { <small>@rack.Scores[i] this rack</small> }
                         @if (RaceText.Owes(view, i) is { } owes) { <small class="nn-sweat-race__owes">@owes</small> }
@@ -167,6 +166,8 @@
             RackEndReason.OwedTooMany => $"{name}, on owed balls",
             RackEndReason.ThreeFouls => $"{name}, on three fouls",
             RackEndReason.EightLost => $"{name}, on an early 8",
+            RackEndReason.TargetReached when RuleSet.For(rack.Discipline).BallsHaveValues =>
+                $"{name}, {rack.ScoreForSeat(seat)}–{rack.ScoreForSeat((seat + 1) % 2)}",
             _ => name,
         };
     }

@@ -92,6 +92,16 @@ public sealed class PlaySessionService(
                     $"The balls you both need can add up to {rules.BallsRacked + 1} at most here.");
         }
 
+        // Rotation to 61 settles one point short each by the last ball, as at
+        // 60-60, so its targets may add up to two more than the rack is worth.
+        if (rules.NumbersMatter && rules.DefaultRackTarget is { } points && session.Seats.Count == 2)
+        {
+            var needed = session.Seats.Select(s => s.RackTarget ?? points).ToList();
+            if (needed.Max() > rules.RackValue || needed.Sum() > rules.RackValue + 2)
+                return Fail("HandicapTooHigh",
+                    $"The points you both need can add up to {rules.RackValue + 2} at most here.");
+        }
+
         await sessions.CreateAsync(session, ct);
         logger.LogInformation("Player {PlayerId} started {Discipline} session {SessionId}",
             callerId, request.Discipline, session.SessionId);

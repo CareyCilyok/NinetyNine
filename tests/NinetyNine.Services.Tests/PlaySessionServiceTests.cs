@@ -291,6 +291,39 @@ public class PlaySessionServiceTests
         (await _service.GetRecordsAsync(_friend)).Single().PointsPerRack.Should().BeApproximately(16 / 3.0, 0.001);
     }
 
+    [Fact]
+    public async Task Rotation_WinsRacksAtSixtyOne_AndStartsTheNextFromNothing()
+    {
+        var view = await Start(Friend(2) with { Discipline = GameDiscipline.Rotation });
+        view = await Record(view, BreakShot(BreakOutcome.Legal, 15), Pocketed(14, 13, 12), Pocketed(7));
+        view.Totals.Should().Equal(1, 0);
+        view.Racks[0].SeatScores.Should().Equal(61, 0);
+        view.ActiveRack!.RackNumber.Should().Be(2);
+        view.ActiveRack.BreakingSeat.Should().Be(1, "the break alternates");
+        view.State!.Scores.Should().Equal(0, 0);
+
+        view = await Record(view, BreakShot(), RanOut());
+        view.Racks[1].SeatScores.Should().Equal(66, 0);
+        view.Session.WinningSeat.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(61, 50, true)]
+    [InlineData(72, 50, true)]      // one short each is settled by the last ball
+    [InlineData(73, 50, false)]
+    [InlineData(121, 1, false)]
+    public async Task Rotation_TakesATargetEach_AsLongAsSomebodyMustGetThere(int mine, int theirs, bool allowed)
+    {
+        var result = await _service.StartAsync(_me, Friend(2) with
+        {
+            Discipline = GameDiscipline.Rotation,
+            MyRackTarget = mine,
+            OpponentRackTarget = theirs,
+        });
+        result.Success.Should().Be(allowed);
+        if (!allowed) result.ErrorCode.Should().Be("HandicapTooHigh");
+    }
+
     private StartSessionRequest StraightPool(int target) => Friend(target) with { Discipline = GameDiscipline.StraightPool };
 
     [Fact]

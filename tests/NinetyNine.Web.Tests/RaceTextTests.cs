@@ -152,6 +152,32 @@ public class RaceTextTests
     }
 
     [Fact]
+    public void Rotation_IsARaceOfRacks_EachPlayedToPoints()
+    {
+        const GameDiscipline game = GameDiscipline.Rotation;
+        RaceText.Games.Should().Contain(game);
+        RaceText.PlaysToPoints(game).Should().BeFalse("racks are won, and the points start again");
+        RaceText.HasRackTarget(game).Should().BeTrue();
+        RaceText.CountsBalls(game).Should().BeFalse("nobody owes balls here");
+        RaceText.Worth(game, [3, 15]).Should().Be(18);
+        RaceText.UsualRace(game).Should().Be(5);
+        RaceText.Games.Where(g => RuleSet.For(g).BallsHaveValues)
+            .Should().Equal(game, GameDiscipline.AmericanRotation);
+
+        var session = Ahead(0, 0).Session;
+        session.Format = SessionFormat.Race;
+        session.Seats[1] = session.Seats[1] with { RackTarget = 50 };
+        session.Parts = [new SessionPart { Discipline = game }];
+        var rack = new Rack { RackNumber = 1 };
+        var setup = SessionScorer.SetupFor(session, session.Parts[0], 1, []);
+        var state = RackEngine.Record(rack, setup, BreakShot(BreakOutcome.Legal, 12)).State;
+        var view = new SessionView(session, [rack], SessionScorer.Score(session, session.Parts[0], [rack]), rack, state);
+        RaceText.InTheRack(view, 0).Should().Be("12 of 61 points");
+        RaceText.InTheRack(view, 1).Should().Be("0 of 50 points");
+        RaceText.Race(session).Should().Be("Race to 5");
+    }
+
+    [Fact]
     public void StraightPool_IsSaidInRuns()
     {
         const GameDiscipline game = GameDiscipline.StraightPool;

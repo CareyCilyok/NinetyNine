@@ -76,19 +76,20 @@
             </label>
         }
 
+        @if (RaceText.HasRackTarget(_game) && _handicap)
+        {
+            <label class="nn-start__field">
+                <span class="form-label">@RackUnit you need</span>
+                <input class="form-control" id="race-rack-mine" type="number" min="1" max="@RuleSet.For(_game).RackValue" inputmode="numeric" @bind="_myRackTarget" />
+            </label>
+            <label class="nn-start__field">
+                <span class="form-label">@RackUnit they need</span>
+                <input class="form-control" id="race-rack-theirs" type="number" min="1" max="@RuleSet.For(_game).RackValue" inputmode="numeric" @bind="_theirRackTarget" />
+            </label>
+        }
+
         @if (RaceText.CountsBalls(_game))
         {
-            @if (_handicap)
-            {
-                <label class="nn-start__field">
-                    <span class="form-label">Balls you need</span>
-                    <input class="form-control" type="number" min="1" max="15" inputmode="numeric" @bind="_myBalls" />
-                </label>
-                <label class="nn-start__field">
-                    <span class="form-label">Balls they need</span>
-                    <input class="form-control" type="number" min="1" max="15" inputmode="numeric" @bind="_theirBalls" />
-                </label>
-            }
             <label class="nn-start__field">
                 <span class="form-label">Owed balls</span>
                 <select class="form-select" id="race-owed" @bind="_owed">
@@ -240,8 +241,8 @@
     private int _spot = -1;
     private bool _theBreaks;
     private string? _note;
-    private int? _myBalls;
-    private int? _theirBalls;
+    private int? _myRackTarget;
+    private int? _theirRackTarget;
     private OwedBalls _owed;
     private bool _hardGhost;
     private bool _theyBreak;
@@ -259,6 +260,7 @@
     private bool Ahead => _format == SessionFormat.Ahead;
 
     private bool ToPoints => RaceText.PlaysToPoints(_game);
+    private string RackUnit => RaceText.CountsBalls(_game) ? "Balls" : "Points a rack";
     private bool InRuns => RaceText.IsRuns(_game);
     private bool Alone => _opponent == "nobody";
 
@@ -299,7 +301,7 @@
         _usual = RaceText.UsualRace(_game);
         if (InRuns) _theBreaks = false;
         _spot = -1;
-        _myBalls = _theirBalls = RuleSet.For(_game).DefaultRackTarget;
+        _myRackTarget = _theirRackTarget = RuleSet.For(_game).DefaultRackTarget;
         if (Alone && !InRuns) _opponent = "ghost";
         if (_opponent == "ghost" && !RuleSet.For(_game).AllowsGhost)
             _opponent = Friends.Count > 0 ? Friends[0].PlayerId.ToString() : "guest";
@@ -323,8 +325,8 @@
             Format = _format,
             MyTarget = Alone ? null : _mine,
             OpponentTarget = _handicap ? _theirs : null,
-            MyRackTarget = _handicap && RaceText.CountsBalls(_game) ? _myBalls : null,
-            OpponentRackTarget = _handicap && RaceText.CountsBalls(_game) ? _theirBalls : null,
+            MyRackTarget = _handicap && RaceText.HasRackTarget(_game) ? _myRackTarget : null,
+            OpponentRackTarget = _handicap && RaceText.HasRackTarget(_game) ? _theirRackTarget : null,
             MyHandicap = Weight(mine: true),
             OpponentHandicap = Weight(mine: false),
             HandicapNote = _handicap && !Alone ? _note : null,

@@ -11,7 +11,7 @@ public static class RaceText
     public static IReadOnlyList<GameDiscipline> Games { get; } =
         [GameDiscipline.NineBall, GameDiscipline.TenBall, GameDiscipline.EightBall,
             GameDiscipline.OnePocket, GameDiscipline.NineBallBanks, GameDiscipline.BankPool,
-            GameDiscipline.StraightPool, GameDiscipline.AmericanRotation];
+            GameDiscipline.StraightPool, GameDiscipline.Rotation, GameDiscipline.AmericanRotation];
 
     /// <summary>Whether points carry from rack to rack, so that no rack has a winner.</summary>
     public static bool PlaysToPoints(GameDiscipline game) => RuleSet.For(game).Scoring == SessionScoring.Points;
@@ -65,7 +65,7 @@ public static class RaceText
 
     public static string Points(int n) => n == 1 ? "1 point" : $"{n} points";
 
-    /// <summary>What some balls are worth in a game played to points.</summary>
+    /// <summary>What some balls are worth, where they have values.</summary>
     public static int Worth(GameDiscipline game, IEnumerable<int> balls) => balls.Sum(RuleSet.For(game).BallValue);
 
     public static string Balls(IEnumerable<int> balls) => string.Join(", ", balls);
@@ -175,7 +175,7 @@ public static class RaceText
     public static int UsualRace(GameDiscipline game) => IsRuns(game) ? 100 : PlaysToPoints(game) ? 50 : 5;
 
     /// <summary>The usual length of an ahead set: shorter where one rack takes longer.</summary>
-    public static int UsualLead(GameDiscipline game) => CountsBalls(game) ? 3 : 5;
+    public static int UsualLead(GameDiscipline game) => HasRackTarget(game) ? 3 : 5;
 
     /// <summary>What is happening at the table, in a line.</summary>
     public static string AtTheTable(SessionView view, IReadOnlyDictionary<Guid, string> accounts)
@@ -220,7 +220,14 @@ public static class RaceText
     /// <summary>Whether a rack is won by a number of balls, so that a player can owe some.</summary>
     public static bool CountsBalls(GameDiscipline game) => !RuleSet.For(game).NumbersMatter && !PlaysToPoints(game);
 
-    /// <summary>The balls a seat needs to win a rack.</summary>
+    /// <summary>Whether a rack is won by reaching a number, of balls or of points.</summary>
+    public static bool HasRackTarget(GameDiscipline game) => RuleSet.For(game).DefaultRackTarget is not null;
+
+    /// <summary>"47 of 61 points", or "5 of 8 balls", in the rack being played.</summary>
+    public static string InTheRack(SessionView view, int seat) =>
+        $"{Math.Max(0, view.State!.Scores[seat])} of {RackTarget(view, seat)} {(CountsBalls(view.Part.Discipline) ? "balls" : "points")}";
+
+    /// <summary>The balls or points a seat needs to win a rack.</summary>
     public static int RackTarget(SessionView view, int seat) =>
         view.Session.Seats[seat].RackTarget ?? RuleSet.For(view.Part.Discipline).DefaultRackTarget!.Value;
 

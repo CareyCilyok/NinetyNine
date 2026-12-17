@@ -34,7 +34,10 @@ public sealed record RuleSet(
     /// </summary>
     public bool IsOneLongRack { get; init; }
 
-    /// <summary>What a whole rack is worth, where points carry over and the number matters.</summary>
+    /// <summary>Whether balls are worth different amounts.</summary>
+    public bool BallsHaveValues => NumbersMatter && RackValue != BallsRacked;
+
+    /// <summary>What a whole rack is worth, where the number matters.</summary>
     public int RackValue => Enumerable.Range(1, BallsRacked).Sum(BallValue);
 
     /// <summary>Points for pocketing one ball, where the number matters.</summary>

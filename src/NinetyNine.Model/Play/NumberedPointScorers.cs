@@ -16,8 +16,15 @@ internal sealed class RotationScorer(RackSetup setup) : RackScorer(setup)
             case BreakOutcome.Illegal:
                 if (e.Balls.Count > 0)
                     throw Refuse("BallsOnIllegalBreak", "A break that pockets a ball is not an illegal break.");
-                PassForChoice(e, TurnEndReason.IllegalBreak, BallInHand.Anywhere,
-                    TableChoice.Play, TableChoice.RebreakOther);
+                // A foul like any other. The source lets the incoming player
+                // ask for a new break but is loose about who takes it.
+                if (CountFoul(e))
+                {
+                    ShooterLoses(e, RackEndReason.ThreeFouls);
+                    break;
+                }
+                PassForChoice(e, TurnEndReason.IllegalBreak, BallInHand.BehindHeadString,
+                    TableChoice.Play, TableChoice.RebreakSelf, TableChoice.RebreakOther);
                 break;
             default:
                 OnFoul(e, outcome == BreakOutcome.Scratch ? FoulKind.Scratch : FoulKind.Standard);
@@ -26,6 +33,8 @@ internal sealed class RotationScorer(RackSetup setup) : RackScorer(setup)
     }
 
     protected override void OnBalls(TableEvent e) => Pocket(e, e.Balls);
+
+    /// <summary>The rest of the balls in order, stopping at the one that wins.</summary>
     protected override void OnRunOut(TableEvent e) => Pocket(e, [.. State.BallsOnTable]);
 
     protected override void OnTurnOver(TableEvent e)
@@ -79,10 +88,11 @@ internal sealed class RotationScorer(RackSetup setup) : RackScorer(setup)
             return;
         }
 
-        // Nobody reached the target. At 60 each, the last ball decides it.
+        // Both sides are one point short, at 60 each or 70-50 with a handicap,
+        // so whoever made the last ball wins. A session never allows targets
+        // that could leave anybody further off than that.
         EndTurn(TurnEndReason.RackCleared, e);
-        var winner = Setup.Seats == 1 || State.Scores[Shooter] >= State.Scores[Other] ? Shooter : Other;
-        Finish(winner, RackEndReason.TargetReached);
+        Finish(Shooter, RackEndReason.TargetReached);
     }
 }
 

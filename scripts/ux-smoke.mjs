@@ -479,6 +479,7 @@ async function main() {
   await countChecks(cdp);
   await aheadChecks(cdp);
   await rotationChecks(cdp);
+  await sixtyOneChecks(cdp);
   await straightPoolChecks(cdp);
   await drillChecks(cdp);
   await runoutChecks(cdp);
@@ -821,6 +822,81 @@ async function rotationChecks(page) {
   await page.goto(`${BASE}/races`);
   check("american rotation: results show points a rack, not racks won",
         await page.waitFor(() => page.eval(`/American Rotation[^]*of 20 points/.test(document.querySelector('main').innerText)`), 8000));
+}
+
+/** Rotation (61): a race of racks, each won by points. */
+async function sixtyOneChecks(page) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const body = () => page.eval(`document.querySelector('.nn-race')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await body()), ms);
+  const totals = () => page.eval(`[...document.querySelectorAll('.nn-race__balls')].map(x => x.innerText.trim()).join(' ')`);
+  const scores = (want) => page.waitFor(async () => (await totals()) === want, 8000);
+  const click = async (scope, pattern) => {
+    await sleep(900);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('${scope} button')].find(x => ${pattern}.test((x.innerText || x.textContent).trim())); b?.click(); return !!b; })()`);
+  };
+  const tap = async (...balls) => {
+    await sleep(900);
+    for (const b of balls) {
+      await page.eval(`document.querySelectorAll('.nn-race__ball')[${b - 1}].click()`);
+      await sleep(250);
+    }
+  };
+  const choose = async (selector, text) => {
+    await page.eval(`(() => { const s = document.querySelector('${selector}');
+      s.value = [...s.options].find(o => o.text === ${JSON.stringify(text)}).value;
+      s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await sleep(500);
+  };
+  const fits = () => page.eval(`(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect();
+    const e = document.querySelector('.nn-race__entry'); return r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1; })()`);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await page.goto(`${BASE}/play`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await choose("#race-game", "Rotation (61)");
+  await choose("#race-opponent", FRIEND);
+  await page.eval(`document.querySelector('#race-handicap').click()`);
+  await sleep(500);
+  check("rotation: each player can have a target of their own, 61 unless changed", await page.eval(
+    `document.querySelector('#race-rack-mine').value === '61' && document.querySelector('#race-rack-theirs').value === '61' && !document.querySelector('#race-owed')`));
+  await page.eval(`(() => { const s = document.querySelector('#race-rack-theirs'); s.value = '50'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(500);
+  await page.eval(`document.querySelector('.nn-start-race__go').click()`);
+  await sees(/Rack 1/i, 15000);
+  await click(".nn-race", "/^Illegal break$/");
+  check("rotation: after an illegal break the other player chooses",
+        await sees(/Rack again and break/) && await sees(/Rack again, carey breaks/), await body());
+  await click(".nn-race", "/^Rack again, carey breaks$/");
+  await sees(/carey to break/);
+  await tap(15);
+  await click(".nn-race", "/^Broke: 15 down \\(\\+15\\)$/");
+  check("rotation: a ball is worth its number", await scores("15 0") && await sees(/carey at the table, on the 1/), await body());
+  await tap(14);
+  await click(".nn-race", "/^Scratched$/");
+  await click(".nn-race", "/^Fell on the foul$/");
+  await click(".nn-race", "/^Make carey shoot$/");
+  check("rotation: a ball on a foul counts for nobody, and the shot can be passed back",
+        await scores("15 0") && await sees(/carey at the table, ball in hand behind the line/)
+        && await page.eval(`!document.querySelectorAll('.nn-race__ball')[13].disabled`), await body());
+  await tap(14, 13, 12, 7);
+  check("rotation: it says when the balls tapped win the rack",
+        await page.eval(`/Made 14, 13, 12, 7 \\(\\+46\\), and the rack/.test(document.querySelector('.nn-play__commit').innerText)`));
+  check("rotation: the buttons fit the phone with balls tapped", await fits());
+  check("rotation: the score leaves room for the names", await page.eval(
+    `[...document.querySelectorAll('.nn-race__name')].every(n => n.scrollWidth <= n.clientWidth)`));
+  await click(".nn-race", "/and the rack$/");
+  check("rotation: reaching 61 wins the rack, and the points start again",
+        await sees(/Rack 2/i) && await scores("0 0") && await sees(/of 61 · 1 rack/) && await sees(/of 50 · 0 racks/) && await sees(new RegExp(`${FRIEND} to break`)), await body());
+  await click(".nn-race", "/^Broke dry$/");
+  await sees(/carey at the table/);
+  await click(".nn-race", "/^Missed$/");
+  await click(".nn-race", "/^Ran out in order to 50$/");
+  check("rotation: running out goes to that player's own target", await sees(/Rack 3/i) && /1 rack[^]*1 rack/.test(await body()), await body());
+  await page.eval(`document.querySelector('.nn-play__more').open = true`);
+  await click(".nn-play__menu", "/^Stop here, keep the racks$/");
+  check("rotation: the racks are kept", await page.waitFor(
+    () => page.eval(`/Rotation \\(61\\)/.test(document.querySelector('[aria-labelledby=nn-races-results]')?.innerText ?? '')`), 10000));
 }
 
 /** Straight pool: runs that carry across racks, a game to a target, stopping, and practice alone. */

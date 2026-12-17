@@ -107,13 +107,14 @@ else
                             <PlayerAvatar PlayerId="person.PlayerId" Name="@NameOf(seat)" SizePx="28" />
                         }
                         <span class="nn-race__name">@NameOf(seat)</span>
-                        @if (CountsBalls && !over)
+                        @if (HasRackTarget && !over)
                         {
-                            <span class="nn-race__balls" aria-label="@BallsLabel(seat)">
-                                @Math.Max(0, _view.State!.Scores[seat])<small>/@RaceText.RackTarget(_view, seat)</small>
+                            <span class="nn-race__balls" aria-label="@($"{NameOf(seat)} has {RaceText.InTheRack(_view, seat)}")">
+                                @Math.Max(0, _view.State!.Scores[seat])@if (CountsBalls) { <small>/@RaceText.RackTarget(_view, seat)</small> }
                             </span>
                             <span class="nn-race__group">
-                                @Racks(_view.Score.Scores[seat])
+                                @* Two digits and a target would squeeze the name on a phone. *@
+                                @(CountsBalls ? "" : $"of {RaceText.RackTarget(_view, seat)} · ")@Racks(_view.Score.Scores[seat])
                                 @if (RaceText.Owes(_view, seat) is { } owes) { <strong class="nn-race__owes">@owes</strong> }
                             </span>
                         }
@@ -339,6 +340,7 @@ else
 
     private RuleSet Rules => RuleSet.For(_view!.Part.Discipline);
     private bool CountsBalls => RaceText.CountsBalls(_view!.Part.Discipline);
+    private bool HasRackTarget => RaceText.HasRackTarget(_view!.Part.Discipline);
     private bool ToPoints => RaceText.PlaysToPoints(_view!.Part.Discipline);
     private bool InRuns => RaceText.IsRuns(_view!.Part.Discipline);
     private string Thing => Alone ? "practice" : InRuns ? "game" : "race";
@@ -407,13 +409,16 @@ else
             if (AgainstGhost)
                 return new("Ran out", () => RecordAsync(BreakShot(BreakOutcome.Legal, [.. _picked]), RanOut()));
             return new(
-                _picked.Count == 0 ? "Broke dry" : $"Broke: {RaceText.Balls(_picked)} down{Worth(_picked)}",
+                _picked.Count == 0 ? "Broke dry" : $"Broke: {RaceText.Balls(_picked)} down{Worth(_picked)}{AndTheRack(state)}",
                 () => RecordAsync(BreakShot(BreakOutcome.Legal, [.. _picked])));
         }
 
+        if (_picked.Count == 0 && NumbersToATarget)
+            return new($"Ran out in order to {RaceText.RackTarget(_view!, state.SeatToAct)}", () => RecordAsync(RanOut()));
+
         return _picked.Count == 0
             ? new($"Ran out{Worth(state.BallsOnTable)}", () => RecordAsync(RanOut()))
-            : new($"Made {RaceText.Balls(_picked)}{Worth(_picked)}", () => RecordAsync(Pocketed([.. _picked])));
+            : new($"Made {RaceText.Balls(_picked)}{Worth(_picked)}{AndTheRack(state)}", () => RecordAsync(Pocketed([.. _picked])));
     }
 
     private IEnumerable<RaceAction> Actions(RackState state)
@@ -450,14 +455,21 @@ else
             yield break;
         }
 
-        // 9-ball counts anything that falls; 8-ball and 10-ball do not.
-        if (picked.Length > 0 && _view!.Part.Discipline != GameDiscipline.NineBall)
+        // 9-ball and rotation count anything that falls; 8-ball and 10-ball do not.
+        if (picked.Length > 0 && !NumbersToATarget && _view!.Part.Discipline != GameDiscipline.NineBall)
             yield return new("Fell, turn over", () => RecordAsync(Missed(picked)));
     }
 
     /// <summary>" (+3)" where balls carry points, or nothing.</summary>
     private string Worth(IEnumerable<int> balls) =>
-        ToPoints ? $" (+{RaceText.Worth(_view!.Part.Discipline, balls)})" : "";
+        Rules.BallsHaveValues ? $" (+{RaceText.Worth(_view!.Part.Discipline, balls)})" : "";
+
+    /// <summary>Rotation to 61: the balls tapped may be enough to win.</summary>
+    private string AndTheRack(RackState state) =>
+        NumbersToATarget && state.Scores[state.SeatToAct] + RaceText.Worth(_view!.Part.Discipline, _picked)
+            >= RaceText.RackTarget(_view, state.SeatToAct) ? ", and the rack" : "";
+
+    private bool NumbersToATarget => HasRackTarget && Rules.NumbersMatter;
 
     private Task EndTurnAsync(TableEvent end) =>
         _picked.Count == 0 ? RecordAsync(end) : RecordAsync(Pocketed([.. _picked]), end);
@@ -582,9 +594,6 @@ else
 
     private static string Racks(int n) => n == 1 ? "1 rack" : $"{n} racks";
 
-    private string BallsLabel(int seat) =>
-        $"{NameOf(seat)} has {Math.Max(0, _view!.State!.Scores[seat])} of {RaceText.RackTarget(_view, seat)} balls";
-
     private string Status()
     {
         if (_foul is not null) return $"What about the {RaceText.Balls(_picked)}?";
@@ -593,7 +602,7 @@ else
         var text = RaceText.AtTheTable(_view, _names);
         if (state.PointsWaiting > 0) text += $": {RaceText.Points(state.PointsWaiting)} to whoever shoots next";
         else if (InRuns && state.Phase == RackPhase.Shooting) text += $", {state.CountOnTable} up";
-        else if (ToPoints && state.Phase == RackPhase.Shooting) text += $", on the {state.BallsOnTable.Min}";
+        else if (Rules.BallsHaveValues && state.Phase == RackPhase.Shooting) text += $", on the {state.BallsOnTable.Min}";
         if (RaceText.Cancelled(state) is { } cancelled) text = $"{cancelled}. {text}";
         if (state.Phase == RackPhase.Shooting && state.ConsecutiveFouls[state.SeatToAct] == 2
             && _view.Session.Options.ThreeFouls && !AgainstGhost && !Alone)

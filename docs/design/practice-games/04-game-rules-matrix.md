@@ -290,8 +290,9 @@ extra balls of the player who needs more. Banks refuses such a handicap: no rule
   table is spotted. Illegally pocketed balls are spotted.
 - **Safeties [read]:** a one-ball safety to the nearest cushion is limited to two per player per
   frame; a third is a foul. That is a per-seat, per-rack counter a scorekeeper must hold.
-- **Break [read]:** open break required; on failure the incoming player accepts with ball in
-  hand or demands a re-rack.
+- **Break [read]:** open break required, and failing is a foul. The incoming player accepts with ball
+  in hand **behind the head string** or demands a re-rack. The source is loose about who takes the new
+  break, so the app offers both.
 - **Other rule sets [search snippets only, not read]:** a "fifteen-ball" variant deducts 3 per
   foul; Filipino rules are said to have no three-foul rule. **Not verified.** Default to BCA.
 - **Who breaks next:** not stated in the read source [not verified].
