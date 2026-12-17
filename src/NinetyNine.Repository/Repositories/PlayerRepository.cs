@@ -114,7 +114,8 @@ public sealed class PlayerRepository(INinetyNineDbContext context, ILogger<Playe
         // Case-insensitive prefix search on DisplayName
         var filter = Builders<Player>.Filter.Regex(
             p => p.DisplayName,
-            new MongoDB.Bson.BsonRegularExpression(query, "i"));
+            new MongoDB.Bson.BsonRegularExpression(query, "i"))
+            & Builders<Player>.Filter.Eq(p => p.RetiredAt, null);
 
         var results = await _collection.Find(filter)
             .Limit(limit)
@@ -154,6 +155,12 @@ public sealed class PlayerRepository(INinetyNineDbContext context, ILogger<Playe
         var all = await _collection.Find(Builders<Player>.Filter.Empty).ToListAsync(ct);
         return all.AsReadOnly();
     }
+
+    public async Task<IReadOnlyList<Guid>> ListDueForDeletionAsync(DateTime now, CancellationToken ct = default) =>
+        await _collection
+            .Find(p => p.RetiredAt == null && p.DeletionScheduledAt != null && p.DeletionScheduledAt <= now)
+            .Project(p => p.PlayerId)
+            .ToListAsync(ct);
 
     public Task<long> CountActiveAsync(CancellationToken ct = default) =>
         _collection.CountDocumentsAsync(Builders<Player>.Filter.Eq(p => p.RetiredAt, null), cancellationToken: ct);

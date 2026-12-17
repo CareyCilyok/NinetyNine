@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NinetyNine.Model;
 using NinetyNine.Repository.Repositories;
@@ -38,17 +37,15 @@ public class PlayerServiceProfileForViewerTests(MongoFixture fixture)
         var members = new CommunityMemberRepository(ctx, NullLogger<CommunityMemberRepository>.Instance);
         var communities = new CommunityRepository(ctx, NullLogger<CommunityRepository>.Instance);
 
-        var blocks = new PlayerBlockRepository(ctx, NullLogger<PlayerBlockRepository>.Instance);
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Security:EmailHashKey"] = "test-key" })
-            .Build();
         var svc = new PlayerService(
             players, avatarStore, avatarSvc,
-            friends, members, communities, blocks,
-            new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance),
-            new RackRepository(ctx, NullLogger<RackRepository>.Instance),
-            new DrillSessionRepository(ctx, NullLogger<DrillSessionRepository>.Instance),
-            new CommunityMessageRepository(ctx), config,
+            friends, members, communities,
+            new CommunityMessageRepository(ctx),
+            new NotificationService(
+                new NotificationRepository(ctx, NullLogger<NotificationRepository>.Instance), players,
+                new ConsoleNotificationDeliveryService(NullLogger<ConsoleNotificationDeliveryService>.Instance),
+                NullLogger<NotificationService>.Instance),
+            ctx,
             NullLogger<PlayerService>.Instance);
 
         return (svc, players, friends, members, communities);

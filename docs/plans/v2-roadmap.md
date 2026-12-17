@@ -937,7 +937,7 @@ backlog until prioritized. TD-2 is the highest risk.
 
 ### AD-2: Soft delete for players (not hard delete or separate entity)
 
-**Decision:** Add `RetiredAt: DateTime?` to the existing `Player` entity. PII cleared synchronously on delete. EmailHash retained via HMAC-SHA256 with application-level key.
+**Decision:** Add `RetiredAt: DateTime?` to the existing `Player` entity. PII cleared synchronously on delete. The email hash planned here was dropped on 2026-12-17: nothing read it and its key was published (DEF-037).
 
 **Rationale:** Keeps the entity model simple. Avoids orphaned foreign keys. Leaderboard and game-history queries add `RetiredAt == null` filter. Re-registration prevention is O(1) via email hash.
 

@@ -24,6 +24,19 @@
                 Cancel anytime before then.
             </p>
 
+            @if (_ownedCommunities.Count > 0)
+            {
+                <div class="alert alert-warning" role="alert">
+                    <p>You own a community, so your account can't be deleted yet. Transfer ownership first:</p>
+                    <ul class="nn-delete-page__list">
+                        @foreach (var c in _ownedCommunities)
+                        {
+                            <li><a href="/communities/@c.CommunityId">@c.Name</a></li>
+                        }
+                    </ul>
+                </div>
+            }
+
             <EditForm Model="_cancelModel" method="post"
                       OnValidSubmit="HandleCancelAsync"
                       FormName="cancel-delete">
@@ -47,6 +60,7 @@
     private EmptyModel _cancelModel { get; set; } = new();
 
     private Player? _player;
+    private IReadOnlyList<Community> _ownedCommunities = [];
     private Guid _playerId;
     private string _errorMessage = "";
 
@@ -60,6 +74,7 @@
         }
         _playerId = playerId;
         _player = await PlayerRepository.GetByIdAsync(playerId);
+        _ownedCommunities = await PlayerService.ListOwnedCommunitiesBlockingDeletionAsync(playerId);
     }
 
     private async Task HandleCancelAsync()

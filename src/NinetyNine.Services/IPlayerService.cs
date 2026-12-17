@@ -90,12 +90,20 @@ public interface IPlayerService
 
     /// <summary>
     /// Executes the deletion: erases PII, retires the display name,
-    /// removes friendships/memberships/blocks, and sets RetiredAt.
-    /// Called by the DataSeeder expiration sweep after the cooldown.
+    /// removes friendships, memberships, requests and messages, and sets
+    /// RetiredAt last, so that one interrupted halfway is finished next time.
+    /// Games, races and drills are kept, under the retired name.
     /// </summary>
     Task<ServiceResult> ExecuteDeleteAsync(
         Guid playerId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes every account whose date has come, and returns how many. One
+    /// that has since taken on a community is put off by a day and told why.
+    /// The web host runs it at every start and every hour.
+    /// </summary>
+    Task<int> DeleteDueAccountsAsync(CancellationToken ct = default);
 
     /// <summary>
     /// Returns owned communities that block deletion (no transfer

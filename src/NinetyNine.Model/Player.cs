@@ -135,17 +135,10 @@ public class Player
     public DateTime? RetiredAt { get; set; }
 
     /// <summary>
-    /// HMAC-SHA256 hash of the player's email address, computed at
-    /// deletion time using an application-level key. Used for O(1)
-    /// re-registration prevention. Null for active players.
-    /// </summary>
-    public string? EmailHash { get; set; }
-
-    /// <summary>
     /// UTC timestamp when deletion will execute (7-day cooldown).
     /// Set by <c>IPlayerService.InitiateDeleteAsync</c>, cleared by
-    /// <c>CancelDeleteAsync</c>. The expiration sweep in DataSeeder
-    /// calls <c>ExecuteDeleteAsync</c> for players past this date.
+    /// <c>CancelDeleteAsync</c>. <c>DeleteDueAccountsAsync</c>, which the web
+    /// host runs every hour, erases players past this date.
     /// Null when no deletion is scheduled.
     /// </summary>
     public DateTime? DeletionScheduledAt { get; set; }

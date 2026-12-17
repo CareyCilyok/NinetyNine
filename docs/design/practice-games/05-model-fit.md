@@ -420,5 +420,6 @@ browser smoke check for the new screen.
    its own scale and never mixing it with the player's Fargo rating.
 6. **How much break detail will players enter nine times a game?** I recommend an optional ball count
    for everyone, and shot-after-break in Efren games only.
-7. **Delete practice sessions with the account?** I recommend yes, unlike games.
+7. **Delete practice sessions with the account?** No. The owner decided on 2026-12-17 that deleting an account keeps
+   everything played.
 8. **What is the section called?** "Practice" already means solo 99. I suggest "Drills".

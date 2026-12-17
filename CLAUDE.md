@@ -298,7 +298,7 @@ for each one). Enums are stored **by name**: append members, **never rename** on
 
 - **Drills are private.** A `DrillSession` has one player and lives in `drill_sessions`, apart from
   `play_sessions`, so it can never reach the rail, race lists or friends. Anybody else gets
-  `DrillNotFound`. Deleting an account deletes its drills.
+  `DrillNotFound`. Deleting an account keeps its drills, as it does everything played.
 - `DrillShot` says only what happened. `DrillScorer` works out the position, target and score.
 - A change that affects a score needs a new `Drill.Version`, with the old one kept in `DrillCatalog`.
   Results are compared only within a drill, version, table size and, for a player's own shot, its name.
@@ -453,6 +453,14 @@ repositories, so a new way to notify somebody needs nothing extra. **Never updat
 is interactive, and Blazor replaces the prerendered copy a script would have found (DEF-036). Opening a page marks
 the notifications whose `LinkUrl` is that page as read, so give a notification the address of the page that deals
 with it; a `#place` after it is fine. Owner commands run in another process: what they send shows at the next page.
+
+### Account deletion
+
+Seven days after a player asks, `AccountDeletionService` (hourly, and at every start) erases them through
+`IPlayerService.DeleteDueAccountsAsync`. **Their history is never removed** (owner, 2026-12-17): games, races,
+racks and drills stay, and the display name is retired but still shown, so that past sets show who was there. Keep it
+that way in any new collection that records play. Personal data, and whatever ties them to other players, goes: add a new
+one of those to `ExecuteDeleteAsync`, before the account is marked deleted, and to the lists on `/settings/delete`.
 
 ### Pictures of people
 
@@ -696,7 +704,7 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-036. Open: **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-037. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden) and the open part of **DEF-029** (the match detail page
 is readable by any signed-in player). The UX review backlog is in

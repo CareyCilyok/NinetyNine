@@ -1167,3 +1167,28 @@ a cleared count each show within 21 to 64 ms. `ux-smoke.mjs` now checks it on a 
 
 **Limit:** the owner commands and the deploy's "fixed" step run in a process of their own, so what they send shows when
 the player next moves to another page.
+
+---
+
+## DEF-037 — Scheduled account deletions never happened
+
+**Discovered:** 2026-12-17 (review of the communities feature) · **Status:** Fixed 2026-12-17 · **Severity:** High.
+Players were given a date on which their account would be erased, and nothing erased it. Nobody on the live site
+had asked for it yet.
+
+**Cause.** `ExecuteDeleteAsync` was written to be called by the seeder's expiration sweep. The sweep never called it, and
+it runs only in Development anyway. Only a test did.
+
+**Fix.** `AccountDeletionService` runs `IPlayerService.DeleteDueAccountsAsync` at every start and every hour. Since the
+deletion itself had never run for real, it was corrected too:
+
+- The account is marked deleted last. Before, it was first, so a failure halfway left the rest behind for good.
+- Friend requests, invitations, join requests, ownership transfers and notifications go as well, as does the
+  address of a private venue they added.
+- A deleted player's sign-in ends, and they no longer turn up in friend search or get friend requests.
+- No hash of the email address is kept. The key was the one published in `appsettings.json`, so the address could be
+  guessed from it, and nothing ever read it.
+- Somebody who took on a community while waiting is put off a day at a time and told why.
+
+**What stays (owner, 2026-12-17):** everything they played, drills included, and their display name, retired. It is how
+past sets still show who was there. Solo races and drills used to be deleted.

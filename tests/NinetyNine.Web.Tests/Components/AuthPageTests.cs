@@ -96,6 +96,7 @@ public class AuthPageTests : BunitContext
             => Task.FromResult(false);
         public Task<IReadOnlyList<Player>> FindByDisplayNameIgnoreCaseAsync(string displayName, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Player>>([]);
+        public Task<IReadOnlyList<Guid>> ListDueForDeletionAsync(DateTime now, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<Player>> SearchAsync(string query, int limit, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<Player>>(Array.Empty<Player>());
         public Task CreateAsync(Player player, CancellationToken ct = default) => Task.CompletedTask;

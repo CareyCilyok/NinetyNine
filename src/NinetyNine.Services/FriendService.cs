@@ -45,7 +45,7 @@ public sealed class FriendService(
         // Target must exist. Constant-time error message so the search
         // surface cannot be used as an enumeration oracle.
         var target = await players.GetByIdAsync(toPlayerId, ct);
-        if (target is null)
+        if (target is null or { RetiredAt: not null })
             return ServiceResult<FriendRequest>.Fail(
                 "TargetNotFound", "That player was not found.");
 

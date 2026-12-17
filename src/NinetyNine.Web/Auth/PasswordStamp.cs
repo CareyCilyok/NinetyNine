@@ -41,7 +41,7 @@ public static class PasswordStamp
     /// <summary>
     /// <see cref="CookieAuthenticationEvents.OnValidatePrincipal"/> handler:
     /// rejects a cookie whose stamp no longer matches the player's, and a
-    /// cookie for a player who no longer exists.
+    /// cookie for a player who no longer exists or has deleted their account.
     /// </summary>
     public static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
@@ -61,7 +61,7 @@ public static class PasswordStamp
             entry.AbsoluteExpirationRelativeToNow = CacheFor;
             var players = services.GetRequiredService<IPlayerRepository>();
             var player = await players.GetByIdAsync(playerId, context.HttpContext.RequestAborted);
-            return player is null ? null : For(player);
+            return player is null or { RetiredAt: not null } ? null : For(player);
         });
 
         if (current is not null && string.Equals(current, presented, StringComparison.Ordinal))

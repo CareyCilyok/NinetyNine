@@ -145,6 +145,7 @@ builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieS
 // ── SignalR (Sprint 8 S8.1) ──────────────────────────────────────────────────
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<NinetyNine.Web.Services.LeaderboardPollerService>();
+builder.Services.AddHostedService<NinetyNine.Web.Services.AccountDeletionService>();
 
 // ── Anti-forgery ──────────────────────────────────────────────────────────────
 builder.Services.AddAntiforgery();

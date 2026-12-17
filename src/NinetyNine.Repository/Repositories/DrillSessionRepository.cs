@@ -42,7 +42,4 @@ public sealed class DrillSessionRepository(
 
     public Task DeleteAsync(Guid sessionId, CancellationToken ct = default) =>
         _collection.DeleteOneAsync(s => s.DrillSessionId == sessionId, ct);
-
-    public Task DeleteForPlayerAsync(Guid playerId, CancellationToken ct = default) =>
-        _collection.DeleteManyAsync(s => s.PlayerId == playerId, ct);
 }

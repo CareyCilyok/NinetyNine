@@ -1,9 +1,8 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using MongoDB.Driver;
 using NinetyNine.Model;
+using NinetyNine.Repository;
 using NinetyNine.Repository.Repositories;
 using NinetyNine.Repository.Storage;
 using NinetyNine.Services.Models;
@@ -20,12 +19,9 @@ public sealed partial class PlayerService(
     IFriendshipRepository friendshipRepository,
     ICommunityMemberRepository communityMemberRepository,
     ICommunityRepository communityRepository,
-    IPlayerBlockRepository playerBlockRepository,
-    IPlaySessionRepository playSessionRepository,
-    IRackRepository rackRepository,
-    IDrillSessionRepository drillSessionRepository,
     ICommunityMessageRepository communityMessageRepository,
-    IConfiguration configuration,
+    INotificationService notifications,
+    INinetyNineDbContext db,
     ILogger<PlayerService> logger)
     : IPlayerService
 {
@@ -344,11 +340,48 @@ public sealed partial class PlayerService(
         if (player.RetiredAt is not null)
             return ServiceResult.Ok(); // Already retired — idempotent.
 
-        // Compute email hash before clearing PII.
-        var hashKey = configuration["Security:EmailHashKey"] ?? "default-key";
-        player.EmailHash = ComputeEmailHash(player.EmailAddress, hashKey);
+        // Everything they played stays, and so does the display name, retired:
+        // it is how past sets with other players still show who was there
+        // (owner, 2026-12-17).
+        //
+        // What ties them to other players goes first and the account last. Until
+        // the account is marked deleted it is still due, so one interrupted
+        // halfway is finished the next time.
+        var friendships = await friendshipRepository.ListForPlayerAsync(playerId, ct);
+        foreach (var f in friendships)
+            await friendshipRepository.DeleteAsync(f.PlayerAId, f.PlayerBId, ct);
 
-        // Erase PII.
+        var memberships = await communityMemberRepository.ListCommunitiesForPlayerAsync(playerId, ct);
+        foreach (var m in memberships)
+            await communityMemberRepository.RemoveAsync(m.CommunityId, playerId, ct);
+
+        // Blocks, requests and invitations in either direction.
+        var blocks = await db.PlayerBlocks.DeleteManyAsync(
+            b => b.BlockerPlayerId == playerId || b.BlockedPlayerId == playerId, ct);
+        await db.FriendRequests.DeleteManyAsync(r => r.FromPlayerId == playerId || r.ToPlayerId == playerId, ct);
+        await db.CommunityInvitations.DeleteManyAsync(
+            i => i.InvitedPlayerId == playerId || i.InvitedByPlayerId == playerId, ct);
+        await db.CommunityJoinRequests.DeleteManyAsync(r => r.PlayerId == playerId, ct);
+        await db.OwnershipTransfers.DeleteManyAsync(
+            t => t.FromPlayerId == playerId || t.ToPlayerId == playerId, ct);
+        await db.Notifications.DeleteManyAsync(n => n.PlayerId == playerId, ct);
+
+        // A private venue can be somebody's home. Its name stays, because other
+        // players' games can have been played there.
+        await db.Venues.UpdateManyAsync(
+            v => v.Private && v.CreatedByPlayerId == playerId,
+            Builders<Venue>.Update.Set(v => v.Address, "").Set(v => v.PhoneNumber, ""),
+            cancellationToken: ct);
+
+        // What they wrote on community boards.
+        await communityMessageRepository.DeleteByAuthorAsync(playerId, ct);
+
+        if (player.Avatar is not null)
+        {
+            await avatarStore.DeleteAsync(player.Avatar.StorageKey, ct);
+            player.Avatar = null;
+        }
+
         player.EmailAddress = "";
         player.PhoneNumber = null;
         player.FirstName = null;
@@ -367,53 +400,49 @@ public sealed partial class PlayerService(
         player.Visibility = new ProfileVisibility(); // All Private defaults.
         player.DeletionScheduledAt = null;
         player.RetiredAt = DateTime.UtcNow;
-
-        // Delete avatar from GridFS.
-        if (player.Avatar is not null)
-        {
-            await avatarStore.DeleteAsync(player.Avatar.StorageKey, ct);
-            player.Avatar = null;
-        }
-
         await playerRepository.UpdateAsync(player, ct);
 
-        // Cascade: remove friendships.
-        var friendships = await friendshipRepository.ListForPlayerAsync(playerId, ct);
-        foreach (var f in friendships)
-            await friendshipRepository.DeleteAsync(f.PlayerAId, f.PlayerBId, ct);
-
-        // Cascade: remove community memberships.
-        var memberships = await communityMemberRepository.ListCommunitiesForPlayerAsync(playerId, ct);
-        foreach (var m in memberships)
-            await communityMemberRepository.RemoveAsync(m.CommunityId, playerId, ct);
-
-        // Cascade: remove blocks.
-        var blockedIds = await playerBlockRepository.ListBlockedIdsAsync(playerId, ct);
-        foreach (var blockedId in blockedIds)
-        {
-            var block = await playerBlockRepository.GetBlockAsync(playerId, blockedId, ct);
-            if (block is not null)
-                await playerBlockRepository.DeleteAsync(block.BlockId, ct);
-        }
-
-        // Cascade: remove what they wrote on community boards.
-        await communityMessageRepository.DeleteByAuthorAsync(playerId, ct);
-
-        // Cascade: remove solo sessions and those against guests. One shared
-        // with another account is that player's record too, like a game.
-        foreach (var sessionId in await playSessionRepository.DeleteUnsharedAsync(playerId, ct))
-            await rackRepository.DeleteBySessionAsync(sessionId, ct);
-
-        // Cascade: drills were never anybody else's.
-        await drillSessionRepository.DeleteForPlayerAsync(playerId, ct);
-
         logger.LogInformation(
-            "Account deleted for player {PlayerId} ({DisplayName}). " +
-            "{Friendships} friendships, {Memberships} memberships, {Blocks} blocks removed.",
-            playerId, player.DisplayName,
-            friendships.Count, memberships.Count, blockedIds.Count);
+            "Account deleted for player {PlayerId}. {Friendships} friendships, {Memberships} memberships, {Blocks} blocks removed.",
+            playerId, friendships.Count, memberships.Count, blocks.DeletedCount);
 
         return ServiceResult.Ok();
+    }
+
+    public async Task<int> DeleteDueAccountsAsync(CancellationToken ct = default)
+    {
+        var deleted = 0;
+        foreach (var playerId in await playerRepository.ListDueForDeletionAsync(DateTime.UtcNow, ct))
+        {
+            try
+            {
+                // Read again: they may have changed their mind since the list was made.
+                var player = await playerRepository.GetByIdAsync(playerId, ct);
+                if (player is null || !(player.DeletionScheduledAt <= DateTime.UtcNow)) continue;
+
+                // They owned nothing when they asked, but may have since. Without
+                // an owner nobody could run the community again.
+                if ((await ListOwnedCommunitiesBlockingDeletionAsync(playerId, ct)).Count > 0)
+                {
+                    player.DeletionScheduledAt = DateTime.UtcNow.AddDays(1);
+                    await playerRepository.UpdateAsync(player, ct);
+                    await notifications.NotifyUnlessWaitingAsync(
+                        [playerId], "DeletionPutOff",
+                        "Your account was not deleted, because you own a community. Hand it over first.",
+                        "/settings/delete/scheduled", ct);
+                    logger.LogInformation("Deletion put off for player {PlayerId}, who owns a community", playerId);
+                    continue;
+                }
+
+                if ((await ExecuteDeleteAsync(playerId, ct)).Success) deleted++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The others still get what they asked for, and this one is tried again.
+                logger.LogError(ex, "Could not delete the account of player {PlayerId}", playerId);
+            }
+        }
+        return deleted;
     }
 
     public async Task<IReadOnlyList<Community>> ListOwnedCommunitiesBlockingDeletionAsync(
@@ -421,13 +450,5 @@ public sealed partial class PlayerService(
     {
         var owned = await communityRepository.ListByOwnerPlayerAsync(playerId, ct);
         return owned;
-    }
-
-    private static string ComputeEmailHash(string email, string key)
-    {
-        var keyBytes = Encoding.UTF8.GetBytes(key);
-        var emailBytes = Encoding.UTF8.GetBytes(email.Trim().ToLowerInvariant());
-        var hash = HMACSHA256.HashData(keyBytes, emailBytes);
-        return Convert.ToBase64String(hash);
     }
 }

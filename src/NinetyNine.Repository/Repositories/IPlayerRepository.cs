@@ -31,6 +31,10 @@ public interface IPlayerRepository
     /// </summary>
     Task<IReadOnlyList<Player>> FindByDisplayNameIgnoreCaseAsync(string displayName, CancellationToken ct = default);
     Task<bool> DisplayNameExistsAsync(string displayName, CancellationToken ct = default);
+    /// <summary>Accounts whose deletion date has come. Ids only: each is read again before it is erased.</summary>
+    Task<IReadOnlyList<Guid>> ListDueForDeletionAsync(DateTime now, CancellationToken ct = default);
+
+    /// <summary>Finds players by part of their name. Leaves out deleted accounts.</summary>
     Task<IReadOnlyList<Player>> SearchAsync(string query, int limit, CancellationToken ct = default);
     Task CreateAsync(Player player, CancellationToken ct = default);
     Task UpdateAsync(Player player, CancellationToken ct = default);

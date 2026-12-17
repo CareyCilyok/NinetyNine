@@ -29,11 +29,4 @@ public interface IPlaySessionRepository
     Task<bool> TryUpdateAsync(PlaySession session, CancellationToken ct = default);
 
     Task DeleteAsync(Guid sessionId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Deletes the sessions in which this is the only account, and returns
-    /// their ids so the racks can go too. Sessions shared with another account
-    /// are that player's record as well, so they stay.
-    /// </summary>
-    Task<IReadOnlyList<Guid>> DeleteUnsharedAsync(Guid playerId, CancellationToken ct = default);
 }

@@ -19,5 +19,4 @@ public interface IDrillSessionRepository
     Task<bool> TryUpdateAsync(DrillSession session, CancellationToken ct = default);
 
     Task DeleteAsync(Guid sessionId, CancellationToken ct = default);
-    Task DeleteForPlayerAsync(Guid playerId, CancellationToken ct = default);
 }
