@@ -6,6 +6,7 @@
 @inject ICommunityInvitationRepository InvitationRepository
 @inject IPollService PollService
 @inject ICommunityMessageService MessageService
+@inject ICommunityResultsService ResultsService
 @inject IVoteRepository VoteRepository
 @inject ILogger<PlayerHome> Logger
 
@@ -86,6 +87,15 @@
             </section>
         }
 
+        @if (_suggestion is { } community)
+        {
+            <section class="nn-mine__card" aria-labelledby="nn-mine-community">
+                <h2 id="nn-mine-community">@community.Name</h2>
+                <p>@(community.Description ?? "Find a game and see how others did.")</p>
+                <p><a href="communities/@community.CommunityId">Have a look</a></p>
+            </section>
+        }
+
         @if (_boards.Count > 0)
         {
             <section class="nn-mine__card" aria-labelledby="nn-mine-messages">
@@ -155,6 +165,7 @@
     private IReadOnlyList<Game> _friendGames = [];
     private readonly List<Waiting> _waiting = [];
     private IReadOnlyList<UnreadBoard> _boards = [];
+    private Community? _suggestion;
 
     protected override async Task OnInitializedAsync()
     {
@@ -167,6 +178,9 @@
         await Try(LoadRequestsAsync);
         await Try(LoadPollsAsync);
         await Try(async () => _boards = await MessageService.ListUnreadAsync(ViewerId));
+        // Members have found it already, whether or not they show their results.
+        await Try(async () =>
+            _suggestion = await ResultsService.FindSuggestionAsync(ViewerId) is (var found, false) ? found : null);
     }
 
     private async Task Try(Func<Task> load)

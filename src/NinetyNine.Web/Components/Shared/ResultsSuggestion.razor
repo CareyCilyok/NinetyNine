@@ -1,0 +1,32 @@
+@inject ICommunityResultsService Results
+@inject ILogger<ResultsSuggestion> Logger
+
+@* After a finished game between players with accounts: where results like it
+   can be shown. Nothing once the player shows theirs there. *@
+@if (_community is not null)
+{
+    <p class="form-text">
+        Players post results like this on
+        <a href="@($"/communities/{_community.CommunityId}{(_isMember ? "#results" : "")}")">@_community.Name</a>.
+    </p>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    private Community? _community;
+    private bool _isMember;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (await Results.FindSuggestionAsync(ViewerId) is var (community, isMember)) (_community, _isMember) = (community, isMember);
+        }
+        catch (Exception ex)
+        {
+            // A suggestion must never get in the way of the result.
+            Logger.LogWarning(ex, "Could not look for a community to suggest");
+        }
+    }
+}

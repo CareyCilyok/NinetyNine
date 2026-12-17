@@ -2,7 +2,8 @@
    there, so a picture that is missing, hidden from this viewer or slow to
    arrive leaves them showing, on static pages too. *@
 
-<div class="avatar-container nn-avatar"
+@* A span, because names with pictures stand in paragraphs, and a div would end the paragraph. *@
+<span class="avatar-container nn-avatar"
      style="width:@(SizePx)px;height:@(SizePx)px;"
      role="@(Decorative ? null : "img")"
      aria-hidden="@(Decorative ? "true" : null)"
@@ -18,7 +19,7 @@
              loading="lazy"
              decoding="async" />
     }
-</div>
+</span>
 
 @code {
     [Parameter] public string? AvatarUrl { get; set; }

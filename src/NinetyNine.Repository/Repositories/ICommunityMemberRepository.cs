@@ -43,6 +43,15 @@ public interface ICommunityMemberRepository
     /// <summary>Notes when a member last read the message board.</summary>
     Task MarkMessagesReadAsync(Guid communityId, Guid playerId, DateTime at, CancellationToken ct = default);
 
+    /// <summary>Notes since when a member's results may be shown, or null for not at all.</summary>
+    Task SetResultsSharedAsync(Guid communityId, Guid playerId, DateTime? since, CancellationToken ct = default);
+
+    /// <summary>Takes back every member's agreement to have their results shown.</summary>
+    Task StopSharingResultsAsync(Guid communityId, CancellationToken ct = default);
+
+    /// <summary>Members who agreed to have their results shown.</summary>
+    Task<IReadOnlyList<CommunityMembership>> ListSharingResultsAsync(Guid communityId, CancellationToken ct = default);
+
     /// <summary>Number of members currently in a community.</summary>
     Task<long> CountMembersAsync(Guid communityId, CancellationToken ct = default);
 

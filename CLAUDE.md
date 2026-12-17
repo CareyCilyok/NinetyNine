@@ -478,7 +478,13 @@ endpoint decides who may see one and checks that before any cache.
 - Removing a member puts them in `Community.RemovedPlayerIds`; only an invitation lets them back. Leaving does not.
 - Polls close when their list is read (`PollService.CloseOverdueAsync`). Read polls through `IPollService`, not the repository.
 - A form in a shared component must guard its model against null even when it is the only one there (DEF-035, DEF-038).
-- The evaluation, what is next and the owner's open decisions: `docs/design/communities/00-evaluation.md`.
+- **Results** (`Community.ShowsResults`, `ICommunityResultsService`): finished games between members. A game shows only when
+  everyone in it had agreed before it finished (`CommunityMembership.ResultsSharedSince`, off until a member says so).
+  Never add where it was played, the notes, guests, the ghost, practice or drills. Making a private community public
+  takes every member's agreement back.
+- The home page and a finished race point only to a community owned by the site's owner (a triager): anybody can create one,
+  and must not be able to advertise it to every player.
+- The evaluation and the owner's open decisions: `docs/design/communities/00-evaluation.md`.
 
 ### Community message boards
 

@@ -37,6 +37,11 @@
                 <option value="@CommunityVisibility.Private">Private: hidden, by invitation only</option>
             </InputSelect>
 
+            <label class="nn-community-settings__check">
+                <InputCheckbox id="community-results" @bind-Value="_edit.ShowsResults" />
+                Show results of games members play against each other. Each member decides whether theirs are shown.
+            </label>
+
             <div class="nn-community-settings__actions">
                 <button type="submit" class="btn btn-primary">Save</button>
                 <a href="/communities/@CommunityId" class="btn btn-ghost">Cancel</a>
@@ -84,13 +89,15 @@
             _edit = new EditModel
             {
                 Name = community.Name, Description = community.Description, Visibility = community.Visibility,
+                ShowsResults = community.ShowsResults,
             };
     }
 
     private async Task SaveAsync()
     {
         var result = await CommunityService.UpdateAsync(CommunityId, _viewerId, new CommunityUpdate(
-            Name: _edit.Name ?? "", Description: _edit.Description ?? "", Visibility: _edit.Visibility));
+            Name: _edit.Name ?? "", Description: _edit.Description ?? "", Visibility: _edit.Visibility,
+            ShowsResults: _edit.ShowsResults));
         if (result.Success) Navigation.NavigateTo($"/communities/{CommunityId}?flash=saved");
         else _error = result.ErrorMessage;
     }
@@ -113,6 +120,7 @@
         public string? Name { get; set; }
         public string? Description { get; set; }
         public CommunityVisibility Visibility { get; set; }
+        public bool ShowsResults { get; set; }
     }
 
     private sealed class DeleteModel { public string? Name { get; set; } }

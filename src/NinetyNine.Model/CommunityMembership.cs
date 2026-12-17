@@ -36,6 +36,12 @@ public class CommunityMembership
 
     /// <summary>When this member last opened the message board, or null if never.</summary>
     public DateTime? MessagesReadAt { get; set; }
+
+    /// <summary>
+    /// When this member agreed to have their results shown here, or null if
+    /// they have not. Covers games finished from then on, never earlier ones.
+    /// </summary>
+    public DateTime? ResultsSharedSince { get; set; }
 }
 
 /// <summary>

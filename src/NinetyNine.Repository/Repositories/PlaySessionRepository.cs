@@ -44,6 +44,26 @@ public sealed class PlaySessionRepository(
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<PlaySession>> GetFinishedBetweenAsync(
+        IReadOnlyCollection<Guid> playerIds, DateTime since, int limit, CancellationToken ct = default)
+    {
+        var f = Builders<PlaySession>.Filter;
+        // Anybody else at the table rules it out: another account, or a guest, who has no id.
+        var someoneElse = f.ElemMatch(s => s.Seats, Builders<Seat>.Filter.Or(
+            Builders<Seat>.Filter.Eq(x => x.IsGhost, true),
+            Builders<Seat>.Filter.ElemMatch(x => x.Players,
+                Builders<SeatPlayer>.Filter.Nin(p => p.PlayerId, playerIds.Select(id => (Guid?)id)))));
+        return await _collection.Find(f.And(
+                f.Eq(s => s.Status, SessionStatus.Completed),
+                f.Gte(s => s.CompletedAt, since),
+                f.Ne(s => s.WinningSeat, null),
+                f.Size(s => s.Seats, 2),
+                f.Not(someoneElse)))
+            .SortByDescending(s => s.CompletedAt)
+            .Limit(limit)
+            .ToListAsync(ct);
+    }
+
     public async Task CreateAsync(PlaySession session, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(session);

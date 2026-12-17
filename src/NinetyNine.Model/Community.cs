@@ -76,6 +76,13 @@ public class Community
     public Guid? ParentCommunityId { get; set; }
 
     /// <summary>
+    /// The community's page lists games its members finished against each
+    /// other. Only for members who agreed: see
+    /// <see cref="CommunityMembership.ResultsSharedSince"/>.
+    /// </summary>
+    public bool ShowsResults { get; set; }
+
+    /// <summary>
     /// Players an owner or admin removed. They cannot come back by themselves,
     /// only by being invited, which takes them off this list.
     /// </summary>

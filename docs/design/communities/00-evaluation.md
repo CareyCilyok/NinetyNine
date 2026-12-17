@@ -16,9 +16,9 @@ Do it in this order. Sizes are relative: S is a few files, M one vertical slice.
 | Step | What | Size |
 | --- | --- | --- |
 | 1 | Fix what is broken (below) | Done |
-| 2 | Create the community on the site, as an ordinary community owned by the owner. No seeding | none |
-| 3 | Point to it: a card on the home page for a player in no community, and a line after a finished race | S |
-| 4 | Show results in it, by game and table size, for players who agreed | M |
+| 2 | Create The Chalkboard on the site, with "Show results" on, as an ordinary community owned by the owner. No seeding | The owner |
+| 3 | Point to it: a card on the home page for a player who is not in it, and a line after a finished race | Done |
+| 4 | Show results in it, with the game and table size, for players who agreed | Done |
 
 Step 2 is safe by hand: the live site's seed mode never creates, renames or repairs a community.
 
@@ -64,10 +64,8 @@ community without changing that.
 
 ## Decisions for the owner
 
-1. **The name.** Suggested: The Chalkboard, Quarters Up, The Back Room. Or something plain.
-2. **Must profiles and the leaderboard need a sign-in?** Recommended: yes for where and when somebody played.
-3. **Results: opt in or opt out?** Recommended: opt in, asked when joining.
-
-## Not a decision yet
-
-Which step 4 details are worth building depends on whether anybody joins.
+1. **The name.** The Chalkboard (owner, 2026-12-17).
+2. **Must profiles and the leaderboard need a sign-in?** Open. Recommended: yes for where and when somebody played.
+   Nothing was changed. The About page says players decide who sees their scores, which is not so today.
+3. **Results: opt in or opt out?** Built as opt in, with a switch on the community's page: the choice that shows nobody's
+   results unasked.

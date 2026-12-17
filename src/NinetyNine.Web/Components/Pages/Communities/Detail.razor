@@ -107,11 +107,14 @@
             @if (_isMember && _viewerId is { } reader)
             {
                 <CommunityBoard CommunityId="CommunityId" CommunityName="@_community!.Name" ViewerId="reader" />
+                <CommunityResults CommunityId="CommunityId" ViewerId="reader" />
             }
 
             else if (_community.Visibility == CommunityVisibility.Public)
             {
-                <p class="nn-community-detail__section-empty">Join to read and post on the message board.</p>
+                <p class="nn-community-detail__section-empty">
+                    Join to read and post on the message board@(_community.ShowsResults ? " and see results. Yours show only if you say so" : "").
+                </p>
             }
 
             @* ── Owner/Admin: pending join requests ────────────────── *@

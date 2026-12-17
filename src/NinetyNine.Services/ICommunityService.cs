@@ -26,6 +26,7 @@ public interface ICommunityService
         string slug,
         string? description,
         CommunityVisibility visibility,
+        bool showsResults = false,
         CancellationToken ct = default);
 
     /// <summary>
@@ -291,7 +292,8 @@ public sealed record CommunityUpdate(
     string? Name = null,
     string? Slug = null,
     string? Description = null,
-    CommunityVisibility? Visibility = null);
+    CommunityVisibility? Visibility = null,
+    bool? ShowsResults = null);
 
 /// <summary>
 /// Viewer-scoped projection of a <see cref="CommunityMembership"/>

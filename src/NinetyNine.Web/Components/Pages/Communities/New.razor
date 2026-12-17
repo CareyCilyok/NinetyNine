@@ -111,6 +111,18 @@
                     </div>
                 </fieldset>
 
+                <div class="nn-community-new__field nn-community-new__results">
+                    <label class="nn-community-new__visibility-option">
+                        <InputCheckbox id="community-results" @bind-Value="_model.ShowsResults" />
+                        <span class="nn-community-new__visibility-label">
+                            <strong>Show results</strong>
+                            <span class="nn-community-new__visibility-help">
+                                Lists games members play against each other. Each member decides whether theirs are shown.
+                            </span>
+                        </span>
+                    </label>
+                </div>
+
                 <div class="nn-community-new__actions">
                     <button type="submit"
                             class="btn btn-primary nn-community-new__submit"
@@ -180,7 +192,8 @@
                 ? _model.Slug!
                 : Slugify(_model.Name ?? string.Empty),
             _model.Description,
-            _model.Visibility);
+            _model.Visibility,
+            _model.ShowsResults);
 
         if (!result.Success)
         {
@@ -222,5 +235,6 @@
         public string? Description { get; set; }
 
         public CommunityVisibility Visibility { get; set; } = CommunityVisibility.Public;
+        public bool ShowsResults { get; set; }
     }
 }

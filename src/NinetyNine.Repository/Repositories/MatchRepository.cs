@@ -61,4 +61,13 @@ public sealed class MatchRepository(
         var filter = Builders<Match>.Filter.AnyIn(m => m.GameIds, gameIds);
         return await _collection.Find(filter).ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Match>> GetFinishedBetweenAsync(
+        IReadOnlyCollection<Guid> playerIds, DateTime since, int limit, CancellationToken ct = default) =>
+        await _collection.Find(m =>
+                m.Status == MatchStatus.Completed && m.CompletedAt >= since && m.WinnerPlayerId != null
+                && m.PlayerIds.All(id => playerIds.Contains(id)))
+            .SortByDescending(m => m.CompletedAt)
+            .Limit(limit)
+            .ToListAsync(ct);
 }

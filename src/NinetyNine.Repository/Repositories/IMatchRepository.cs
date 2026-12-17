@@ -12,6 +12,13 @@ public interface IMatchRepository
         int skip = 0,
         int limit = 20,
         CancellationToken ct = default);
+    /// <summary>
+    /// Matches with a winner, finished since then, in which
+    /// everyone who played is one of these players. Latest first.
+    /// </summary>
+    Task<IReadOnlyList<Match>> GetFinishedBetweenAsync(
+        IReadOnlyCollection<Guid> playerIds, DateTime since, int limit, CancellationToken ct = default);
+
     Task UpdateAsync(Match match, CancellationToken ct = default);
 
     /// <summary>

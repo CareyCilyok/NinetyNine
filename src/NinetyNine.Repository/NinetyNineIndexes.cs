@@ -393,13 +393,16 @@ public static class NinetyNineIndexes
 
     /// <summary>History and the resume list: one player's sessions, newest first.</summary>
     private static Task EnsurePlaySessionIndexes(INinetyNineDbContext context, CancellationToken cancellationToken) =>
-        context.PlaySessions.Indexes.CreateOneAsync(
-            new CreateIndexModel<PlaySession>(
-                Builders<PlaySession>.IndexKeys
+        context.PlaySessions.Indexes.CreateManyAsync(
+        [
+            new(Builders<PlaySession>.IndexKeys
                     .Ascending("seats.players.playerId")
                     .Descending(s => s.StartedAt),
                 new CreateIndexOptions { Name = "idx_play_sessions_player_startedAt" }),
-            cancellationToken: cancellationToken);
+            // Results on a community's page.
+            new(Builders<PlaySession>.IndexKeys.Ascending(s => s.Status).Descending(s => s.CompletedAt),
+                new CreateIndexOptions { Name = "idx_play_sessions_status_completedAt" }),
+        ], cancellationToken);
 
     /// <summary>One player's drill sessions, newest first.</summary>
     private static Task EnsureDrillSessionIndexes(INinetyNineDbContext context, CancellationToken cancellationToken) =>
@@ -475,6 +478,10 @@ public static class NinetyNineIndexes
                     .Ascending(m => m.Status)
                     .Descending(m => m.CreatedAt),
                 new CreateIndexOptions { Name = "idx_matches_status_createdAt" }),
+
+            // Results on a community's page.
+            new(Builders<Match>.IndexKeys.Ascending(m => m.Status).Descending(m => m.CompletedAt),
+                new CreateIndexOptions { Name = "idx_matches_status_completedAt" }),
 
             // "Which match is this game part of?" (GetByGameIdsAsync).
             new(Builders<Match>.IndexKeys.Ascending(m => m.GameIds),

@@ -133,6 +133,10 @@ public sealed class RailMatchRepository(IMatchRepository inner, Rail rail) : IMa
     public Task<IReadOnlyList<Match>> GetByGameIdsAsync(
         IReadOnlyCollection<Guid> gameIds, CancellationToken ct = default) => inner.GetByGameIdsAsync(gameIds, ct);
 
+    public Task<IReadOnlyList<Match>> GetFinishedBetweenAsync(
+        IReadOnlyCollection<Guid> playerIds, DateTime since, int limit, CancellationToken ct = default) =>
+        inner.GetFinishedBetweenAsync(playerIds, since, limit, ct);
+
     public async Task CreateAsync(Match match, CancellationToken ct = default)
     {
         await inner.CreateAsync(match, ct);

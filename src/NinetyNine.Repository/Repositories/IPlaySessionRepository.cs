@@ -19,6 +19,13 @@ public interface IPlaySessionRepository
     Task<IReadOnlyList<PlaySession>> GetInProgressForPlayersAsync(
         IReadOnlyCollection<Guid> playerIds, CancellationToken ct = default);
 
+    /// <summary>
+    /// Sessions between two sides with a winner, finished since then, in which
+    /// everyone who played is one of these players. Latest first.
+    /// </summary>
+    Task<IReadOnlyList<PlaySession>> GetFinishedBetweenAsync(
+        IReadOnlyCollection<Guid> playerIds, DateTime since, int limit, CancellationToken ct = default);
+
     Task CreateAsync(PlaySession session, CancellationToken ct = default);
 
     /// <summary>

@@ -100,3 +100,7 @@
         flex-direction: column-reverse;
     }
 }
+
+.nn-community-new__results {
+    margin-top: var(--nn-space-4);
+}

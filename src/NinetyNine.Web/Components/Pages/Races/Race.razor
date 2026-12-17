@@ -183,6 +183,10 @@ else
         {
             <section class="nn-play__summary" aria-label="Result">
                 <p class="nn-play__result">@RaceText.Result(_view, _names)</p>
+                @if (_view.Session.WinningSeat is not null && _view.Session.Seats.All(s => s.Players.Count > 0 && s.Players.All(p => p.PlayerId is not null)))
+                {
+                    <ResultsSuggestion ViewerId="_viewerId" />
+                }
                 @if (InRuns)
                 {
                     <table class="table nn-race__runs">

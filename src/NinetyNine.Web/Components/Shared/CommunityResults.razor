@@ -1,0 +1,94 @@
+@using NinetyNine.Web.Services
+@inject ICommunityResultsService Results
+@inject NavigationManager Navigation
+
+@* Games members of a community finished against each other, and each
+   member's own switch. Static, with a plain form post. *@
+@if (_results is not null)
+{
+    <section class="nn-results" id="results" aria-labelledby="nn-results-title">
+        <h2 id="nn-results-title">Results</h2>
+
+        @if (_results.Count == 0)
+        {
+            <p class="nn-results__quiet">No results yet. A game shows up here when everyone who played it shows theirs.</p>
+        }
+        else
+        {
+            <ol class="nn-results__list">
+                @foreach (var result in _results)
+                {
+                    <li>
+                        <p class="nn-results__score">
+                            @for (var i = 0; i < result.Sides.Count; i++)
+                            {
+                                var side = result.Sides[i];
+                                <span class="@(side.Won ? "nn-results__side nn-results__side--won" : "nn-results__side")">
+                                    @foreach (var (id, name) in side.Players)
+                                    {
+                                        <PlayerAvatar PlayerId="id" Name="@name" SizePx="28" />
+                                        <a href="players/@id">@name</a>
+                                    }
+                                    <strong>@side.Score</strong>
+                                    @if (side.Won) { <span class="nn-results__won">won</span> }
+                                </span>
+                            }
+                        </p>
+                        <p class="nn-results__quiet">
+                            @string.Join(" · ", About(result))
+                        </p>
+                    </li>
+                }
+            </ol>
+        }
+
+        <EditForm Model="_form" FormName="share-results" OnValidSubmit="SwitchAsync" class="nn-results__switch">
+            <p>
+                @if (_sharing)
+                {
+                    <text>Your results show here.</text>
+                }
+                else
+                {
+                    <text>
+                        Your results don&rsquo;t show here. Switch them on and games you finish from now on are listed, when
+                        everyone in them has done the same: who played, the score, the game, the table size and the day.
+                        Never where you played, your notes, practice or the ghost.
+                    </text>
+                }
+            </p>
+            <button type="submit" class="btn @(_sharing ? "btn-ghost" : "btn-primary") btn-sm">
+                @(_sharing ? "Stop showing my results" : "Show my results")
+            </button>
+        </EditForm>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid CommunityId { get; set; }
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    private readonly object _form = new();
+    private IReadOnlyList<CommunityResult>? _results;
+    private bool _sharing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _results = await Results.ListAsync(ViewerId, CommunityId);
+        _sharing = _results is not null && await Results.IsSharingAsync(ViewerId, CommunityId);
+    }
+
+    private static IEnumerable<string> About(CommunityResult result)
+    {
+        yield return RaceText.Game(result.Game);
+        yield return TableSizes.Label(result.Table);
+        if (result.Handicapped) yield return "handicapped";
+        yield return result.FinishedAt.ToString("MMM d");
+    }
+
+    private async Task SwitchAsync()
+    {
+        await Results.SetSharingAsync(ViewerId, CommunityId, !_sharing);
+        Navigation.NavigateTo($"/communities/{CommunityId}#results");
+    }
+}

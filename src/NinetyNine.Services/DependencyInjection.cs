@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IDrillService, DrillService>();
         services.AddScoped<ISweatService, SweatService>();
         services.AddScoped<ICommunityMessageService, CommunityMessageService>();
+        services.AddScoped<ICommunityResultsService, CommunityResultsService>();
 
         return services;
     }

@@ -92,4 +92,21 @@ public sealed class CommunityMemberRepository(
             m => m.CommunityId == communityId && m.PlayerId == playerId,
             Builders<CommunityMembership>.Update.Set(m => m.MessagesReadAt, at),
             cancellationToken: ct);
+
+    public Task SetResultsSharedAsync(
+        Guid communityId, Guid playerId, DateTime? since, CancellationToken ct = default) =>
+        _collection.UpdateOneAsync(
+            m => m.CommunityId == communityId && m.PlayerId == playerId,
+            Builders<CommunityMembership>.Update.Set(m => m.ResultsSharedSince, since),
+            cancellationToken: ct);
+
+    public Task StopSharingResultsAsync(Guid communityId, CancellationToken ct = default) =>
+        _collection.UpdateManyAsync(
+            m => m.CommunityId == communityId,
+            Builders<CommunityMembership>.Update.Set(m => m.ResultsSharedSince, null),
+            cancellationToken: ct);
+
+    public async Task<IReadOnlyList<CommunityMembership>> ListSharingResultsAsync(
+        Guid communityId, CancellationToken ct = default) =>
+        await _collection.Find(m => m.CommunityId == communityId && m.ResultsSharedSince != null).ToListAsync(ct);
 }

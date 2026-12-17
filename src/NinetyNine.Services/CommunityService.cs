@@ -41,6 +41,7 @@ public sealed class CommunityService(
         string slug,
         string? description,
         CommunityVisibility visibility,
+        bool showsResults = false,
         CancellationToken ct = default)
     {
         var normalizedName = (name ?? string.Empty).Trim();
@@ -81,6 +82,7 @@ public sealed class CommunityService(
             Slug = normalizedSlug,
             Description = TrimDescription(description),
             Visibility = visibility,
+            ShowsResults = showsResults,
             OwnerPlayerId = ownerPlayerId,
             CreatedByPlayerId = ownerPlayerId,
             CreatedAt = DateTime.UtcNow,
@@ -166,8 +168,17 @@ public sealed class CommunityService(
         if (changes.Description is not null)
             community.Description = TrimDescription(changes.Description);
 
-        if (changes.Visibility is not null)
-            community.Visibility = changes.Visibility.Value;
+        if (changes.ShowsResults is { } showsResults)
+            community.ShowsResults = showsResults;
+
+        if (changes.Visibility is { } visibility)
+        {
+            // Members agreed to show their results to a private community, not to
+            // anybody who cares to join. They are asked again.
+            if (community.Visibility == CommunityVisibility.Private && visibility == CommunityVisibility.Public)
+                await members.StopSharingResultsAsync(communityId, ct);
+            community.Visibility = visibility;
+        }
 
         try
         {
@@ -313,26 +324,14 @@ public sealed class CommunityService(
         if (fromMembership is not null)
         {
             await members.RemoveAsync(transfer.CommunityId, transfer.FromPlayerId, ct);
-            await members.AddAsync(new CommunityMembership
-            {
-                CommunityId = transfer.CommunityId,
-                PlayerId = transfer.FromPlayerId,
-                Role = CommunityRole.Member,
-                JoinedAt = fromMembership.JoinedAt,
-                InvitedByPlayerId = fromMembership.InvitedByPlayerId,
-            }, ct);
+            fromMembership.Role = CommunityRole.Member;
+            await members.AddAsync(fromMembership, ct);
         }
 
         // New owner → Owner
         await members.RemoveAsync(transfer.CommunityId, transfer.ToPlayerId, ct);
-        await members.AddAsync(new CommunityMembership
-        {
-            CommunityId = transfer.CommunityId,
-            PlayerId = transfer.ToPlayerId,
-            Role = CommunityRole.Owner,
-            JoinedAt = toMembership.JoinedAt,
-            InvitedByPlayerId = toMembership.InvitedByPlayerId,
-        }, ct);
+        toMembership.Role = CommunityRole.Owner;
+        await members.AddAsync(toMembership, ct);
 
         await communities.SetOwnerAsync(transfer.CommunityId, transfer.ToPlayerId, ct);
 

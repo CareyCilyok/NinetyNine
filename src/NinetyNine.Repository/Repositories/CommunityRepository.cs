@@ -105,6 +105,7 @@ public sealed class CommunityRepository(
             .Set(c => c.Slug, community.Slug)
             .Set(c => c.Description, community.Description)
             .Set(c => c.Visibility, community.Visibility)
+            .Set(c => c.ShowsResults, community.ShowsResults)
             .Set(c => c.ParentCommunityId, community.ParentCommunityId)
             .Set(c => c.SchemaVersion, community.SchemaVersion), ct);
     }

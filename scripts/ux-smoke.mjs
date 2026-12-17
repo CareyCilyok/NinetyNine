@@ -1453,6 +1453,7 @@ async function communityChecks(owner) {
   })()`);
 
   await owner.goto(`${BASE}/communities/new`);
+  await owner.eval(`document.querySelector('#community-results').click()`);
   await fill(owner, { "#community-name": name, "#community-slug": name.toLowerCase().replace(" ", "-") });
   check("community: the owner lands on the new one", await says(owner, /Community created/));
   const path = await owner.eval("location.pathname");
@@ -1467,6 +1468,46 @@ async function communityChecks(owner) {
   await member.goto(`${BASE}${path}`);
   await press(member, "Join community");
   check("community: one press joins it", await says(member, /You joined the community/));
+
+  // Results: each player decides, and only what is finished afterwards counts.
+  for (const [who, p] of [["owner", owner], ["member", member]]) {
+    await p.goto(`${BASE}${path}`);
+    check(`results: nothing of the ${who}'s is shown unasked`, /Your results don.t show here/.test(await text(p)));
+    await press(p, "Show my results");
+    check(`results: the ${who} can switch theirs on`, await says(p, /Your results show here/));
+  }
+  await owner.goto(`${BASE}/play`);
+  await owner.waitFor(() => owner.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await owner.eval(`(() => {
+    const s = document.querySelector('#race-opponent');
+    s.value = [...s.options].find(o => o.text === ${JSON.stringify(FRIEND)}).value;
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await sleep(600);
+  await owner.eval(`(() => {
+    const n = document.querySelector('#race-length-mine');
+    n.value = '1';
+    n.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await sleep(600);
+  await owner.eval(`document.querySelector('.nn-start-race__go').click()`);
+  await owner.waitFor(() => owner.eval(`/Rack 1/.test(document.querySelector('.nn-play__frame')?.innerText ?? '')`), 15000);
+  await sleep(1500);
+  // A ball on the break, then the rest of the rack.
+  await owner.eval(`document.querySelectorAll('.nn-race__ball')[0].click()`);
+  await sleep(800);
+  await owner.eval(`document.querySelector('.nn-play__finish').click()`);
+  await owner.waitFor(() => owner.eval(`[...document.querySelectorAll('.nn-race button')].some(x => x.innerText.trim() === 'Ran out')`), 8000);
+  await sleep(900); // past the double-tap guard
+  await owner.eval(`[...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === 'Ran out').click()`);
+  const won = await owner.waitFor(() => owner.eval(`/won 1/.test(document.querySelector('.nn-play__result')?.innerText ?? '')`), 10000);
+  await member.goto(`${BASE}${path}`);
+  const listed = await member.eval(`document.querySelector('.nn-results__list')?.innerText.replace(/\\s+/g, ' ') ?? ''`);
+  check("results: a race between them is listed, with who won", won && listed.includes(FRIEND) && /1\s*won/.test(listed) && /9-ball/i.test(listed), listed);
+  await press(member, "Stop showing my results");
+  await says(member, /Your results don.t show here/);
+  check("results: taking it back takes the race off the page", await member.eval(`!document.querySelector('.nn-results__list')`));
 
   await owner.goto(`${BASE}${path}/polls/new`);
   await fill(owner, { "#poll-title": "Which night?", "input[placeholder='Option 1']": "Tuesday", "input[placeholder='Option 2']": "Thursday" });
