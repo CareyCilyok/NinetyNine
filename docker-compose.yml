@@ -53,7 +53,7 @@ services:
       # secrets on the GitHub `production` environment: SMTP_HOST,
       # SMTP_USERNAME, SMTP_PASSWORD, EMAIL_FROM (and SMTP_PORT if not 587).
       # EMAIL_FROM must be an address the mail provider lets this account
-      # send as. See docs/deployment.md, "Email".
+      # send as. Resend is the provider chosen. See docs/deployment.md, "Email".
       Email__SmtpHost: ${SMTP_HOST:-}
       Email__SmtpPort: ${SMTP_PORT:-587}
       Email__SmtpUsername: ${SMTP_USERNAME:-}

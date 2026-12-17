@@ -106,10 +106,12 @@ builder.Services.AddSingleton<ServicesIEmailSender>(sp =>
     var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
     return settings.Provider?.ToLowerInvariant() switch
     {
-        "mailkit" => (ServicesIEmailSender)new MailKitEmailSenderAdapter(
-            new MailKitEmailSender(
-                sp.GetRequiredService<IOptions<EmailSettings>>(),
-                loggerFactory.CreateLogger<MailKitEmailSender>())),
+        "mailkit" => (ServicesIEmailSender)new GuardedEmailSender(
+            new MailKitEmailSenderAdapter(
+                new MailKitEmailSender(
+                    sp.GetRequiredService<IOptions<EmailSettings>>(),
+                    loggerFactory.CreateLogger<MailKitEmailSender>())),
+            settings.MaxPerDay, TimeProvider.System, loggerFactory.CreateLogger<GuardedEmailSender>()),
         "mock" => new MockEmailSenderAdapter(new MockEmailSender()),
         _ => new ConsoleEmailSenderAdapter(
             new ConsoleEmailSender(loggerFactory.CreateLogger<ConsoleEmailSender>())),
@@ -167,6 +169,11 @@ builder.Services.AddRateLimiter(options =>
         limiterOptions.Window = TimeSpan.FromMinutes(1);
         limiterOptions.QueueLimit = 0;
     });
+    // The pages that can make the site send an email to whoever is named on them.
+    // They post to themselves, so no endpoint carries a policy: it goes by path.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(AuthEndpoints.EmailLimitFor);
+    options.OnRejected = async (context, ct) =>
+        await context.HttpContext.Response.WriteAsync("Too many tries. Wait ten minutes and try again.", ct);
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 

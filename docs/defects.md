@@ -878,7 +878,7 @@ Services.Tests whole to 288/288 (173 s).
 
 ## DEF-021 — Production logs player email addresses in plain text
 
-**Discovered:** 2026-12-12 · **Status:** Open · **Severity:** Low (privacy)
+**Discovered:** 2026-12-12 · **Status:** Fixed · **Severity:** Low (privacy)
 
 > **2026-12-13:** narrowed. The mail sender and the notification delivery no longer log the
 > recipient's address or the message body. The registration and sign-in paths this entry was
@@ -889,6 +889,9 @@ Information, and `MailKitEmailSender` logs the recipient on every send and failu
 Container logs on the VM therefore hold players' addresses. `Security:EmailHashKey`
 exists in configuration, which suggests hashing was intended. Fix: log the player ID
 only, or an HMAC of the address using that key.
+
+**2026-12-17:** fixed. Registration logs the player id only, and a refused sign-in no longer logs what was
+typed. The Development console sender still prints addresses, on purpose: nothing there is delivered.
 
 ---
 

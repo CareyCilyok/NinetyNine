@@ -242,7 +242,8 @@ jobs:
             [ -n "$SMTP_HOST" ]     && printf 'SMTP_HOST=%s\n'     "$SMTP_HOST"
             [ -n "$SMTP_PORT" ]     && printf 'SMTP_PORT=%s\n'     "$SMTP_PORT"
             [ -n "$SMTP_USERNAME" ] && printf 'SMTP_USERNAME=%s\n' "$SMTP_USERNAME"
-            [ -n "$SMTP_PASSWORD" ] && printf 'SMTP_PASSWORD=%s\n' "$SMTP_PASSWORD"
+            # In single quotes, so that compose takes a $ or a # in it as it is.
+            [ -n "$SMTP_PASSWORD" ] && printf "SMTP_PASSWORD='%s'\n" "$SMTP_PASSWORD"
             [ -n "$EMAIL_FROM" ]    && printf 'EMAIL_FROM=%s\n'    "$EMAIL_FROM"
             true
           } > .env.deploy

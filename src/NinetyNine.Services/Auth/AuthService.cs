@@ -38,6 +38,9 @@ public sealed partial class AuthService : IAuthService
     private static readonly TimeSpan VerificationTokenExpiry = TimeSpan.FromHours(24);
     private static readonly TimeSpan PasswordResetTokenExpiry = TimeSpan.FromHours(1);
 
+    /// <summary>How long to wait before emailing the same account another link.</summary>
+    private static readonly TimeSpan ResendAfter = TimeSpan.FromMinutes(1);
+
     // Pre-computed dummy hash used to keep timing constant when email is not found.
     // This is a valid PBKDF2 hash of the string "DUMMY_CONSTANT_PASSWORD_FOR_TIMING" —
     // computing a verify against it takes the same time as a real failed verification.
@@ -159,11 +162,10 @@ public sealed partial class AuthService : IAuthService
         await _playerRepository.CreateAsync(player, ct);
 
         _logger.LogInformation(
-            "Registered new player {PlayerId} with email {Email}.",
-            player.PlayerId, normalizedEmail);
+            "Registered new player {PlayerId}.", player.PlayerId);
 
         // Construct the absolute verification URL and send the email.
-        var verifyUrl = $"{verifyUrlBase.TrimEnd('/')}/verify-email?token={Uri.EscapeDataString(verificationToken)}";
+        var verifyUrl = $"{LinkBase(verifyUrlBase)}/verify-email?token={Uri.EscapeDataString(verificationToken)}";
         var sent = await TrySendEmailAsync(
             () => _emailSender.SendVerificationAsync(normalizedEmail, displayName, verifyUrl, ct),
             "verification", player.PlayerId);
@@ -318,13 +320,14 @@ public sealed partial class AuthService : IAuthService
         }
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (JustSent(player.EmailVerificationTokenExpiresAt, VerificationTokenExpiry, now)) return AuthResult.Ok();
         var newToken = TokenGenerator.Generate();
         player.EmailVerificationToken = newToken;
         player.EmailVerificationTokenExpiresAt = now.Add(VerificationTokenExpiry);
 
         await _playerRepository.UpdateAsync(player, ct);
 
-        var verifyUrl = $"{verifyUrlBase.TrimEnd('/')}/verify-email?token={Uri.EscapeDataString(newToken)}";
+        var verifyUrl = $"{LinkBase(verifyUrlBase)}/verify-email?token={Uri.EscapeDataString(newToken)}";
         // Failure is logged by TrySendEmailAsync; the caller still gets Ok so the
         // response never reveals whether the address has an account.
         if (await TrySendEmailAsync(
@@ -353,13 +356,14 @@ public sealed partial class AuthService : IAuthService
             return AuthResult.Ok();
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (JustSent(player.PasswordResetTokenExpiresAt, PasswordResetTokenExpiry, now)) return AuthResult.Ok();
         var resetToken = TokenGenerator.Generate();
         player.PasswordResetToken = resetToken;
         player.PasswordResetTokenExpiresAt = now.Add(PasswordResetTokenExpiry);
 
         await _playerRepository.UpdateAsync(player, ct);
 
-        var resetUrl = $"{resetUrlBase.TrimEnd('/')}/reset-password?token={Uri.EscapeDataString(resetToken)}";
+        var resetUrl = $"{LinkBase(resetUrlBase)}/reset-password?token={Uri.EscapeDataString(resetToken)}";
         // As with resend: a delivery failure is logged, and the caller still gets
         // Ok so the response never reveals whether the address has an account.
         if (await TrySendEmailAsync(
@@ -499,6 +503,22 @@ public sealed partial class AuthService : IAuthService
                 ct),
             "password changed", player.PlayerId);
     }
+
+    /// <summary>
+    /// Where a link in an email points. The address the request came in on is
+    /// the sender's to choose, so a site that knows its own address uses that:
+    /// otherwise a forged one could put a real reset link on somebody else's site.
+    /// </summary>
+    private string LinkBase(string fromRequest) =>
+        (_options.PublicUrl is { Length: > 0 } own ? own : fromRequest).TrimEnd('/');
+
+    /// <summary>
+    /// The last link went out less than <see cref="ResendAfter"/> ago. Sending
+    /// another would only cancel the one on its way. The caller is told the
+    /// same as ever.
+    /// </summary>
+    private static bool JustSent(DateTime? expiresAt, TimeSpan lasts, DateTime now) =>
+        expiresAt is { } at && at - lasts > now - ResendAfter;
 
     private async Task<bool> TrySendEmailAsync(Func<Task> send, string purpose, Guid playerId)
     {

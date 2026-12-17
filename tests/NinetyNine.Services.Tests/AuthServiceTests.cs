@@ -645,6 +645,11 @@ public class AuthServiceTests(MongoFixture fixture)
         var oldToken = regResult.Value!.EmailVerificationToken!;
         emailSender.Clear();
 
+        await svc.ResendVerificationAsync(email, VerifyBase);
+        emailSender.SentEmails.Should().BeEmpty("the first one is still on its way");
+        regResult.Value.EmailVerificationTokenExpiresAt -= TimeSpan.FromMinutes(2);
+        await repo.UpdateAsync(regResult.Value);
+
         var result = await svc.ResendVerificationAsync(email, VerifyBase);
 
         result.Success.Should().BeTrue();
@@ -714,5 +719,37 @@ public class AuthServiceTests(MongoFixture fixture)
 
         result.Success.Should().BeTrue("must not reveal whether the address exists");
         emailSender.SentEmails.Should().BeEmpty("no email for non-existent accounts");
+    }
+
+    [Fact]
+    public async Task ForgotPassword_TwiceInAMinute_SendsOnce_AndTheFirstLinkStillWorks()
+    {
+        var (svc, repo, emailSender) = CreateSut();
+        var email = UniqueEmail("twice");
+        await RegisterAndVerify(svc, repo, email, UniqueName("Twice"));
+        emailSender.Clear();
+
+        await svc.ForgotPasswordAsync(email, ResetBase);
+        var token = (await repo.GetByEmailAsync(email))!.PasswordResetToken!;
+        (await svc.ForgotPasswordAsync(email, ResetBase)).Success.Should().BeTrue("it says the same either way");
+
+        emailSender.SentEmails.Should().ContainSingle();
+        (await svc.ResetPasswordAsync(token, NewPassword, NewPassword)).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Links_PointAtTheSitesOwnAddress_WhateverTheRequestClaimed()
+    {
+        var repo = new PlayerRepository(fixture.CreateDbContext(), NullLogger<PlayerRepository>.Instance);
+        var sender = new TestEmailSender();
+        var svc = new AuthService(repo, sender, new PasswordHasher<Player>(), NullLogger<AuthService>.Instance,
+            options: Microsoft.Extensions.Options.Options.Create(new AuthOptions { PublicUrl = "https://winnerbreaks.com/" }));
+        var email = UniqueEmail("forged");
+
+        await svc.RegisterAsync(email, UniqueName("Forged"), ValidPassword, ValidPassword, "https://evil.example");
+        await svc.ForgotPasswordAsync(email, "https://evil.example");
+
+        sender.SentEmails.Should().HaveCount(2).And.OnlyContain(e =>
+            e.Url.StartsWith("https://winnerbreaks.com/verify-email?token=") || e.Url.StartsWith("https://winnerbreaks.com/reset-password?token="));
     }
 }

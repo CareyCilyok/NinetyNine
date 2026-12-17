@@ -226,8 +226,8 @@
             // Never send the typed password back in the response.
             _model.Password = "";
 
-            Logger.LogInformation(
-                "Login failed for {Identifier}: {Error}", _model.EmailOrDisplayName, error);
+            // Not who: what was typed may be an email address, or a password in the wrong box.
+            Logger.LogInformation("Login failed: {Error}", error);
         }
         finally
         {

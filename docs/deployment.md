@@ -514,27 +514,62 @@ A notification email says what kind of thing happened, in a fixed sentence, and 
 app. It never repeats the in-app message, which can contain player-chosen names. Email other than the verification link goes only to a
 **verified** address. A player verifies from Menu, Email.
 
-**To turn it on**
+**To turn it on, with Resend**
 
-1. Create an account with an SMTP provider and get its host, port, username and password.
-   The provider must allow sending from the address you choose (a verified sender, or a
-   domain you control).
-2. Set these as **secrets on the `production` environment** (Settings, Environments,
-   production): `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM`, and `SMTP_PORT`
-   if it is not 587 (465 uses TLS from the start; any other port uses STARTTLS).
-3. Set the repository **variable** `PUBLIC_URL` to the address players use, for example
-   `https://winnerbreaks.com`, so notification emails can link back. It is not a secret.
-4. Deploy (push, or run the Deploy workflow). The deploy writes the values to the VM's `.env`.
-5. Check: sign in, Menu, Email, "Send me a verification link". The email should arrive.
+Any SMTP provider works. Resend is the one chosen: its free plan sends 3,000 a month and 100 a day, and it
+can add its own DNS records through Cloudflare.
+
+1. Create an account at <https://resend.com>.
+2. Domains, Add domain, `winnerbreaks.com`, then "Sign in to Cloudflare" to add the records. They go on
+   `send` and `resend._domainkey`, so the MX and SPF records of the domain itself, which forward its mail, stay
+   as they are. Leave receiving and open and click tracking off.
+3. In Cloudflare, DNS, add a TXT record named `_dmarc` with the content `v=DMARC1; p=none;`. Without it the
+   `*` record answers for that name.
+4. In Resend, API Keys, create one with sending access only, for this domain. It is shown once.
+5. Store the key as a secret. The command asks for it, so it never lands in the shell's history:
+
+   ```bash
+   gh secret set SMTP_PASSWORD --env production
+   ```
+
+6. The other settings are not secret, but the workflow reads them from the same place:
+
+   ```bash
+   gh secret set SMTP_HOST --env production --body smtp.resend.com
+   ```
+
+   ```bash
+   gh secret set SMTP_USERNAME --env production --body resend
+   ```
+
+   ```bash
+   gh secret set EMAIL_FROM --env production --body noreply@winnerbreaks.com
+   ```
+
+7. Deploy (push, or run the Deploy workflow). The deploy writes the values to the VM's `.env`.
+8. Check: sign in, Menu, Email, "Send me a verification link".
+
+The repository variable `PUBLIC_URL` is the address every link in an email uses. The address in the request is
+never used while it is set, so a forged one cannot put a real reset link on somebody else's site.
+
+**What stops abuse**
+
+| Guard | Limit |
+| --- | --- |
+| Per visitor, at Register, Forgot password and Resend verification | 10 tries in 10 minutes, together |
+| Per account, for another link | one a minute; the page says the same either way |
+| Per day (`Email__MaxPerDay`, 95) | notices may use half, verification four fifths, password resets all of it |
+| Addresses nobody can have (`.local`, `.test`, `example.com`) | skipped, so they cannot bounce |
+
+Resend may pause an account when more than 4% of its mail bounces. A day that hits the limit logs
+"The day's limit for ... email has been reached"; use `--reset-password` until it is over.
 
 **What does not change when it is on:** `Auth:RequireEmailVerification` stays off, so nobody
 is locked out for having an unverified address. The seeded friends' accounts have
 `@example.local` addresses, which cannot receive anything; each needs a real address on their
 profile before email reaches them.
 
-**Known limits:** links in emails use the address the request came in on, or `PUBLIC_URL`.
-While the site has no domain and no TLS (TD-2), that is a bare IP over HTTP, which some mail
-providers and spam filters distrust. The recipient's address is not written to the logs.
+The recipient's address is not written to the logs.
 
 ### Feedback (`--feedback-*`)
 
@@ -584,7 +619,7 @@ notification and cannot be accepted until a triager releases it on the item's pa
 
 ### Resetting a player's password
 
-The beta has no mail provider, so the "forgot password" page cannot send a link. A
+Until a mail provider is set up the "forgot password" page cannot send a link. A
 signed-in player changes their own password under **Menu → Change password**
 (`/settings/password`). For a player who cannot sign in, issue a temporary password
 from the VM:

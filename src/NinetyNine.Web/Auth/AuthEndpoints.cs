@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -182,6 +183,28 @@ public static class AuthEndpoints
         })
         .RequireRateLimiting("auth")
         .AllowAnonymous();
+    }
+
+    /// <summary>Tries per visitor at the pages that send an email, in <see cref="EmailWindow"/>.</summary>
+    internal const int EmailTries = 10;
+    private static readonly TimeSpan EmailWindow = TimeSpan.FromMinutes(10);
+
+    private static readonly string[] EmailPaths =
+    [
+        "/register", "/forgot-password", "/resend-verification",
+        "/api/auth/register", "/api/auth/forgot-password", "/api/auth/resend-verification",
+    ];
+
+    /// <summary>Limits posts to those pages by address, and nothing else.</summary>
+    internal static RateLimitPartition<string> EmailLimitFor(HttpContext context)
+    {
+        var path = context.Request.Path.Value?.TrimEnd('/') ?? "";
+        if (!HttpMethods.IsPost(context.Request.Method) || !EmailPaths.Contains(path, StringComparer.OrdinalIgnoreCase))
+            return RateLimitPartition.GetNoLimiter("");
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"email:{context.Connection.RemoteIpAddress}",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = EmailTries, Window = EmailWindow, QueueLimit = 0 });
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────

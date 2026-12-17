@@ -3,6 +3,7 @@ using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using MimeKit.Utils;
 
 namespace NinetyNine.Web.Auth.EmailSender;
 
@@ -120,7 +121,15 @@ public sealed class MailKitEmailSender : IEmailSender
             </html>
             """;
 
-        await SendAsync(toEmail, displayName, subject, body, ct).ConfigureAwait(false);
+        await SendAsync(toEmail, displayName, subject, body, $"""
+            Hi {displayName},
+
+            Thanks for signing up! Please confirm your email address so you can start keeping score. The link is valid for 24 hours.
+
+            {verifyUrl}
+
+            If you didn't create a NinetyNine account, you can ignore this email.
+            """, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -195,7 +204,15 @@ public sealed class MailKitEmailSender : IEmailSender
             </html>
             """;
 
-        await SendAsync(toEmail, displayName, subject, body, ct).ConfigureAwait(false);
+        await SendAsync(toEmail, displayName, subject, body, $"""
+            Hi {displayName},
+
+            We received a request to reset the password for your NinetyNine account. This link expires in 1 hour.
+
+            {resetUrl}
+
+            If you didn't request this, ignore this email. Your password will not be changed.
+            """, ct).ConfigureAwait(false);
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
@@ -283,7 +300,13 @@ public sealed class MailKitEmailSender : IEmailSender
             </html>
             """;
 
-        await SendAsync(toEmail, displayName, subject, body, ct).ConfigureAwait(false);
+        await SendAsync(toEmail, displayName, subject, body, $"""
+            Hi {displayName},
+
+            {text}
+            {(string.IsNullOrWhiteSpace(linkUrl) ? "" : $"\n{linkUrl}\n")}
+            You are getting this because of your NinetyNine account. Emails about activity can be turned off under Menu, Email in the app.
+            """, ct).ConfigureAwait(false);
     }
 
     private async Task SendAsync(
@@ -291,9 +314,10 @@ public sealed class MailKitEmailSender : IEmailSender
         string toDisplayName,
         string subject,
         string htmlBody,
+        string textBody,
         CancellationToken ct)
     {
-        var message = BuildMessage(toEmail, toDisplayName, subject, htmlBody);
+        var message = BuildMessage(toEmail, toDisplayName, subject, htmlBody, textBody);
 
         // The recipient's address is deliberately not logged (DEF-021).
         _logger.LogDebug("Sending email via {SmtpHost}:{SmtpPort}", _settings.SmtpHost, _settings.SmtpPort);
@@ -331,13 +355,15 @@ public sealed class MailKitEmailSender : IEmailSender
 
     /// <summary>
     /// Constructs a <see cref="MimeMessage"/> with the From address populated from
-    /// <see cref="EmailSettings"/> and a single HTML body part.
+    /// <see cref="EmailSettings"/>, as HTML and as plain text. Mail with no text
+    /// version looks like spam to many filters.
     /// </summary>
-    private MimeMessage BuildMessage(
+    internal MimeMessage BuildMessage(
         string toEmail,
         string toDisplayName,
         string subject,
-        string htmlBody)
+        string htmlBody,
+        string textBody)
     {
         var message = new MimeMessage();
 
@@ -345,7 +371,12 @@ public sealed class MailKitEmailSender : IEmailSender
         message.To.Add(new MailboxAddress(toDisplayName, toEmail));
         message.Subject = subject;
 
-        var builder = new BodyBuilder { HtmlBody = htmlBody };
+        // Named after the site, where MimeKit would use the container's host name.
+        message.MessageId = MimeUtils.GenerateMessageId(message.From.Mailboxes.First().Domain);
+        // Keeps out-of-office replies from coming back.
+        message.Headers.Add("Auto-Submitted", "auto-generated");
+
+        var builder = new BodyBuilder { HtmlBody = htmlBody, TextBody = textBody };
         message.Body = builder.ToMessageBody();
 
         return message;

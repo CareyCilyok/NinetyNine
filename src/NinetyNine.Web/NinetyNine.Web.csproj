@@ -43,4 +43,8 @@
     <ProjectReference Include="..\NinetyNine.Services\NinetyNine.Services.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="NinetyNine.Web.Tests" />
+  </ItemGroup>
+
 </Project>

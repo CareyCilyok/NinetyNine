@@ -686,7 +686,7 @@ backlog entry are still current.
 ### Open defects
 
 [docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-035. Open: **DEF-011** (BL0008, suppressed
-via `NoWarn`) and **DEF-021** (player emails in production logs), **DEF-030** (race-to / best-of matches cannot be
+via `NoWarn`), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden) and the open part of **DEF-029** (the match detail page
 is readable by any signed-in player). The UX review backlog is in
 `docs/design/ux-review-2026-12/00-ux-improvement-plan.md` ("Second pass"). DEF-020 (indexes created on
@@ -703,6 +703,11 @@ copies off (`Player.EmailNotificationsEnabled`, Menu → Email). `NotificationSe
 holds the emailed types with the email's whole subject and body: the email never carries the in-app message, which can contain names players chose. Recipient
 addresses are never logged. Turning it on is configuration only: see "Email" in
 `docs/deployment.md`.
+
+**Outgoing mail is guarded** (`GuardedEmailSender`, `AuthEndpoints.EmailLimitFor`, `AuthService.LinkBase`): a limit
+per visitor and per account, a daily ceiling that keeps room for password resets, and nothing to addresses that
+cannot exist. Links use `Auth:PublicUrl`, never the request's own address when that is set. A new page that makes
+the site send email must be added to `AuthEndpoints.EmailPaths`. Never log an email address.
 
 **Production has no SMTP provider** (DEF-018). The closed beta runs with
 `Auth:RequireEmailVerification=false` (set in `docker-compose.yml`), so self-registered

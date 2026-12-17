@@ -41,4 +41,10 @@ public sealed class EmailSettings
     /// Ignored when <see cref="SmtpPort"/> is 465 (always uses implicit TLS).
     /// </summary>
     public bool UseStartTls { get; set; } = true;
+
+    /// <summary>
+    /// The most emails to send in a day (UTC). Just under the provider's own
+    /// limit: Resend's free plan stops at 100. See <c>GuardedEmailSender</c>.
+    /// </summary>
+    public int MaxPerDay { get; set; } = 95;
 }
