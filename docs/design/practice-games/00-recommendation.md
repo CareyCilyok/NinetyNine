@@ -10,7 +10,7 @@ ghost. So are the shot drills, the runout ladder, the Fargo practice game
 the run drills, the fundamentals exam, the draw and follow grids,
 and break statistics.
 
-**Next, in the suggested order.** None of it is started. Change the order, or strike what you don't want.
+**Next, in the suggested order.** No drill or exam is in it. None of it is started. Change the order, or strike what you don't want.
 
 | # | What | Why | Size | Waits on |
 | --- | --- | --- | --- | --- |
@@ -18,7 +18,9 @@ and break statistics.
 | 2 | Shot after the break, in Efren games | The one break fact still missing. Costs a tap a frame | S | Whether you would enter it |
 | 3 | Ratings for the other games | None until there are results to test one with | M | Results |
 | 4 | Three or more on one rack, such as ring 9-ball | The model allows it; no screen does | L | Whether anybody wants it |
-| 5 | Placement challenge, shot by shot | Today only its total is kept | M | Permission from Billiard University |
+
+**Backlogged 2026-12-17** by the owner: the rest of the drills and exams. See
+[the list](../../plans/v2-roadmap.md#drills-and-exams-backlogged-2026-12-17).
 
 **Outside this plan:** requiring a verified email address before a public launch
 ([backlog](../../plans/v2-roadmap.md#deferred--unscheduled-backlog), TD-3).

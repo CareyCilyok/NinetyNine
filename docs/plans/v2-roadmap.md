@@ -897,6 +897,20 @@ Email/password authentication is fully wired and works in production: `AuthEndpo
 
 ---
 
+### Drills and exams (backlogged 2026-12-17)
+
+The owner set the rest aside: enough is live for now. Nothing here is started or scheduled. Reasons and
+sources are in `docs/design/practice-games/`.
+
+| Item | Today | Size | Waits on |
+| --- | --- | --- | --- |
+| Placement pool, shot by shot | Total only | M | Billiard University's permission to use its layouts |
+| Skills exam, three levels, shot by shot | Total only | M | The same |
+| Advanced shots, safety and sidespin exams, shot by shot | Total only | M | The same. The player judges success, so the numbers say less |
+| All in one pocket, with strokes counted | Level only | S | Nothing. Overlaps the runout ladder |
+| Hopkins Q Skills | Not in the app | M | Nothing. Overlaps random to rotation; needs a name of our own |
+| Bowlliards | Not in the app | M | Nothing. Ten frames with carry-forward scoring |
+
 ### Triage 2026-12-12 — open bugs and gaps after v0.10.0
 
 Recorded at the owner's direction: nothing critical blocks the beta, so everything below is

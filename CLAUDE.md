@@ -685,7 +685,8 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-035. Open: **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-036. Open: **DEF-036** (the unread
+notification count never updates on an open page), **DEF-011** (BL0008, suppressed
 via `NoWarn`), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden) and the open part of **DEF-029** (the match detail page
 is readable by any signed-in player). The UX review backlog is in

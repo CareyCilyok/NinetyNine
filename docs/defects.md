@@ -1130,3 +1130,31 @@ none of these forms.
 **Fix.** Those properties are now `{ get; set => field = value ?? new(); } = new();`.
 `FormBindingTests` fails for any component with two or more form models that does not do this, and
 `ux-smoke.mjs` searches for a friend, invites to a community and posts a message.
+
+---
+
+## DEF-036 — The unread notification count never updates on an open page
+
+**Discovered:** 2026-12-17 (feedback 002, from the owner, after testing feedback with George) · **Status:** Open ·
+**Severity:** Medium. A notification is stored at once, but nobody sees it until a full page load.
+
+**Measured** on the local stack in a real browser. In seven tries a new notification did not show within 75 seconds.
+After the Notifications page was opened from the menu, with nothing left unread in the database, the
+count stayed up for the full 70 seconds and on the next page too. A full page load corrected it each time.
+
+**Cause.** `Sidebar.razor` is `InteractiveServer`. When its circuit starts, Blazor replaces the prerendered menu.
+`notification-badge.js` looks up the badge once, before that, so it keeps writing the count to an element that is no
+longer on the page. The hub and the poller work: the message arrives in the browser. The sidebar itself reads
+the count only when it is created, and it stays alive across in-app navigation.
+
+**Also wrong, and hidden by the above:**
+
+1. `NotificationPollerService` looks every 30 seconds, so a working badge would still be up to 30 seconds late.
+2. It sends only when the count differs from the last one it saw. Read one and receive another between two looks, and
+   nothing is sent.
+3. Opening the item a notification is about does not mark the notification read. Only `/notifications` does, for all of
+   them at once.
+4. The friend request count in the same menu has no live update at all.
+5. The hub client stops retrying after about 42 seconds offline, which is any locked phone.
+
+**Why nothing caught it.** bUnit has no circuit, and the browser smoke test never waits for a notification.
