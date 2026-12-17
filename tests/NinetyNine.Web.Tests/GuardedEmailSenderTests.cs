@@ -56,6 +56,22 @@ public class GuardedEmailSenderTests
     }
 
     [Fact]
+    public async Task AskingForTheTwoKindsInTurn_DoesNotStartTheCountAgain()
+    {
+        var sender = Sender(maxPerDay: 100);
+        Task Forgot() => sender.SendPasswordResetAsync("ann@mail.com", "Ann", "reset", default);
+        Task Resend() => sender.SendVerificationAsync("Ann@mail.com", "Ann", "verify", default);
+
+        for (var i = 0; i < GuardedEmailSender.TimesPerLink; i++)
+        {
+            await Forgot();
+            await Resend();
+        }
+        await FluentActions.Awaiting(Forgot).Should().ThrowAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(Resend).Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
     public async Task TheLastOfTheDay_IsKeptForPeopleAskingForTheFirstTime()
     {
         var sender = Sender(maxPerDay: 10);

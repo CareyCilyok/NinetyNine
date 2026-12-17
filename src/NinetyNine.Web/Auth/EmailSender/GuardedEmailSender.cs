@@ -42,7 +42,11 @@ internal sealed class GuardedEmailSender(
     private readonly Lock _lock = new();
     private DateOnly _day;
     private int _sent;
+
+    // By address and kind. Kept by address alone, asking for the two kinds in
+    // turn would start the count again every time.
     private readonly Dictionary<string, (string Link, int Times)> _links = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _addresses = new(StringComparer.OrdinalIgnoreCase);
 
     public Task SendVerificationAsync(string toEmail, string displayName, string verifyUrl, CancellationToken ct) =>
         SendAsync("verification", toEmail, VerificationShare, verifyUrl, () => inner.SendVerificationAsync(toEmail, displayName, verifyUrl, ct));
@@ -69,21 +73,23 @@ internal sealed class GuardedEmailSender(
             {
                 (_day, _sent) = (today, 0);
                 _links.Clear();
+                _addresses.Clear();
             }
 
-            var times = 0;
-            if (link is not null && _links.TryGetValue(toEmail, out var last))
-            {
-                times = last.Link == link ? last.Times : 0;
-                if (times >= TimesPerLink)
-                    throw new InvalidOperationException($"The same {kind} link has been sent {times} times already.");
-                share = Math.Min(share, RepeatShare);
-            }
+            var key = $"{kind} {toEmail}";
+            var times = link is not null && _links.TryGetValue(key, out var last) && last.Link == link ? last.Times : 0;
+            if (times >= TimesPerLink)
+                throw new InvalidOperationException($"The same {kind} link has been sent {times} times already.");
+            if (_addresses.Contains(toEmail)) share = Math.Min(share, RepeatShare);
 
             if (_sent >= maxPerDay * share)
                 throw new InvalidOperationException($"The day's limit for {kind} email has been reached ({_sent} of {maxPerDay} sent).");
             _sent++;
-            if (link is not null) _links[toEmail] = (link, times + 1);
+            if (link is not null)
+            {
+                _links[key] = (link, times + 1);
+                _addresses.Add(toEmail);
+            }
         }
 
         return send();
