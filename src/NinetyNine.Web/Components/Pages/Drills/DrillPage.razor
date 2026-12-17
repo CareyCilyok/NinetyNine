@@ -29,7 +29,14 @@
             <div>
                 <dt>Score</dt>
                 <dd>
-                    @if (_drill.Kind == DrillKind.Ladder)
+                    @if (_drill.IsRuns)
+                    {
+                        <text>
+                            Your average over @_drill.Shots runs. If you touch another ball while making one, the one you made counts
+                            and the run is over. The sheets take the better of two tries, so don&rsquo;t compare your result with theirs.
+                        </text>
+                    }
+                    else if (_drill.Kind == DrillKind.Ladder)
                     {
                         <text>
                             Ten shots over seven positions, starting at 4. Make it and go up one, miss and go back one.
@@ -88,8 +95,19 @@
                 <div>
                     <dt>Set it up</dt>
                     <dd>
-                        The exact layout is on
-                        <a href="@sheet" target="_blank" rel="noopener noreferrer">Billiard University&rsquo;s sheet</a>.
+                        @if (_drill.Lengths.Count > 0)
+                        {
+                            <text>The exact layouts are on Billiard University&rsquo;s sheets:</text>
+                            @foreach (var length in _drill.Lengths)
+                            {
+                                @(" ")<a href="@length.LayoutUrl" target="_blank" rel="noopener noreferrer">@length.Balls balls</a>@(length == _drill.Lengths[^1] ? "." : ",")
+                            }
+                        }
+                        else
+                        {
+                            <text>The exact layout is on</text>
+                            <a href="@sheet" target="_blank" rel="noopener noreferrer">Billiard University&rsquo;s sheet</a>@(".")
+                        }
                         The drill is theirs, and they have no part in this app.
                     </dd>
                 </div>
@@ -235,6 +253,18 @@
                     }
                 </select>
             </label>
+            @if (_drill.Lengths.Count > 0)
+            {
+                <label>
+                    <span class="form-label">How many balls?</span>
+                    <select class="form-select" id="drill-balls" @bind="_balls">
+                        @foreach (var length in _drill.Lengths)
+                        {
+                            <option value="@length.Balls">@length.Balls</option>
+                        }
+                    </select>
+                </label>
+            }
             @if (_drill.Kind == DrillKind.Runout)
             {
                 <label>
@@ -294,6 +324,7 @@
                         Latest first: @string.Join(", ", p.Results.Take(10).Select(r => DrillText.Result(_drill, r)))
                     </p>
                 }
+                @if (p.MiddleRun is { } middle) { <p>Your middle run is @DrillText.Number(middle).</p> }
                 @if (_drill.Grid is { } map)
                 {
                     <DrillMap Grid="map" Steps="p.Steps" />
@@ -318,6 +349,7 @@
     private string? _shotName;
     private int? _shots = 10;
     private int _level = 1;
+    private int _balls;
     private int? _total;
     private bool _starting;
     private string? _error;
@@ -331,6 +363,8 @@
         // Same table as last time, whichever drill that was.
         if (await LoadAsync() is { } size) _table = size;
         _shotName = _progress.FirstOrDefault()?.ShotName;
+        if (_drill.Lengths.Count > 0)
+            _balls = _progress.MaxBy(p => p.LastAt)?.Drill.BallsEach ?? _drill.Lengths[0].Balls;
         PickLevel();
     }
 
@@ -341,7 +375,7 @@
     private void PickLevel() => _level = LastLevel ?? 1;
 
     private string Heading(DrillProgress p) =>
-        $"{(p.ShotName is null ? "" : $"{p.ShotName}, ")}{TableSizes.Label(p.Size)}{(p.Drill.Version == _drill!.Version ? "" : " (older version)")}";
+        $"{(p.ShotName is null ? "" : $"{p.ShotName}, ")}{(p.Drill.Lengths.Count > 0 ? $"{p.Drill.BallsEach} balls, " : "")}{TableSizes.Label(p.Size)}{(p.Drill.Version == _drill!.Version ? "" : " (older version)")}";
 
     /// <summary>Reads the results. Returns the size of table drilled on last.</summary>
     private async Task<TableSize?> LoadAsync()
@@ -388,6 +422,7 @@
             ShotName = _shotName,
             Shots = _shots,
             StartLevel = _drill!.Kind == DrillKind.Runout ? _level : null,
+            Balls = _drill.Lengths.Count > 0 ? _balls : null,
         });
         if (result.Success)
         {

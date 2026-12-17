@@ -138,6 +138,10 @@ else
                 {
                     @RackScores
                 }
+                @if (_view.Drill.IsRuns && DrillScorer.MiddleRun(_view.Session.Shots) is { } middle)
+                {
+                    <p>Your middle run was @DrillText.Number(middle).</p>
+                }
                 @if (IsSwitch)
                 {
                     <table class="table nn-shoot__racks">
@@ -363,6 +367,7 @@ else
             Table = session.Table,
             ShotName = session.ShotName,
             Shots = session.PlannedShots,
+            Balls = session.Balls,
         });
         if (result.Success) Navigation.NavigateTo($"/drills/play/{result.Value!.Session.DrillSessionId}", forceLoad: true);
         else _error = result.ErrorMessage;

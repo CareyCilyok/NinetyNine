@@ -242,7 +242,7 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | `IPlaySessionService`, account deletion and `--prune` for sessions | done |
 | Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61) and American Rotation, against a friend, a guest or (where it makes sense) the ghost |
 | Mock races for the Development seed: `SeedData/MockRaces.cs` | done: every game, with a ghost race, an ahead set, a spot, practice and an unfinished one |
-| Shot drills: `Pages/Drills/`, `IDrillService`, `DrillCatalog` | done: five ladders, wagon wheel, five targets, the player's own shot, the runout ladder, random to rotation, 10-ball by balls, Equal Offense, draw and follow grids |
+| Shot drills: `Pages/Drills/`, `IDrillService`, `DrillCatalog` | done: five ladders, wagon wheel, five targets, the player's own shot, the runout ladder, random to rotation, 10-ball by balls, Equal Offense, line of balls, rail cuts, draw and follow grids |
 | Exams: `Pages/Exams/`, `ExamCatalog` | done: the fundamentals exam; totals only for the ones that need BU's diagrams |
 | The engine's rules | **not yet checked by someone who plays each game** |
 
@@ -310,8 +310,11 @@ for each one). Enums are stored **by name**: append members, **never rename** on
   own: it reads as a FargoRate rating. One `DrillShot` is a rack: `Points` in any order, `InOrder` after the
   switch. The published score bands have no known author, so they are not shown.
 - **10-ball by balls and Equal Offense** (`DrillKind.Tally`) are turns worth a point a ball, up to
-  `Drill.BallsEach`. `Drill.Turn` says whether a turn is a rack or an inning. Another game scored that way needs
+  `Drill.BallsEach`. `Drill.Turn` says whether a turn is a rack, an inning or a run. Another game scored that way needs
   only a catalog entry and its rules on `DrillPage`.
+- **Run drills** (`Drill.IsRuns`) are scored by the average run, with the middle run beside it. `Drill.Lengths` are
+  the ball counts on offer; `DrillSession.Balls` is the one shot at, and lengths are never compared. The layouts
+  are Billiard University's, but the number of runs and the averaging are ours.
 - **An exam is a set of ordinary `DrillSession`s** sharing an `ExamRun`, so each part also counts toward its
   own drill, and deletion and privacy need nothing extra. `NextExamPartAsync` picks the part; the page never
   does. A grid (`DrillKind.Grid`) stores one `DrillShot` per cell with `Points`. `DrillKind.Paper` keeps only

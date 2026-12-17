@@ -343,4 +343,41 @@ public class DrillServiceTests(MongoFixture fixture)
         view.Session.Status.Should().Be(SessionStatus.Completed);
         (await _service.GetProgressAsync(_me)).Single().Results.Should().Equal(most + 45);
     }
+
+    [Fact]
+    public async Task RunDrills_KeepTheirLengthsApart()
+    {
+        async Task<DrillView> Runs(int? balls, params int[] runs)
+        {
+            var view = (await _service.StartAsync(_me, new StartDrillRequest
+            {
+                DrillId = "rail-cuts",
+                Table = new TableSpec { Size = TableSize.NineFoot },
+                Balls = balls,
+            })).Value!;
+            foreach (var run in runs)
+                view = (await _service.RecordAsync(_me, view.Session.DrillSessionId, view.Session.Version, false, points: run)).Value!;
+            return view;
+        }
+
+        (await _service.StartAsync(_me, new StartDrillRequest
+        {
+            DrillId = "rail-cuts",
+            Table = new TableSpec(),
+            Balls = 8,
+        })).ErrorCode.Should().Be("BadLength");
+
+        var shortOne = await Runs(7, 3, 4, 0, 6);
+        (await _service.RecordAsync(_me, shortOne.Session.DrillSessionId, shortOne.Session.Version, false, points: 8))
+            .ErrorCode.Should().Be("BadPoints", "only seven are up");
+        shortOne = (await _service.RecordAsync(_me, shortOne.Session.DrillSessionId, shortOne.Session.Version, false, points: 7)).Value!;
+        shortOne.Session.Shots[^1].Made.Should().BeTrue();
+        shortOne.Result.Should().Be(4);
+
+        (await Runs(null, 12, 0, 1, 1, 1)).Drill.BallsEach.Should().Be(15);
+        var progress = await _service.GetProgressAsync(_me);
+        progress.Should().HaveCount(2);
+        progress.Single(p => p.Drill.BallsEach == 7).Should().Match<DrillProgress>(p => p.Results[0] == 4 && p.MiddleRun == 4);
+        progress.Single(p => p.Drill.BallsEach == 15).Should().Match<DrillProgress>(p => p.Results[0] == 3 && p.MiddleRun == 1);
+    }
 }

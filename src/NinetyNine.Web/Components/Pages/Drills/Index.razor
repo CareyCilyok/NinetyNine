@@ -86,7 +86,7 @@
                         @foreach (var p in _progress.Where(p => p.Drill.Id == drill.Id).Take(3))
                         {
                             <span class="nn-drills__hint">
-                                @(p.ShotName is null ? "" : $"{p.ShotName}, ")@TableSizes.Label(p.Size):
+                                @(p.ShotName is null ? "" : $"{p.ShotName}, ")@(p.Drill.Lengths.Count > 0 ? $"{p.Drill.BallsEach} balls, " : "")@TableSizes.Label(p.Size):
                                 @(p.Results.Count == 0 ? "not finished yet" : drill.Kind == DrillKind.Runout ? $"level {DrillText.Result(drill, p.Results[0])}, highest {DrillText.Result(drill, p.Best!.Value)}" : $"last {DrillText.Result(drill, p.Results[0])}, best {DrillText.Result(drill, p.Best!.Value)}")
                             </span>
                         }

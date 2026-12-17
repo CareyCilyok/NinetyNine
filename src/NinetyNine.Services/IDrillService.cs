@@ -17,6 +17,9 @@ public sealed record StartDrillRequest
     /// session on this size of table, or begins at the bottom.
     /// </summary>
     public int? StartLevel { get; init; }
+
+    /// <summary>For a drill with lengths: how many balls. Null is the longest.</summary>
+    public int? Balls { get; init; }
 }
 
 /// <summary>A session with the drill it was shot under and where it stands.</summary>
@@ -25,15 +28,19 @@ public sealed record DrillView(DrillSession Session, Drill Drill, DrillState Sta
     /// <summary>Stopped before the score meant anything, so it is left out of averages.</summary>
     public bool IsPartial => Drill.Kind != DrillKind.Runout && !State.IsOver && !State.IsSettled;
 
-    /// <summary>The score, or the percentage made for a player's own shot, whose length can vary.</summary>
+    /// <summary>
+    /// The score, the average of a run drill, or the percentage made for a
+    /// player's own shot, whose length can vary.
+    /// </summary>
     public double Result => Drill.IsOwnShot
         ? State.ShotsTaken == 0 ? 0 : 100.0 * State.Made / State.ShotsTaken
+        : Drill.IsRuns ? State.ShotsTaken == 0 ? 0 : (double)State.Score / State.ShotsTaken
         : State.Score;
 }
 
 /// <summary>
-/// One drill on one size of table. Sizes, versions and differently named
-/// shots are never mixed.
+/// One drill on one size of table. Sizes, versions, lengths and differently
+/// named shots are never mixed.
 /// </summary>
 /// <param name="Results">Finished results, newest first.</param>
 /// <param name="Average">
@@ -42,9 +49,10 @@ public sealed record DrillView(DrillSession Session, Drill Drill, DrillState Sta
 /// often score 5 one day and 8 the next.
 /// </param>
 /// <param name="Steps">Makes by position or target, over the latest sessions.</param>
+/// <param name="MiddleRun">Run drills: the middle run over the same sessions.</param>
 public sealed record DrillProgress(
     Drill Drill, string? ShotName, TableSize Size, IReadOnlyList<double> Results, double? Best, double? Average,
-    IReadOnlyList<DrillStep> Steps, DateTime LastAt);
+    IReadOnlyList<DrillStep> Steps, DateTime LastAt, double? MiddleRun = null);
 
 /// <summary>One part of an exam: the drill, and how it went if it has been started.</summary>
 public sealed record ExamPart(Drill Drill, DrillView? View)

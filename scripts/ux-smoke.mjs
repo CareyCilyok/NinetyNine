@@ -1222,6 +1222,22 @@ async function tallyChecks(page) {
     await press("2");
   }
   check("equal offense: ten innings end it", await sees(/50 out of 200/) && await sees(/5 an inning on average/), await main());
+
+  await page.goto(`${BASE}/drills/rail-cuts`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('#drill-balls') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  check("run drills: each length has its own sheet", await page.eval(
+    `document.querySelectorAll('.nn-drill__facts a[href*="Skills-"]').length === 3`));
+  await page.eval(`(() => { const s = document.querySelector('#drill-balls'); s.value = '7'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(500);
+  await press("Start");
+  await sees(/Run 1 of 5/i);
+  await sleep(1000);
+  check("run drills: no more than the balls that are up",
+        await page.eval(`document.querySelectorAll('.nn-shoot__balls button').length === 7`) && await sees(/All 7/));
+  const runs = ["3", "4", "0", "All 7", "2"];
+  for (let i = 0; i < runs.length; i++) { await press(runs[i]); if (i < 4) await sees(new RegExp(`Run ${i + 2} of 5`, "i")); }
+  check("run drills: the average and the middle run", await sees(/3\.2 a run, best 7/) && await sees(/Your middle run was 3/), await main());
 }
 
 async function examChecks(page) {

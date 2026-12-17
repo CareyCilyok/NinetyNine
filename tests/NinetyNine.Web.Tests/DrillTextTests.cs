@@ -145,4 +145,23 @@ public class DrillTextTests
         DrillText.Misses(drill, view.State.Steps[1]).Should().Be("12.5 an inning on average");
         DrillText.Units(DrillCatalog.Find("cut-ladder")!).Should().Be("shots");
     }
+
+    [Fact]
+    public void RunDrills_AreSaidAsAnAverageRun()
+    {
+        DrillView Runs(params int[] runs)
+        {
+            var drill = DrillCatalog.Find("rail-cuts")! with { BallsEach = 7 };
+            var session = new DrillSession { PlannedShots = 5, Balls = 7, Shots = [.. runs.Select(n => new DrillShot { Points = n })] };
+            return new DrillView(session, drill, DrillScorer.Score(drill, 5, session.Shots));
+        }
+
+        DrillText.Name(Runs().Drill, null).Should().Be("Rail cuts, 7");
+        DrillText.Next(Runs()).Should().Be("First run");
+        DrillText.Next(Runs(3, 4)).Should().Be("3.5 a run so far");
+        DrillText.Progress(Runs(3, 4)).Should().Be("2 of 5 runs");
+        DrillText.Score(Runs(3, 4)).Should().Be("Stopped after 2 of 5 runs, with 7");
+        DrillText.Score(Runs(3, 4, 0, 7, 2)).Should().Be("3.2 a run, best 7");
+        Runs(3, 4, 0, 7, 2).State.Steps[0].Should().Be(new DrillStep("Runs of 7", 5, 0, 5, 0));
+    }
 }

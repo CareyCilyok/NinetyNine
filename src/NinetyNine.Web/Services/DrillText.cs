@@ -7,7 +7,9 @@ namespace NinetyNine.Web.Services;
 /// <summary>The words the drill pages use.</summary>
 public static class DrillText
 {
-    public static string Name(Drill drill, string? shotName) => shotName ?? drill.Name;
+    /// <summary>"Line of balls, 7", where the length matters.</summary>
+    public static string Name(Drill drill, string? shotName) =>
+        shotName ?? (drill.Lengths.Count > 0 ? $"{drill.Name}, {drill.BallsEach}" : drill.Name);
 
     /// <summary>"7", or "62%" for a player's own shot.</summary>
     public static string Result(Drill drill, double value) => drill.IsOwnShot
@@ -39,6 +41,7 @@ public static class DrillText
     {
         var state = view.State;
         if (view.Drill.Kind == DrillKind.Runout) return NextRack(view);
+        if (view.Drill.IsRuns) return state.ShotsTaken == 0 ? "First run" : $"{Number(view.Result)} a run so far";
         if (ScoresRacks(view.Drill)) return $"{state.Score} so far";
         if (view.Drill.Grid is { } grid)
             return $"{Diamonds(state.Step / grid.Columns + 1)} away. {char.ToUpperInvariant(grid.Travel[0])}{grid.Travel[1..]} {Diamonds(state.Step % grid.Columns + 1)}.";
@@ -80,6 +83,8 @@ public static class DrillText
         var state = view.State;
         if (view.Drill.Kind == DrillKind.Runout) return $"Level {state.Score}, ran {state.Made} of {state.ShotsTaken}";
         if (view.Drill.IsOwnShot) return $"{state.Made} of {state.ShotsTaken} made";
+        if (view.Drill.IsRuns && !view.IsPartial)
+            return $"{Number(view.Result)} a run, best {view.Session.Shots.Max(DrillScorer.RackPoints)}";
         return view.IsPartial
             ? $"Stopped after {state.ShotsTaken} of {view.Session.PlannedShots}" + (ScoresRacks(view.Drill) ? $" {Units(view.Drill)}, with {state.Score}" : "")
             : view.Drill.Grid is { } grid

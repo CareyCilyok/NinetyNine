@@ -86,6 +86,11 @@ public sealed record DrillShot
 /// <param name="Travel">What the cue ball does: "draw back" or "follow".</param>
 public sealed record DrillGrid(int Rows, int Columns, int ShotsEach, string Travel);
 
+/// <summary>One length of a drill that can be set up with more or fewer balls.</summary>
+/// <param name="Balls">How many balls are set up.</param>
+/// <param name="LayoutUrl">The sheet that shows where they go.</param>
+public sealed record DrillLength(int Balls, string LayoutUrl);
+
 /// <summary>One level of a runout ladder.</summary>
 /// <param name="Balls">How many balls have to be run.</param>
 /// <param name="Rack">What to rack.</param>
@@ -125,8 +130,17 @@ public sealed record Drill
     /// <summary>The most balls in each turn of a <see cref="DrillKind.Tally"/>.</summary>
     public int BallsEach { get; init; }
 
-    /// <summary>What one turn of a <see cref="DrillKind.Tally"/> is called: a rack or an inning.</summary>
+    /// <summary>What one turn of a <see cref="DrillKind.Tally"/> is called: a rack, an inning or a run.</summary>
     public string Turn { get; init; } = "rack";
+
+    /// <summary>
+    /// The lengths on offer, shortest first. Empty when there is only one. A
+    /// session keeps the one it was shot at, and they are never compared.
+    /// </summary>
+    public IReadOnlyList<DrillLength> Lengths { get; init; } = [];
+
+    /// <summary>A run drill: its result is the average run, not a total.</summary>
+    public bool IsRuns => Kind == DrillKind.Tally && Turn == "run";
 
     /// <summary>Balls made on the break of a <see cref="DrillKind.Tally"/> count. Otherwise they go back up.</summary>
     public bool BreakCounts { get; init; }
@@ -315,6 +329,34 @@ public static class DrillCatalog
             Summary = "Break fifteen balls open, then run up to twenty, any ball you like, racking again as you go. Ten innings.",
             Success = "Keep going until you miss, foul or make the twentieth.",
             IdeaUrl = "https://www.snooker.org/Doc/FAQ.shtml",
+        },
+        new()
+        {
+            // The sheets score the better of two tries. The number of runs,
+            // and scoring their average, are ours.
+            Id = "line-of-balls", Name = "Line of balls", Kind = DrillKind.Tally, Shots = 10, BallsEach = 10, Turn = "run",
+            Summary = "Balls in a line up the middle of the table. Run them in number order, into any pocket. Ten runs.",
+            Success = "Keep going until you miss, scratch or touch another ball.",
+            LayoutUrl = Docs + "BU_Exam-II_Skills-Doctorate.pdf#page=1",
+            Lengths =
+            [
+                new(4, Docs + "BU_Exam-II_Skills-Bachelors.pdf#page=1"),
+                new(7, Docs + "BU_Exam-II_Skills-Masters.pdf#page=1"),
+                new(10, Docs + "BU_Exam-II_Skills-Doctorate.pdf#page=1"),
+            ],
+        },
+        new()
+        {
+            Id = "rail-cuts", Name = "Rail cuts", Kind = DrillKind.Tally, Shots = 5, BallsEach = 15, Turn = "run",
+            Summary = "Balls spread along the rails. Clear them in any order, with no combinations. Five runs.",
+            Success = "Keep going until you miss, scratch or touch another ball.",
+            LayoutUrl = Docs + "BU_Exam-II_Skills-Doctorate.pdf#page=2",
+            Lengths =
+            [
+                new(7, Docs + "BU_Exam-II_Skills-Bachelors.pdf#page=2"),
+                new(11, Docs + "BU_Exam-II_Skills-Masters.pdf#page=2"),
+                new(15, Docs + "BU_Exam-II_Skills-Doctorate.pdf#page=2"),
+            ],
         },
         new()
         {

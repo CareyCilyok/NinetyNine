@@ -34,6 +34,14 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
                 return Fail("BadShotCount", $"Pick from 1 to {DrillSession.MaxOwnShots} shots.");
         }
 
+        int? balls = null;
+        if (drill.Lengths.Count > 0)
+        {
+            balls = request.Balls ?? drill.BallsEach;
+            if (drill.Lengths.All(l => l.Balls != balls))
+                return Fail("BadLength", $"Pick {string.Join(", ", drill.Lengths.Select(l => l.Balls))} balls.");
+        }
+
         int? level = null;
         if (drill.Kind == DrillKind.Runout)
         {
@@ -51,6 +59,7 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
             Table = request.Table,
             PlannedShots = shots,
             StartLevel = level,
+            Balls = balls,
         };
         await sessions.CreateAsync(session, ct);
         return ServiceResult<DrillView>.Ok(View(session)!);
@@ -255,7 +264,7 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
     public async Task<IReadOnlyList<DrillProgress>> GetProgressAsync(Guid callerId, CancellationToken ct = default) =>
         [.. (await ViewsAsync(callerId, ct))
             .Where(v => v.Session.Status == SessionStatus.Completed)
-            .GroupBy(v => (v.Drill.Id, v.Drill.Version, Name: v.Session.ShotName?.ToUpperInvariant(), v.Session.Table.Size))
+            .GroupBy(v => (v.Drill.Id, v.Drill.Version, Name: v.Session.ShotName?.ToUpperInvariant(), v.Session.Table.Size, v.Session.Balls))
             .Select(g => Progress([.. g]))];
 
     private static DrillProgress Progress(IReadOnlyList<DrillView> newestFirst)
@@ -279,7 +288,8 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
             latest.Drill, latest.Session.ShotName, latest.Session.Table.Size, results,
             results.Count == 0 ? null : results.Max(),
             results.Count < IDrillService.AverageOver ? null : results.Take(IDrillService.AverageOver).Average(),
-            [.. steps], latest.Session.StartedAt);
+            [.. steps], latest.Session.StartedAt,
+            latest.Drill.IsRuns ? DrillScorer.MiddleRun(recent.SelectMany(v => v.Session.Shots)) : null);
     }
 
     private async Task<int?> LastLevelAsync(Guid callerId, Drill drill, TableSize size, CancellationToken ct) =>
@@ -303,10 +313,14 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
         await sessions.GetByIdAsync(sessionId, ct) is { } session && session.PlayerId == callerId ? View(session) : null;
 
     /// <summary>Null when the drill has left the catalog, which the catalog's rules forbid.</summary>
-    private static DrillView? View(DrillSession session) =>
-        DrillCatalog.Find(session.DrillId, session.DrillVersion) is { } drill
-            ? new DrillView(session, drill, DrillScorer.Score(drill, session.PlannedShots, session.Shots, session.StartLevel ?? 1))
-            : null;
+    private static DrillView? View(DrillSession session)
+    {
+        if (DrillCatalog.Find(session.DrillId, session.DrillVersion) is not { } drill) return null;
+
+        // The drill at the length this session was shot at.
+        if (session.Balls is { } balls) drill = drill with { BallsEach = balls };
+        return new DrillView(session, drill, DrillScorer.Score(drill, session.PlannedShots, session.Shots, session.StartLevel ?? 1));
+    }
 
     private static ServiceResult<DrillView> Fail(string code, string message) => ServiceResult<DrillView>.Fail(code, message);
     private static ServiceResult<DrillView> NotFound() => Fail("DrillNotFound", "Drill not found.");

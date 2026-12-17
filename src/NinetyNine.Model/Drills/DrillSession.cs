@@ -22,6 +22,9 @@ public sealed class DrillSession
     /// <summary>How many shots this session is.</summary>
     public int PlannedShots { get; set; }
 
+    /// <summary>How many balls were set up, for a drill with <see cref="Drill.Lengths"/>. Null elsewhere.</summary>
+    public int? Balls { get; set; }
+
     /// <summary>The exam this is a part of, if it is one.</summary>
     public ExamRun? Exam { get; set; }
 

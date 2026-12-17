@@ -250,4 +250,26 @@ public class DrillTests
         state.Score.Should().Be(23);
         state.Steps[0].Should().Be(new DrillStep("Innings of 20", 2, 1, 1, 0));
     }
+
+    // ── Run drills ───────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("3", 3.0)]
+    [InlineData("7 1 3", 3.0)]
+    [InlineData("0 2 9 3", 2.5)]
+    public void TheMiddleRun_IsNotPulledByOneLongOne(string runs, double middle) =>
+        DrillScorer.MiddleRun(runs.Split(' ').Select(n => new DrillShot { Points = int.Parse(n) })).Should().Be(middle);
+
+    [Fact]
+    public void RunDrills_ComeInLengths_WithASheetForEach()
+    {
+        DrillScorer.MiddleRun([]).Should().BeNull();
+        DrillCatalog.All.Where(d => d.IsRuns).Select(d => d.Id).Should().Equal("line-of-balls", "rail-cuts");
+        foreach (var drill in DrillCatalog.All.Where(d => d.Lengths.Count > 0))
+        {
+            drill.Lengths.Select(l => l.Balls).Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
+            drill.Lengths[^1].Balls.Should().Be(drill.BallsEach, "left unsaid, it is the longest");
+        }
+        (DrillCatalog.Find("line-of-balls")! with { BallsEach = 4 }).MaxScore.Should().Be(40);
+    }
 }

@@ -116,6 +116,13 @@ public static class DrillScorer
     /// <summary>The points in one rack: a point a ball, and 2 for each made in order after a switch.</summary>
     public static int RackPoints(DrillShot rack) => (rack.Points ?? 0) + 2 * (rack.InOrder ?? 0);
 
+    /// <summary>The run in the middle when they are put in order, or halfway between the middle two. Null with none.</summary>
+    public static double? MiddleRun(IEnumerable<DrillShot> runs)
+    {
+        var sorted = runs.Select(RackPoints).Order().ToList();
+        return sorted.Count == 0 ? null : (sorted[(sorted.Count - 1) / 2] + sorted[sorted.Count / 2]) / 2.0;
+    }
+
     private static DrillState Tally(Drill drill, int plannedRacks, IReadOnlyList<DrillShot> racks)
     {
         var score = racks.Sum(RackPoints);
