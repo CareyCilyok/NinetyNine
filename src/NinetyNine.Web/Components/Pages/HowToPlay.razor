@@ -28,6 +28,7 @@
         {
             <section aria-labelledby="nn-howto-official">
                 <h2 id="nn-howto-official">Official rules</h2>
+                <p>For reference only. Play by any rules you like.</p>
                 @if (guide.RulesNote is not null)
                 {
                     <p>@guide.RulesNote</p>
@@ -48,7 +49,13 @@
         }
 
         <p class="nn-howto__foot">
-            This is how the app scores it. Rooms differ, so agree yours before you start.
+            This is how the app scores it, not how you have to play.
+            @if (guide.Games.Any(g => RuleSet.Find(g) is not null))
+            {
+                <text>If yours decide it differently, pick the winner in the menu on the scoring screen.</text>
+            }
+        </p>
+        <p class="nn-howto__foot">
             <a href="/how-to-play#words">What the words mean</a> &middot;
             <a href="/credits#@(guide.Slug == "99" ? "game" : "rules")">Where the rules come from</a>
         </p>
@@ -56,6 +63,7 @@
     else
     {
         <h1>How to play</h1>
+        <p class="nn-howto__summary">Play by any rules you like. These are here for reference, and to show how the app scores each game.</p>
         @if (Slug is not null)
         {
             <p role="status">There is no guide by that name. Here are the ones there are.</p>

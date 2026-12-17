@@ -62,6 +62,10 @@
     display: block;
 }
 
+.nn-howto__foot + .nn-howto__foot {
+    margin-top: var(--nn-space-2);
+}
+
 .nn-howto dt {
     font-weight: 600;
 }

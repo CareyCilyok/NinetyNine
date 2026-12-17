@@ -519,7 +519,8 @@ owner's own words: don't reword it unasked.
 engine does, in our own words**: change a rule, a default in `SessionOptions` or a `RuleSet`, and change the guide in the
 same commit. `GameGuidesTests` fails for a game without a guide and for a changed default. Link with `GameGuides.UrlFor(game)`. Each links to at most two sets
 of published rules, to a page that carries the current edition, with a note where those rules decide something differently. 99
-has none: the owner and George are settling its rules.
+has none: the owner and George are settling its rules. The rules are for reference: the pages say that players may use any they
+like (owner, 2026-12-17). Keep that plain.
 
 ### Sources and credits (`/credits`)
 
