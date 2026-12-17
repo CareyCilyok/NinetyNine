@@ -834,14 +834,14 @@ Result: __________  (PASS / FAIL / BLOCKED)
 #### 24.1 — SignalR connection
 
 - [ ] Sign in as carey. Open browser dev tools → Network tab.
-- [ ] Verify: a WebSocket connection is established to `/hubs/notifications`.
-- [ ] Open a second tab as carey — verify both tabs maintain connections.
+- [ ] On `/stats`, verify: a WebSocket connection is established to `/hubs/notifications`. Only the leaderboard uses it.
 
 #### 24.2 — Notification badge real-time update
 
 - [ ] Sign in as carey in tab 1. Note the notification badge count.
 - [ ] In a second browser, sign in as george and send carey a friend request.
-- [ ] Within 30 seconds, verify: carey's notification badge updates without page refresh in tab 1.
+- [ ] Verify: carey's notification and Friends badges update within a second, without a page refresh, in tab 1.
+- [ ] Open the page the notification leads to. Verify: the notification badge clears by itself.
 - [ ] Verify: the aria-live region announces the change to screen readers.
 
 #### 24.3 — Leaderboard auto-refresh

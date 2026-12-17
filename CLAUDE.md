@@ -35,7 +35,7 @@ Dependency flow is strictly one-directional: `Model ← Repository ← Services 
 - **Blazor Server** — static SSR by default with per-page `@rendermode InteractiveServer` opt-in
   (see AD-1 in the v2 roadmap). Global interactive mode is deliberately *not* used.
 - **MongoDB.Driver 3.11.1** — no ORM, no EF Core. Repositories talk to the driver directly.
-- **SignalR** — `NotificationHub` at `/hubs/notifications`, fed by `NotificationPollerService`.
+- **SignalR** — `NotificationHub` at `/hubs/notifications`, for the leaderboard refresh only, fed by `LeaderboardPollerService`.
 - **Microsoft.Extensions.Identity.Core 10.0.0** — `PasswordHasher<Player>` (PBKDF2) only; not full Identity.
 - **MailKit 4.16.0** — verification email delivery. Console provider in Development.
 - **SkiaSharp 4.159.0** — avatar processing (MIT; replaced ImageSharp, whose 3.2+ license check fails Release builds — DEF-013/014). `SkiaSharp.NativeAssets.Linux.NoDependencies` supplies the Alpine/musl native library.
@@ -357,9 +357,9 @@ for each one). Enums are stored **by name**: append members, **never rename** on
 - `Components/Layout/` — `MainLayout` and `Sidebar`.
 - `Auth/` — `AuthEndpoints` (minimal-API login/register/logout) and `MockAuthEndpoints`
   (Development only).
-- `Hubs/` — `NotificationHub` and `HubConnectionTracker`.
-- `Services/` — `NotificationPollerService`, a `BackgroundService` polling MongoDB on a
-  30-second interval (`SignalR:PollIntervalSeconds`).
+- `Hubs/` — `NotificationHub`.
+- `Services/` — `Rail` and `Inbox` (in-process word that something changed), and `LeaderboardPollerService`, a
+  `BackgroundService` polling MongoDB on a 30-second interval (`SignalR:PollIntervalSeconds`).
 - Styling uses Blazor CSS isolation: `Foo.razor` pairs with `Foo.razor.css`.
 
 ## Key Patterns
@@ -444,6 +444,16 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
   balls are still up, but never a ball that is only tapped. `RailPlaySessionService` announces them.
 - A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
 - The shooter sees "2 on the rail" and nothing else. No pop-ups and no messages during play.
+
+### Unread counts (the menu)
+
+`Web/Services/Inbox.cs` says when something waiting for a player has changed, and `Sidebar` counts again over its
+circuit. `InboxNotificationRepository`, `InboxFriendRequestRepository` and `InboxInvitationRepository` wrap the
+repositories, so a new way to notify somebody needs nothing extra. **Never update the menu from a script**: the sidebar
+is interactive, and Blazor replaces the prerendered copy a script would have found (DEF-036). Opening a page marks
+the notifications whose `LinkUrl` is that page as read, so give a notification the address of the page that deals
+with it. Owner commands run in another process: what they send shows at the next page. Community messages still
+raise no notification.
 
 ### Pictures of people
 
@@ -685,8 +695,7 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-036. Open: **DEF-036** (the unread
-notification count never updates on an open page), **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-036. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden) and the open part of **DEF-029** (the match detail page
 is readable by any signed-in player). The UX review backlog is in

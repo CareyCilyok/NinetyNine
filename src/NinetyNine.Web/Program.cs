@@ -61,6 +61,15 @@ builder.Services.AddScoped<IMatchRepository>(sp => new NinetyNine.Web.Services.R
 builder.Services.AddScoped<IPlaySessionService>(sp => new NinetyNine.Web.Services.RailPlaySessionService(
     ActivatorUtilities.CreateInstance<PlaySessionService>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
 
+// The same for what is waiting for a player, so the counts in the menu move at once.
+builder.Services.AddSingleton<NinetyNine.Web.Services.Inbox>();
+builder.Services.AddScoped<INotificationRepository>(sp => new NinetyNine.Web.Services.InboxNotificationRepository(
+    ActivatorUtilities.CreateInstance<NotificationRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Inbox>()));
+builder.Services.AddScoped<IFriendRequestRepository>(sp => new NinetyNine.Web.Services.InboxFriendRequestRepository(
+    ActivatorUtilities.CreateInstance<FriendRequestRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Inbox>()));
+builder.Services.AddScoped<ICommunityInvitationRepository>(sp => new NinetyNine.Web.Services.InboxInvitationRepository(
+    ActivatorUtilities.CreateInstance<CommunityInvitationRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Inbox>()));
+
 // ── Health checks ─────────────────────────────────────────────────────────────
 builder.Services.AddHealthChecks()
     .AddCheck<MongoHealthCheck>("mongo");
@@ -135,9 +144,7 @@ builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieS
 
 // ── SignalR (Sprint 8 S8.1) ──────────────────────────────────────────────────
 builder.Services.AddSignalR();
-builder.Services.AddSingleton<NinetyNine.Web.Hubs.IHubConnectionTracker,
-    NinetyNine.Web.Hubs.HubConnectionTracker>();
-builder.Services.AddHostedService<NinetyNine.Web.Services.NotificationPollerService>();
+builder.Services.AddHostedService<NinetyNine.Web.Services.LeaderboardPollerService>();
 
 // ── Anti-forgery ──────────────────────────────────────────────────────────────
 builder.Services.AddAntiforgery();

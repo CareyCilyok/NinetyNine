@@ -485,6 +485,7 @@ async function main() {
   await sweatChecks(cdp);
   await formChecks(cdp);
   await boardChecks(cdp);
+  await notificationChecks(cdp);
   await raceChecks(cdp);
   await countChecks(cdp);
   await aheadChecks(cdp);
@@ -1424,6 +1425,59 @@ async function formChecks(page) {
   await submit("#invite-display-name", "nobody_by_this_name");
   check("community: inviting answers instead of failing", await says(/no player|not found|No such/i),
         (await page.eval(`document.body.innerText`)).slice(0, 120));
+}
+
+/** A count in the menu of a page that stays open: it has to come and go by itself (DEF-036). */
+async function notificationChecks(page) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const badge = (p) => p.eval(`(() => {
+    const b = document.querySelector('[data-notification-badge]');
+    return !b || b.style.display === 'none' ? 0 : Number(b.textContent.trim());
+  })()`);
+  const shows = (count, ms = 3000) => page.waitFor(async () => (await badge(page)) === count, ms, 50);
+  // An in-app link: the page changes and the menu stays.
+  const follow = async (href) => {
+    await page.eval(`document.querySelector('a[href="${href}"]').click()`);
+    await page.waitFor(() => page.eval(`location.pathname === '/${href.replace(/^\//, "")}'`), 10000);
+  };
+
+  await page.goto(`${BASE}/notifications`);
+  await page.goto(`${BASE}/venues`);
+  await sleep(2500); // the menu's circuit
+  check("notifications: nothing is waiting to begin with", (await badge(page)) === 0);
+
+  const friend = await secondBrowser();
+  await friend.goto(`${BASE}/mock/signin-as?displayName=${FRIEND}&returnUrl=/venues`);
+  await sleep(1500);
+  // One flag, then replies to it: a player may send only five flags an hour.
+  await friend.eval(`document.querySelector('[data-nn-feedback-open]').click()`);
+  await friend.waitFor(() => friend.eval(`document.getElementById('nn-feedback')?.open === true`), 5000);
+  await friend.eval(`[...document.querySelectorAll('.nn-feedback__choice')].find(b => /idea/i.test(b.textContent)).click()`);
+  const saved = await friend.waitFor(() => friend.eval(`document.querySelector('[data-nn-feedback-saved]')?.hidden === false`), 8000);
+  const number = Number((await friend.eval(`document.querySelector('[data-nn-feedback-name]').textContent`)).replace(/\D/g, ""));
+  check("notifications: one shows on an open page by itself", saved && await shows(1), `saved ${saved}, ${await badge(page)}`);
+
+  const reply = async () => {
+    await friend.goto(`${BASE}/feedback/${number}`);
+    await friend.eval(`(() => {
+      const form = document.querySelector('main form[action$="/${number}/note"]');
+      form.querySelector('textarea').value = 'smoke reply';
+      form.requestSubmit();
+    })()`);
+  };
+  await reply();
+  check("notifications: and so does the next", await shows(2, 8000), String(await badge(page)));
+
+  await follow("notifications");
+  check("notifications: opening the list clears the count without a reload", await shows(0), String(await badge(page)));
+  await follow("venues");
+  await reply();
+  check("notifications: one that arrives straight after still shows", await shows(1, 8000), String(await badge(page)));
+  await page.goto(`${BASE}/feedback`);
+  await sleep(2500);
+  check("notifications: the feedback list on its own clears nothing", (await badge(page)) === 1);
+  await page.eval(`document.querySelector('a[href$="feedback/${number}"]').click()`);
+  check("notifications: opening the item clears the one about it", await shows(0, 5000), String(await badge(page)));
 }
 
 /** Two members of a community, one board. */

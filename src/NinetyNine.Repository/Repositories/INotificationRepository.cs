@@ -21,6 +21,14 @@ public interface INotificationRepository
 
     /// <summary>
     /// Marks all unread notifications for a player as read at the given timestamp.
+    /// Returns how many were unread.
     /// </summary>
-    Task MarkAllReadAsync(Guid playerId, DateTime readAt, CancellationToken ct = default);
+    Task<long> MarkAllReadAsync(Guid playerId, DateTime readAt, CancellationToken ct = default);
+
+    /// <summary>
+    /// The same for the notifications that link to one page, for when the
+    /// player has opened that page.
+    /// </summary>
+    Task<long> MarkReadByLinkAsync(
+        Guid playerId, string linkUrl, DateTime readAt, CancellationToken ct = default);
 }

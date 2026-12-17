@@ -85,4 +85,7 @@ public sealed class NotificationService(
         await notifications.MarkAllReadAsync(playerId, DateTime.UtcNow, ct);
         logger.LogDebug("Marked all notifications read for player {PlayerId}", playerId);
     }
+
+    public Task MarkOpenedAsync(Guid playerId, string path, CancellationToken ct = default)
+        => notifications.MarkReadByLinkAsync(playerId, path, DateTime.UtcNow, ct);
 }

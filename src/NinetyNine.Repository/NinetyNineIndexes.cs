@@ -53,7 +53,17 @@ public static class NinetyNineIndexes
 
         // Feedback mechanism, phase 1.
         await EnsureFeedbackIndexes(context, cancellationToken).ConfigureAwait(false);
+
+        await EnsureNotificationIndexes(context, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>A player's own, newest first. Counted on every page load, so it must not scan everybody's.</summary>
+    private static Task EnsureNotificationIndexes(INinetyNineDbContext context, CancellationToken cancellationToken) =>
+        context.Notifications.Indexes.CreateOneAsync(
+            new CreateIndexModel<Notification>(
+                Builders<Notification>.IndexKeys.Ascending(n => n.PlayerId).Descending(n => n.CreatedAt),
+                new CreateIndexOptions { Name = "idx_notifications_player_created" }),
+            cancellationToken: cancellationToken);
 
     private static async Task EnsureFeedbackIndexes(INinetyNineDbContext context, CancellationToken cancellationToken)
     {

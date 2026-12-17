@@ -32,4 +32,10 @@ public interface INotificationService
 
     /// <summary>Marks all unread notifications as read.</summary>
     Task MarkAllReadAsync(Guid playerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Marks as read the notifications that lead to the page a player has just
+    /// opened. <paramref name="path"/> is that page's address on this site, with no query.
+    /// </summary>
+    Task MarkOpenedAsync(Guid playerId, string path, CancellationToken ct = default);
 }

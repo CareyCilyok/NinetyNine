@@ -2,6 +2,11 @@
 @inject IFriendService FriendService
 @inject ICommunityInvitationRepository InvitationRepository
 @inject INotificationService NotificationService
+@inject NinetyNine.Web.Services.Inbox Inbox
+@inject NavigationManager Navigation
+@inject ILogger<Sidebar> Logger
+@using Microsoft.AspNetCore.Components.Routing
+@implements IDisposable
 
 @*
     Sidebar — interactive shell child.
@@ -19,6 +24,10 @@
                             — cascaded to NavMenu + UserMenu so both
                               show matching badges without duplicating
                               the Mongo round trip.
+
+    The Inbox says when a count may have changed, and the circuit carries the
+    new one. This component outlives in-app navigation, so reading the
+    counts once, when it is created, is not enough (DEF-036).
 
     Auth state is pulled via [CascadingParameter] Task<AuthenticationState>
     rather than IHttpContextAccessor so the badge counts populate
@@ -88,6 +97,10 @@
 
     private void CloseSidebar() => _sidebarOpen = false;
 
+    private Guid _viewerId;
+    private bool _counting;
+    private bool _countAgain;
+
     protected override async Task OnInitializedAsync()
     {
         if (AuthenticationStateTask is null)
@@ -95,15 +108,77 @@
 
         var authState = await AuthenticationStateTask;
         var claim = authState.User.FindFirst(ClaimNames.PlayerId)?.Value;
-        if (!Guid.TryParse(claim, out var viewerId))
+        if (!Guid.TryParse(claim, out _viewerId))
             return;
 
-        // Friends badge counts friend requests + community invitations,
-        // matching the single Requests inbox on /friends (Sprint 2 S2.4).
-        var incomingFriends = await FriendService.ListIncomingRequestsAsync(viewerId);
-        var incomingInvites = await InvitationRepository.ListByInviteeAsync(
-            viewerId, CommunityInvitationStatus.Pending);
-        _pendingFriendRequestCount = incomingFriends.Count + incomingInvites.Count;
-        _unreadNotificationCount = await NotificationService.CountUnreadAsync(viewerId);
+        // Listen first, so that nothing can arrive between counting and listening.
+        if (RendererInfo.IsInteractive)
+        {
+            Inbox.Changed += OnInboxChanged;
+            // The owner commands run in a process of their own, so the Inbox
+            // never hears from them. Moving to another page catches those.
+            Navigation.LocationChanged += OnLocationChanged;
+        }
+        else
+        {
+            // Every page a player opens is prerendered, in-app links included,
+            // so this one line reads the notification that led here.
+            await NotificationService.MarkOpenedAsync(_viewerId, new Uri(Navigation.Uri).AbsolutePath);
+        }
+
+        await CountAsync();
+    }
+
+    private void OnInboxChanged(Guid playerId)
+    {
+        if (playerId == _viewerId) _ = InvokeAsync(RecountAsync);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(RecountAsync);
+
+    private async Task RecountAsync()
+    {
+        try
+        {
+            await CountAsync();
+            StateHasChanged();
+        }
+        catch (ObjectDisposedException) { /* the page has just closed */ }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not refresh the counts in the menu.");
+        }
+    }
+
+    /// <summary>One count at a time: two at once could finish in the wrong order and leave the older one showing.</summary>
+    private async Task CountAsync()
+    {
+        _countAgain = true;
+        if (_counting) return;
+        _counting = true;
+        try
+        {
+            while (_countAgain)
+            {
+                _countAgain = false;
+                // Friends badge counts friend requests + community invitations,
+                // matching the single Requests inbox on /friends (Sprint 2 S2.4).
+                var incomingFriends = await FriendService.ListIncomingRequestsAsync(_viewerId);
+                var incomingInvites = await InvitationRepository.ListByInviteeAsync(
+                    _viewerId, CommunityInvitationStatus.Pending);
+                _pendingFriendRequestCount = incomingFriends.Count + incomingInvites.Count;
+                _unreadNotificationCount = await NotificationService.CountUnreadAsync(_viewerId);
+            }
+        }
+        finally
+        {
+            _counting = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Inbox.Changed -= OnInboxChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
     }
 }

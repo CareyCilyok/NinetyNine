@@ -34,18 +34,25 @@ public sealed class NotificationRepository(
 
     public async Task<long> CountUnreadAsync(Guid playerId, CancellationToken ct = default)
     {
-        var filter = Builders<Notification>.Filter.And(
-            Builders<Notification>.Filter.Eq(n => n.PlayerId, playerId),
-            Builders<Notification>.Filter.Eq(n => n.ReadAt, null));
-        return await _collection.CountDocumentsAsync(filter, cancellationToken: ct);
+        return await _collection.CountDocumentsAsync(Unread(playerId), cancellationToken: ct);
     }
 
-    public async Task MarkAllReadAsync(Guid playerId, DateTime readAt, CancellationToken ct = default)
+    public Task<long> MarkAllReadAsync(Guid playerId, DateTime readAt, CancellationToken ct = default) =>
+        MarkReadAsync(Unread(playerId), readAt, ct);
+
+    public Task<long> MarkReadByLinkAsync(
+        Guid playerId, string linkUrl, DateTime readAt, CancellationToken ct = default) =>
+        MarkReadAsync(Unread(playerId) & Builders<Notification>.Filter.Eq(n => n.LinkUrl, linkUrl), readAt, ct);
+
+    private static FilterDefinition<Notification> Unread(Guid playerId) =>
+        Builders<Notification>.Filter.Eq(n => n.PlayerId, playerId)
+        & Builders<Notification>.Filter.Eq(n => n.ReadAt, null);
+
+    private async Task<long> MarkReadAsync(
+        FilterDefinition<Notification> filter, DateTime readAt, CancellationToken ct)
     {
-        var filter = Builders<Notification>.Filter.And(
-            Builders<Notification>.Filter.Eq(n => n.PlayerId, playerId),
-            Builders<Notification>.Filter.Eq(n => n.ReadAt, null));
         var update = Builders<Notification>.Update.Set(n => n.ReadAt, readAt);
-        await _collection.UpdateManyAsync(filter, update, cancellationToken: ct);
+        var result = await _collection.UpdateManyAsync(filter, update, cancellationToken: ct);
+        return result.ModifiedCount;
     }
 }

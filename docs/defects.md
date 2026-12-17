@@ -1135,7 +1135,7 @@ none of these forms.
 
 ## DEF-036 — The unread notification count never updates on an open page
 
-**Discovered:** 2026-12-17 (feedback 002, from the owner, after testing feedback with George) · **Status:** Open ·
+**Discovered:** 2026-12-17 (feedback 002, from the owner, after testing feedback with George) · **Status:** Fixed 2026-12-17 ·
 **Severity:** Medium. A notification is stored at once, but nobody sees it until a full page load.
 
 **Measured** on the local stack in a real browser. In seven tries a new notification did not show within 75 seconds.
@@ -1157,4 +1157,13 @@ the count only when it is created, and it stays alive across in-app navigation.
 4. The friend request count in the same menu has no live update at all.
 5. The hub client stops retrying after about 42 seconds offline, which is any locked phone.
 
-**Why nothing caught it.** bUnit has no circuit, and the browser smoke test never waits for a notification.
+**Why nothing caught it.** bUnit has no circuit, and the browser smoke test never waited for a notification.
+
+**Fix.** `Web/Services/Inbox.cs`, the same idea as the `Rail`: wrappers on the notification, friend request and invitation
+repositories announce every change, and the sidebar counts again over its own circuit. The badge script, the
+connection tracker and the 30-second count are gone; the poller is left with the leaderboard only. Opening a page
+marks the notifications that link to it as read. Measured after: a new notification, a friend request and
+a cleared count each show within 21 to 64 ms. `ux-smoke.mjs` now checks it on a page that stays open.
+
+**Limit:** the owner commands and the deploy's "fixed" step run in a process of their own, so what they send shows when
+the player next moves to another page.
