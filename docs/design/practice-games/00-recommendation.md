@@ -20,7 +20,7 @@ and break statistics.
 | 4 | Three or more on one rack, such as ring 9-ball | The model allows it; no screen does | L | Whether anybody wants it |
 | 5 | Placement challenge, shot by shot | Today only its total is kept | M | Permission from Billiard University |
 
-**Outside this plan:** an email provider, so that players can reset their own passwords
+**Outside this plan:** requiring a verified email address before a public launch
 ([backlog](../../plans/v2-roadmap.md#deferred--unscheduled-backlog), TD-3).
 
 | Document | Covers |

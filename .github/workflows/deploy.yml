@@ -210,8 +210,8 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # Not a secret: the player ids that triage feedback (a repository variable).
           FEEDBACK_TRIAGERS: ${{ vars.FEEDBACK_TRIAGERS }}
-          # Outgoing email. Unset until a mail provider is chosen; the site
-          # then sends nothing and says so.
+          # Outgoing email, through Resend. Without SMTP_HOST the site sends
+          # nothing and says so.
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}

@@ -695,32 +695,32 @@ The Web tests are on **bUnit 2.x** (`BunitContext`, `Render<T>`); DEF-016 closed
 migration. `NinetyNine.Web.Tests` pins `Microsoft.Extensions.Validation` 10.0.16 over bUnit's
 transitive 10.0.13 — see DEF-016's resolution before removing it.
 
-**Email is built and waits for a provider.** Verification, password reset, a "password
+**Email is on in production since 2026-12-17**, through Resend, from `noreply@winnerbreaks.com`. Verification, password reset, a "password
 changed" notice and email copies of notifications all go through `Services.Auth.IEmailSender`
 (`SendNoticeAsync` is the generic one; `EmailNotificationDeliveryService` uses it). Email other
 than the verification link goes only to a verified address, and a player can turn notification
 copies off (`Player.EmailNotificationsEnabled`, Menu → Email). `NotificationService.EmailSubjects`
 holds the emailed types with the email's whole subject and body: the email never carries the in-app message, which can contain names players chose. Recipient
-addresses are never logged. Turning it on is configuration only: see "Email" in
-`docs/deployment.md`.
+addresses are never logged. It is configuration only (`SMTP_*` and `EMAIL_FROM` on the GitHub `production`
+environment): see "Email" in `docs/deployment.md`.
 
 **Outgoing mail is guarded** (`GuardedEmailSender`, `AuthEndpoints.EmailLimitFor`, `AuthService.LinkBase`): a limit
 per visitor and per link, a daily ceiling that keeps room for password resets, and nothing to addresses that
 cannot exist. Links use `Auth:PublicUrl`, never the request's own address when that is set. A new page that makes
 the site send email must be added to `AuthEndpoints.EmailPaths`. Never log an email address.
 
-**Production has no SMTP provider** (DEF-018). The closed beta runs with
+**Verification is still not required to sign in.** The closed beta runs with
 `Auth:RequireEmailVerification=false` (set in `docker-compose.yml`), so self-registered
-accounts sign in unverified and password reset sends nothing. `AuthOptions.CanSendEmail` is
-false there, and the pages say so. Players change their own password at `/settings/password`;
-a locked-out player gets a temporary one from the owner:
+accounts sign in unverified. Turning it on locks out every player who has not verified: check who
+that is first. Players reset a forgotten password by email or change it at `/settings/password`;
+one whose address cannot receive mail gets a temporary one from the owner:
 `docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --reset-password <name-or-email>`.
 The seeder stops re-asserting the dev password on a seeded tester once
 `Player.PasswordChangedAt` is set. Sign-in cookies carry a `pwd_stamp` claim
 (`Auth/PasswordStamp.cs`); a password change ends every other session. Anything that signs a
 player in must go through `AuthEndpoints.SignInPlayerAsync` (or add the claim) or the cookie is
 rejected once that player has changed their password. Before a public launch:
-supply `Email__*` SMTP settings and set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — the seeded
+set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — the seeded
 accounts use the public dev password — is an accepted risk, narrowed on 2026-12-13: production
 now runs `Seed:Mode=Beta`, and since 2026-12-15 `IDataSeeder.BetaTesterDisplayNames` is **empty**: friends
 register themselves. Never put a name in that list that somebody may have registered: the seeder

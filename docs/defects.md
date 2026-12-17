@@ -777,8 +777,8 @@ connection drops, 4/4 alone); Web 270/270; ux-smoke 13/13.
 
 ### Remaining
 
-- Password reset cannot work on the beta until SMTP exists; the page says to check
-  email and nothing arrives.
+- Nothing on email: production sends it through Resend since 2026-12-17, including
+  password resets.
 - The `Weatherby66` record created before this fix is unverified. With the switch
   off it can sign in as-is.
 

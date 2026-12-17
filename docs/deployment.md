@@ -498,6 +498,8 @@ docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --edit-player george --di
 
 ### Email
 
+**On in production since 2026-12-17**, through Resend, from `noreply@winnerbreaks.com`.
+
 The site sends email through any SMTP provider. Until one is configured it sends nothing, says
 so on the pages that would promise an email, and keeps everything in the app.
 
@@ -548,6 +550,10 @@ can add its own DNS records through Cloudflare.
 
 7. Deploy (push, or run the Deploy workflow). The deploy writes the values to the VM's `.env`.
 8. Check: sign in, Menu, Email, "Send me a verification link".
+
+If nothing arrives, check that the key was not stored empty: a paste that misses the hidden prompt stores a blank
+secret without complaint. The Deploy run's "Render .env file" step shows `SMTP_PASSWORD: ***` when there is a value
+and nothing after the colon when there is not.
 
 The repository variable `PUBLIC_URL` is the address every link in an email uses. The address in the request is
 never used while it is set, so a forged one cannot put a real reset link on somebody else's site.
