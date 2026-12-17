@@ -1,0 +1,1771 @@
+{
+  "races": [
+    {
+      "key": "nine-ball-race",
+      "game": "nineBall",
+      "tableSize": "nineFoot",
+      "venueName": "Bumpers Billiards of Huntsville",
+      "daysAgo": 2,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "carey", "target": 5 },
+        { "displayName": "b_doug", "target": 5 }
+      ],
+      "status": "completed",
+      "winningSeat": 1,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1, 2, 3 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 4, 5, 6, 7 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 1, 2, 3, 4, 5 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 6 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 7 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 4, 5 ] },
+            { "kind": "balls", "balls": [ 1, 2, 3 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 4,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 2, 3, 4, 5, 6, 7, 8 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 5,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 8 ] },
+            { "kind": "balls", "balls": [ 1, 2, 3, 4, 5 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 6,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 3 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "balls", "balls": [ 2 ] },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 4, 5, 6, 7 ] },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 8 ] },
+            { "kind": "safety" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 7,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 2, 5 ] },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 3, 4, 6, 7 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 8,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "scratch" },
+            { "kind": "balls", "balls": [ 1, 2, 3, 4 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "nine-ball-ghost",
+      "game": "nineBall",
+      "tableSize": "sevenFoot",
+      "daysAgo": 4,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "a_sarah", "target": 7 },
+        { "ghost": true, "target": 7 }
+      ],
+      "status": "completed",
+      "winningSeat": 1,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "ghostWon",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "scratch" },
+            { "kind": "balls", "balls": [ 1, 2, 3, 4, 5 ] },
+            { "kind": "miss" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "ghostWon",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 1 ] },
+            { "kind": "balls", "balls": [ 2, 3, 4, 5 ] },
+            { "kind": "miss" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "ghostWon",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" }
+          ]
+        },
+        {
+          "rackNumber": 4,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 5,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "ghostWon",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 8 ] },
+            { "kind": "balls", "balls": [ 1, 2, 3 ] },
+            { "kind": "miss" }
+          ]
+        },
+        {
+          "rackNumber": 6,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 7,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "ghostWon",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1, 2, 3, 4, 5, 6, 7 ] },
+            { "kind": "miss" }
+          ]
+        },
+        {
+          "rackNumber": 8,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "ghostWon",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" }
+          ]
+        },
+        {
+          "rackNumber": 9,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 4 ] },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 10,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "ghostWon",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1, 2, 3, 4 ] },
+            { "kind": "miss" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "nine-ball-spot",
+      "game": "nineBall",
+      "tableSize": "nineFoot",
+      "venueName": "Iron City Billiards",
+      "daysAgo": 9,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "handicapNote": "Rack your own",
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "ap_dom", "target": 5 },
+        { "displayName": "c_marie", "target": 5, "startingScore": 1, "hasTheBreaks": true, "spotBalls": [ 7, 8 ] }
+      ],
+      "status": "completed",
+      "winningSeat": 0,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 5, 1 ] },
+            { "kind": "safety" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 3 ] },
+            { "kind": "balls", "balls": [ 1, 2 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 4,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 3, 5 ] },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 5,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 2, 3, 4, 5 ] },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "balls", "balls": [ 6, 7 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 6,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 2, 1 ] },
+            { "kind": "balls", "balls": [ 3, 4, 5 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "ten-ball-race",
+      "game": "tenBall",
+      "tableSize": "nineFoot",
+      "venueName": "Iron City Billiards",
+      "daysAgo": 6,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": true, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "a_mike", "target": 4 },
+        { "displayName": "ap_riley", "target": 5 }
+      ],
+      "status": "completed",
+      "winningSeat": 1,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 3, 7 ] },
+            { "kind": "safety" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1, 2 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 3 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 4 ] },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "scratch" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 2, 3, 4, 5, 6, 7 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 8 ] },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 9 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 4,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 1, 2 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 5,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "scratch" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 6,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 1, 4 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 7,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 1, 9 ] },
+            { "kind": "balls", "balls": [ 2, 3 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 4, 5, 6 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "nine-ball-ahead",
+      "game": "nineBall",
+      "tableSize": "nineFoot",
+      "venueName": "Steve's Cue and Grill",
+      "daysAgo": 13,
+      "format": "ahead",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "bp_kevin", "target": 3 },
+        { "displayName": "bp_dale", "target": 3 }
+      ],
+      "status": "completed",
+      "winningSeat": 1,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 3, 6 ] },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "balls", "balls": [ 1, 2 ] },
+            { "kind": "safety" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "balls": [ 4, 5 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 7 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1, 2, 3 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1, 2, 3 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 4 ] },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "balls": [ 5 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 6, 7 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 8 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 4,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 3, 4 ] },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 2, 5 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 6, 7 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 5,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "balls": [ 2, 3, 4 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 5, 6 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 6,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 7, 4 ] },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 7,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "eight-ball-race",
+      "game": "eightBall",
+      "tableSize": "sevenFoot",
+      "venueName": "Steve's Cue and Grill",
+      "daysAgo": 3,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "tom", "target": 3 },
+        { "displayName": "c_jason", "target": 3 }
+      ],
+      "status": "completed",
+      "winningSeat": 0,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 11 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 14 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 1, 2, 7, 6, 5, 4, 3 ] },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 5, 2 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 3, 7, 4, 1 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 15 ] },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 10, 5 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 13, 9 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 14, 15, 11 ] },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "balls": [ 7, 3, 4 ] },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "eight-ball-guest",
+      "game": "eightBall",
+      "tableSize": "eightFoot",
+      "daysAgo": 17,
+      "format": "race",
+      "firstBreakingSeat": 1,
+      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "c_ricky", "target": 3 },
+        { "guestName": "Walt", "target": 3 }
+      ],
+      "status": "completed",
+      "winningSeat": 0,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 5, 7, 6, 1 ] },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 9 ] },
+            { "kind": "safety" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 5 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 6, 1, 4, 7, 2, 3 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 14, 15, 9 ] },
+            { "kind": "safety" },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 12, 13 ] },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 1,
+          "winningSeat": 0,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 4 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 2, 5, 1, 7, 3, 6 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "one-pocket-race",
+      "game": "onePocket",
+      "tableSize": "nineFoot",
+      "venueName": "Bumpers Billiards of Huntsville",
+      "daysAgo": 8,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "a_jorge", "target": 2, "rackTarget": 9 },
+        { "displayName": "b_marco", "target": 2, "rackTarget": 7 }
+      ],
+      "status": "completed",
+      "winningSeat": 0,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "targetReached",
+          "seatScores": [
+            9,
+            4
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 3 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 3 },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            4,
+            7
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "targetReached",
+          "seatScores": [
+            9,
+            2
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 5 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "nine-ball-banks",
+      "game": "nineBallBanks",
+      "tableSize": "nineFoot",
+      "venueName": "Bumpers Billiards of Huntsville",
+      "daysAgo": 11,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsLose": 5, "owedBallsCancel": true, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "bp_anh", "target": 3 },
+        { "displayName": "bp_sam", "target": 3 }
+      ],
+      "status": "completed",
+      "winningSeat": 0,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "targetReached",
+          "seatScores": [
+            5,
+            -1
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 3 }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            3,
+            5
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "count": 1 },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 3 }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "targetReached",
+          "seatScores": [
+            5,
+            2
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 3 },
+            { "kind": "safety" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 }
+          ]
+        },
+        {
+          "rackNumber": 4,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            0,
+            5
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 2 }
+          ]
+        },
+        {
+          "rackNumber": 5,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "targetReached",
+          "seatScores": [
+            5,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "full-rack-banks",
+      "game": "bankPool",
+      "tableSize": "nineFoot",
+      "daysAgo": 21,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "a_quentin", "target": 2 },
+        { "displayName": "elite_trent", "target": 2 }
+      ],
+      "status": "completed",
+      "winningSeat": 0,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "targetReached",
+          "seatScores": [
+            8,
+            6
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 3 },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            5,
+            8
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 0,
+          "endReason": "targetReached",
+          "seatScores": [
+            8,
+            5
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "count": 1 },
+            { "kind": "balls", "count": 2 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 4 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 5 },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "straight-pool-game",
+      "game": "straightPool",
+      "tableSize": "nineFoot",
+      "venueName": "Iron City Billiards",
+      "daysAgo": 5,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "carey", "target": 60 },
+        { "displayName": "ap_riley", "target": 75 }
+      ],
+      "status": "completed",
+      "winningSeat": 1,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            28,
+            75
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 3 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 6 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 5 },
+            { "kind": "balls", "count": 14 },
+            { "kind": "balls", "count": 14 },
+            { "kind": "balls", "count": 3 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 7 },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "balls", "count": 10 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 3 },
+            { "kind": "balls", "count": 4 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 10 },
+            { "kind": "balls", "count": 7 },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "balls", "count": 7 },
+            { "kind": "balls", "count": 9 }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "straight-pool-practice",
+      "game": "straightPool",
+      "tableSize": "nineFoot",
+      "daysAgo": 7,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": false, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "b_kaitlyn" }
+      ],
+      "status": "completed",
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "endReason": "stopped",
+          "seatScores": [
+            28
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 2 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 4 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 1 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 3 },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "count": 4 },
+            { "kind": "balls", "count": 4 },
+            { "kind": "miss" },
+            { "kind": "balls", "count": 6 },
+            { "kind": "safety" },
+            { "kind": "balls", "count": 4 },
+            { "kind": "balls", "count": 1 },
+            { "kind": "safety" },
+            { "kind": "stop" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "rotation-race",
+      "game": "rotation",
+      "tableSize": "nineFoot",
+      "venueName": "Bumpers Billiards of Huntsville",
+      "daysAgo": 10,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "george", "target": 3 },
+        { "displayName": "bp_kevin", "target": 3, "rackTarget": 50 }
+      ],
+      "status": "completed",
+      "winningSeat": 1,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            41,
+            51
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 14 ] },
+            { "kind": "balls", "balls": [ 1, 2, 3 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 4, 5, 6 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 7, 8, 9 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 10, 11 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 12 ] }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            3,
+            52
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "balls", "balls": [ 1, 2 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 3 ] },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 4, 5, 6, 7, 8, 9, 10 ] }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            57,
+            63
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 11, 9 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 2 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 3, 4, 5 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 6, 7 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 8 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 10, 12 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 13 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "american-rotation-game",
+      "game": "americanRotation",
+      "tableSize": "eightFoot",
+      "venueName": "Steve's Cue and Grill",
+      "daysAgo": 14,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "george", "target": 50 },
+        { "displayName": "b_priya", "target": 40 }
+      ],
+      "status": "completed",
+      "winningSeat": 1,
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "endReason": "cleared",
+          "seatScores": [
+            18,
+            2
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 4 ] },
+            { "kind": "balls", "balls": [ 1, 2, 3, 5, 6, 7, 8 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 9 ] },
+            { "kind": "safety" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 10 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 11, 12, 13 ] },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "foul", "foul": "scratch" },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 14 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "endReason": "cleared",
+          "seatScores": [
+            12,
+            8
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 11, 6 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 2 ] },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 3, 4, 5, 7, 8 ] },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "balls", "balls": [ 9, 10 ] },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 12, 13, 14 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "endReason": "cleared",
+          "seatScores": [
+            3,
+            17
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 8, 10 ] },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 4,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "targetReached",
+          "seatScores": [
+            6,
+            14
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 6 ] },
+            { "kind": "balls", "balls": [ 1, 2, 3, 4, 5, 7, 8, 9 ] },
+            { "kind": "miss" },
+            { "kind": "safety" },
+            { "kind": "balls", "balls": [ 10, 11 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 12, 13, 14 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "nine-ball-unfinished",
+      "game": "nineBall",
+      "tableSize": "sevenFoot",
+      "venueName": "Steve's Cue and Grill",
+      "daysAgo": 1,
+      "format": "race",
+      "firstBreakingSeat": 0,
+      "options": { "winnerBreaks": false, "threeFouls": true, "eightOnBreak": "breakerChooses", "nineOnBreakWins": true, "eightBallFoulsBehindHeadString": false, "owedBallsCancel": false, "rebreakOnOwnPocketBreak": false, "ghostWinsOnBreakScratch": false, "noBallInHandAfterBreak": false },
+      "seats": [
+        { "displayName": "george", "target": 5 },
+        { "displayName": "bp_dale", "target": 5 }
+      ],
+      "status": "inProgress",
+      "racks": [
+        {
+          "rackNumber": 1,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 1, 2 ] },
+            { "kind": "balls", "balls": [ 3 ] },
+            { "kind": "miss" },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 4 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 5 ] },
+            { "kind": "miss" },
+            { "kind": "foul", "foul": "standard" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 2,
+          "breakingSeat": 1,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 1 ] },
+            { "kind": "balls", "balls": [ 2, 3, 4, 5, 6 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 7, 8 ] },
+            { "kind": "miss" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 3,
+          "breakingSeat": 0,
+          "winningSeat": 1,
+          "endReason": "winningBall",
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal" },
+            { "kind": "runOut" }
+          ]
+        },
+        {
+          "rackNumber": 4,
+          "breakingSeat": 1,
+          "seatScores": [
+            0,
+            0
+          ],
+          "events": [
+            { "kind": "break", "break": "legal", "balls": [ 3 ] },
+            { "kind": "balls", "balls": [ 1 ] },
+            { "kind": "miss" },
+            { "kind": "balls", "balls": [ 2, 4, 5 ] },
+            { "kind": "miss" }
+          ]
+        }
+      ]
+    }
+  ]
+}

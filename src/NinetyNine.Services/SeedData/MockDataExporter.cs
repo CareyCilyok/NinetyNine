@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using NinetyNine.Model;
 
 namespace NinetyNine.Services.SeedData;
@@ -31,6 +32,7 @@ public static class MockDataExporter
     private const string MatchesFileName = "mock-matches.json";
     private const string FeedbackFileName = "mock-feedback.json";
     private const string MessagesFileName = "mock-messages.json";
+    private const string RacesFileName = "mock-races.json";
 
     /// <summary>
     /// Writes <c>mock-feedback.json</c> under <paramref name="outputDir"/> from
@@ -78,6 +80,56 @@ public static class MockDataExporter
     }
 
     private sealed record MockMessagesFile(MockMessageTemplate[] Messages);
+
+    /// <summary>Writes the mock races, played out. Returns the file's path.</summary>
+    public static string WriteRacesSnapshot(string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var json = JsonSerializer.Serialize(
+            new MockRacesFile([.. MockRaces.Templates.Select(ToRaceRecord)]), MockDataSnapshot.JsonOptions);
+
+        // One line for each event, seat and set of options, which keeps the file readable.
+        json = Regex.Replace(json, @"\{[^{}]*\}", m => Regex.Replace(m.Value, @"\s+", " "));
+
+        var path = Path.Combine(outputDir, RacesFileName);
+        File.WriteAllText(path, json);
+        return path;
+    }
+
+    private static MockRaceRecord ToRaceRecord(MockRaceTemplate t)
+    {
+        // The database gives out player ids, and no id is written here.
+        var race = MockRaces.Play(t, MockRaces.IdOf, venueId: null, DateTime.UnixEpoch);
+        return new MockRaceRecord(
+            t.Key, t.Game, t.Table, t.Venue, t.DaysAgo, t.Format, t.FirstBreakingSeat, t.Note, race.Session.Options,
+            [.. t.Seats.Select(s => new MockSeatRecord(
+                s.Player, s.Guest, s.Player is null && s.Guest is null ? true : null, s.Target, s.RackTarget,
+                s.OnTheWire == 0 ? null : s.OnTheWire, s.HasTheBreaks ? true : null, s.Spot))],
+            race.Session.Status, race.Session.WinningSeat,
+            [.. race.Racks.Select(r => new MockRackRecord(
+                r.RackNumber, r.BreakingSeat!.Value, r.WinningSeat, r.EndReason, r.SeatScores,
+                [.. r.Events.Select(e => new MockEventRecord(
+                    e.Kind, e.Break, e.Foul, e.Choice, e.Balls.Count == 0 ? null : e.Balls,
+                    e.Count == 0 ? null : e.Count))]))]);
+    }
+
+    private sealed record MockRacesFile(MockRaceRecord[] Races);
+
+    private sealed record MockRaceRecord(
+        string Key, GameDiscipline Game, TableSize TableSize, string? VenueName, int DaysAgo,
+        SessionFormat Format, int FirstBreakingSeat, string? HandicapNote, NinetyNine.Model.SessionOptions Options,
+        MockSeatRecord[] Seats, SessionStatus Status, int? WinningSeat, MockRackRecord[] Racks);
+
+    private sealed record MockSeatRecord(
+        string? DisplayName, string? GuestName, bool? Ghost, int? Target, int? RackTarget,
+        int? StartingScore, bool? HasTheBreaks, int[]? SpotBalls);
+
+    private sealed record MockRackRecord(
+        int RackNumber, int BreakingSeat, int? WinningSeat, RackEndReason? EndReason,
+        List<int> SeatScores, MockEventRecord[] Events);
+
+    private sealed record MockEventRecord(
+        TableEventKind Kind, BreakOutcome? Break, FoulKind? Foul, TableChoice? Choice, List<int>? Balls, int? Count);
 
     private sealed record MockFeedbackRecord(
         int Ordinal,

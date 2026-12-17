@@ -40,6 +40,7 @@ public class MockDataSchemaValidationTests
     [InlineData("mock-matches")]
     [InlineData("mock-feedback")]
     [InlineData("mock-messages")]
+    [InlineData("mock-races")]
     public void DataFile_ValidatesAgainstSchema(string baseName)
     {
         var (dataPath, schemaPath) = LocateSeedDataPaths(baseName);

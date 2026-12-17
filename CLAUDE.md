@@ -241,7 +241,7 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | `racks` and `play_sessions` collections, repositories, indexes | done |
 | `IPlaySessionService`, account deletion and `--prune` for sessions | done |
 | Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61) and American Rotation, against a friend, a guest or (where it makes sense) the ghost |
-| Mock races for the Development seed | **not built** |
+| Mock races for the Development seed: `SeedData/MockRaces.cs` | done: every game, with a ghost race, an ahead set, a spot, practice and an unfinished one |
 | Shot drills: `Pages/Drills/`, `IDrillService`, `DrillCatalog` | done: five ladders, wagon wheel, five targets, the player's own shot, the runout ladder, draw and follow grids |
 | Exams: `Pages/Exams/`, `ExamCatalog` | done: the fundamentals exam; totals only for the ones that need BU's diagrams |
 | The engine's rules | **not yet checked by someone who plays each game** |
@@ -279,6 +279,10 @@ Rules for working on it:
 - A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.
 - Where published rules differ, add a `SessionOptions` value and store it with the session. Don't
   change a default's meaning: old sessions are replayed with the options they were played by.
+- **Mock races** are templates in `MockRaces.Templates`, played out through `RackEngine` from a seed made of
+  their key. Nobody types a score. Each needs a mock amateur in it, so that `--prune` finds it, and never a
+  mock pro, because those carry real people's names. A race already in a database is not changed by a new
+  template or rule: delete its session and restart. Regenerate `mock-races.json` after changing a race or a rule.
 - A `Rack` is ownerless and belongs to a `PlaySession`, not to a `Match`. `Game`, `Frame` and
   `Match` remain the storage of record for 99. **No 99 game is migrated**: `RackProjection.FromGame`
   reads one as racks, one way only. It still drops ball sets and break scratches and marks every
@@ -331,7 +335,8 @@ for each one). Enums are stored **by name**: append members, **never rename** on
   `IVenueService`, `IFriendService`, `ICommunityService`, `INotificationService`, `IPollService`.
 - `Auth/` holds `AuthService` (sign-in by display name or email), password validation, and email sending.
 - `SeedData/` holds the mock dataset, its JSON Schemas, and `MockDataExporter`.
-- `DataSeeder` is split across partials: `.MockRoster`, `.MockHistory`, `.MockMatches`.
+- `DataSeeder` is split across partials: `.MockRoster`, `.MockHistory`, `.MockMatches`, `.MockFeedback`,
+  `.MockMessages`, `.MockRaces`.
 - `InternalsVisibleTo` is granted to `NinetyNine.Services.Tests` (e.g. for
   `MatchService.SelectConcurrentWinner`).
 

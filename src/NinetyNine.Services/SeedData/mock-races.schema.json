@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mock-races.schema.json",
+  "title": "Mock Races",
+  "description": "Mock races, ahead sets and practice for the Development seed, with every shot. Every race has a mock amateur in it (see mock-players.json); the other side may be a mock amateur, a development test player, a guest or the ghost. Never a mock pro, because those carry real people's names. Mirrors NinetyNine.Model.PlaySession, Rack and TableEvent. Also enforced by MockRacesTests: replaying the events through the scoring engine gives the winners and scores written here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["races"],
+  "properties": {
+    "races": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/race" } }
+  },
+  "$defs": {
+    "seatIndex": { "type": "integer", "minimum": 0, "maximum": 1 },
+    "race": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "game", "tableSize", "daysAgo", "format", "firstBreakingSeat", "options", "seats", "status", "racks"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "Names the race for good: its id and its shots come from it." },
+        "game": { "enum": ["eightBall", "nineBall", "tenBall", "onePocket", "straightPool", "bankPool", "nineBallBanks", "rotation", "americanRotation"] },
+        "tableSize": { "enum": ["sixFoot", "sevenFoot", "eightFoot", "proEight", "nineFoot", "tenFoot", "twelveFoot", "other"] },
+        "venueName": { "type": "string", "minLength": 1 },
+        "daysAgo": { "type": "integer", "minimum": 0 },
+        "format": { "enum": ["race", "ahead"] },
+        "firstBreakingSeat": { "$ref": "#/$defs/seatIndex" },
+        "handicapNote": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "options": { "$ref": "#/$defs/options" },
+        "seats": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "$ref": "#/$defs/seat" } },
+        "status": { "enum": ["inProgress", "completed"] },
+        "winningSeat": { "$ref": "#/$defs/seatIndex" },
+        "racks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/rack" } }
+      },
+      "if": { "properties": { "status": { "const": "inProgress" } } },
+      "then": { "not": { "required": ["winningSeat"] } }
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "winnerBreaks": { "type": "boolean" },
+        "threeFouls": { "type": "boolean" },
+        "eightOnBreak": { "enum": ["breakerChooses", "wins"] },
+        "nineOnBreakWins": { "type": "boolean" },
+        "eightBallFoulsBehindHeadString": { "type": "boolean" },
+        "owedBallsLose": { "type": "integer", "minimum": 1 },
+        "owedBallsCancel": { "type": "boolean" },
+        "rebreakOnOwnPocketBreak": { "type": "boolean" },
+        "ghostWinsOnBreakScratch": { "type": "boolean" },
+        "noBallInHandAfterBreak": { "type": "boolean" }
+      }
+    },
+    "seat": {
+      "description": "Exactly one of an account, a guest and the ghost.",
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["displayName"] }, { "required": ["guestName"] }, { "required": ["ghost"] }],
+      "properties": {
+        "displayName": { "type": "string", "minLength": 1 },
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "ghost": { "const": true },
+        "target": { "type": "integer", "minimum": 1 },
+        "rackTarget": { "type": "integer", "minimum": 1 },
+        "startingScore": { "type": "integer", "minimum": 1 },
+        "hasTheBreaks": { "const": true },
+        "spotBalls": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 1, "maximum": 9 } }
+      }
+    },
+    "rack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rackNumber", "breakingSeat", "seatScores", "events"],
+      "properties": {
+        "rackNumber": { "type": "integer", "minimum": 1 },
+        "breakingSeat": { "$ref": "#/$defs/seatIndex" },
+        "winningSeat": { "$ref": "#/$defs/seatIndex" },
+        "endReason": { "enum": ["winningBall", "targetReached", "cleared", "eightLost", "threeFouls", "owedTooMany", "conceded", "ghostWon", "spotBall", "stopped"] },
+        "seatScores": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "type": "integer" } },
+        "events": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/event" } }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["break", "balls", "runOut", "miss", "safety", "foul", "pushOut", "choice", "stalemate", "concede", "stop"] },
+        "break": { "enum": ["legal", "illegal", "foul", "scratch"] },
+        "foul": { "enum": ["standard", "scratch"] },
+        "choice": { "enum": ["play", "passBack", "rebreakSelf", "rebreakOther", "spotAndPlay", "letStand"] },
+        "balls": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 1, "maximum": 15 } },
+        "count": { "type": "integer", "minimum": 1, "maximum": 15 }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "break" } } }, "then": { "required": ["break"] } },
+        { "if": { "properties": { "kind": { "const": "choice" } } }, "then": { "required": ["choice"] } }
+      ]
+    }
+  }
+}

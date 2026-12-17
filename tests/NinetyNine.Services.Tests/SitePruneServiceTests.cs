@@ -6,6 +6,7 @@ using NinetyNine.Repository;
 using NinetyNine.Repository.Repositories;
 using NinetyNine.Repository.Storage;
 using NinetyNine.Services.Maintenance;
+using NinetyNine.Services.SeedData;
 
 namespace NinetyNine.Services.Tests;
 
@@ -42,6 +43,8 @@ public class SitePruneServiceTests(MongoFixture fixture)
         new FeedbackRepository(ctx, NullLogger<FeedbackRepository>.Instance),
         new FeedbackNoteRepository(ctx),
         new CommunityMessageRepository(ctx),
+        new PlaySessionRepository(ctx, NullLogger<PlaySessionRepository>.Instance),
+        new RackRepository(ctx, NullLogger<RackRepository>.Instance),
         NullLogger<DataSeeder>.Instance,
         new PasswordHasher<Player>());
 
@@ -113,6 +116,8 @@ public class SitePruneServiceTests(MongoFixture fixture)
         (await Count(ctx.FeedbackItems)).Should().Be(0, "mock feedback goes with the mock roster");
         (await Count(ctx.FeedbackNotes)).Should().Be(0);
         (await Count(ctx.Matches)).Should().Be(0);
+        (await Count(ctx.PlaySessions)).Should().Be(0, "every mock race has a mock player, also those with george or tom");
+        (await Count(ctx.Racks)).Should().Be(0);
 
         // Communities: Global and Pocket Sports survive, owned by the successor.
         var communities = await ctx.Communities.Find(FilterDefinition<Community>.Empty).ToListAsync();
@@ -153,8 +158,28 @@ public class SitePruneServiceTests(MongoFixture fixture)
         names.Should().NotContain(n => SiteMaintenanceService.Classify(n) == AccountKind.Mock);
         (await Count(ctx.Games)).Should().Be(0);
         (await Count(ctx.Matches)).Should().Be(0);
+        (await Count(ctx.PlaySessions)).Should().Be(0);
         (await Count(ctx.CommunityMessages)).Should().Be(0);
         (await Count(ctx.Communities)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task DevelopmentSeed_AddsTheMockRacesOnce_AndPutsBackAMissingOne()
+    {
+        var ctx = fixture.CreateDbContext();
+        await Seeder(ctx).SeedAsync(SeedMode.Development);
+        (await Count(ctx.PlaySessions)).Should().Be(MockRaces.Templates.Length);
+        var racks = await Count(ctx.Racks);
+
+        await Seeder(ctx).SeedAsync(SeedMode.Development);
+        (await Count(ctx.PlaySessions)).Should().Be(MockRaces.Templates.Length);
+        (await Count(ctx.Racks)).Should().Be(racks);
+
+        // A start that died before the session was written leaves its racks behind.
+        await ctx.PlaySessions.DeleteOneAsync(s => s.SessionId == MockRaces.IdOf("nine-ball-race"));
+        await Seeder(ctx).SeedAsync(SeedMode.Development);
+        (await Count(ctx.PlaySessions)).Should().Be(MockRaces.Templates.Length);
+        (await Count(ctx.Racks)).Should().Be(racks, "the same race is played again");
     }
 
     [Fact]

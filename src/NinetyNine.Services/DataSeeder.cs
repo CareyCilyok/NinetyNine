@@ -27,6 +27,8 @@ public sealed partial class DataSeeder(
     IFeedbackRepository feedbackRepository,
     IFeedbackNoteRepository feedbackNoteRepository,
     ICommunityMessageRepository communityMessageRepository,
+    IPlaySessionRepository playSessionRepository,
+    IRackRepository rackRepository,
     ILogger<DataSeeder> logger,
     IPasswordHasher<Player> passwordHasher) : IDataSeeder
 {
@@ -242,6 +244,11 @@ public sealed partial class DataSeeder(
                 carey, bumpers, completedScores: [7, 4, 9], hoursAgo: 1);
             await gameRepository.CreateAsync(inProgress, ct);
         }
+
+        // After the test players, who are in some of them.
+        var mockRacesAdded = await ReconcileMockRacesAsync(ct);
+        if (mockRacesAdded > 0)
+            logger.LogInformation("Seeded {Count} mock race(s)", mockRacesAdded);
 
         // From here on, carey is guaranteed non-null. Run all reconciles
         // that depend on either the canonical test players or Global.
