@@ -1,0 +1,71 @@
+.nn-howto {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: var(--nn-space-6) var(--nn-space-2);
+    line-height: 1.6;
+}
+
+.nn-howto h1 {
+    margin: 0 0 var(--nn-space-2);
+    font-size: 1.75rem;
+    font-weight: 700;
+}
+
+.nn-howto h2 {
+    margin: var(--nn-space-5) 0 var(--nn-space-2);
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.nn-howto__summary {
+    font-size: 1.0625rem;
+    color: var(--nn-text-secondary);
+}
+
+.nn-howto section ul {
+    margin: 0;
+    padding-left: var(--nn-space-5);
+}
+
+.nn-howto section li {
+    margin-bottom: var(--nn-space-2);
+}
+
+.nn-howto__games {
+    margin: var(--nn-space-4) 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nn-howto__games li {
+    padding: var(--nn-space-3) 0;
+    border-top: 1px solid var(--nn-border-subtle);
+}
+
+.nn-howto__games a {
+    display: block;
+    font-weight: 600;
+}
+
+.nn-howto__games span,
+.nn-howto__foot {
+    font-size: var(--nn-text-sm);
+    color: var(--nn-text-secondary);
+}
+
+.nn-howto__foot {
+    margin-top: var(--nn-space-6);
+}
+
+.nn-howto dt {
+    font-weight: 600;
+}
+
+.nn-howto dd {
+    margin: 0 0 var(--nn-space-3);
+    color: var(--nn-text-secondary);
+}
+
+#words {
+    scroll-margin-top: var(--nn-space-6);
+}

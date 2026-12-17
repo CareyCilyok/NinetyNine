@@ -1440,6 +1440,10 @@ async function signedOutChecks(page) {
   check("signed in: the same profile shows them", await page.eval(`/Last played/.test(document.body.textContent) && !!document.querySelector('a[href^="/games/"]')`));
   const match = await fetch(`${BASE}/matches/${player}`, { redirect: "manual" });
   check("signed out: a match asks for a sign-in", match.status === 302 && /\/login/.test(match.headers.get("location") ?? ""), String(match.status));
+  const guides = await (await fetch(`${BASE}/how-to-play`)).text();
+  const slugs = [...guides.matchAll(/href="\/how-to-play\/([^"]+)"/g)].map((m) => m[1]);
+  const opened = await Promise.all(slugs.map(async (slug) => /nn-howto__summary/.test(await (await fetch(`${BASE}/how-to-play/${slug}`)).text())));
+  check("signed out: every game has a guide that opens", slugs.length >= 11 && opened.every(Boolean), slugs.join(", "));
   check("signed out: venues are public", (await fetch(`${BASE}/venues`)).status === 200);
 }
 

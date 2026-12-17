@@ -1,0 +1,71 @@
+@page "/how-to-play"
+@page "/how-to-play/{Slug}"
+
+@* The words are in GameGuides.cs. Public, like the rest of the front of the site. *@
+<PageTitle>@(_guide is null ? "How to play" : $"How to play {_guide.Name}") &mdash; NinetyNine</PageTitle>
+
+<article class="nn-howto">
+    @if (_guide is { } guide)
+    {
+        <p><a href="/how-to-play">All games</a></p>
+        <h1>@guide.Name</h1>
+        <p class="nn-howto__summary">@guide.Summary</p>
+
+        @foreach (var section in guide.Sections)
+        {
+            <section>
+                <h2>@section.Title</h2>
+                <ul>
+                    @foreach (var point in section.Points)
+                    {
+                        <li>@point</li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <p class="nn-howto__foot">
+            This is how the app scores it. Rooms differ, so agree yours before you start.
+            <a href="/how-to-play#words">What the words mean</a> &middot;
+            <a href="/credits#@(guide.Slug == "99" ? "game" : "rules")">Where the rules come from</a>
+        </p>
+    }
+    else
+    {
+        <h1>How to play</h1>
+        @if (Slug is not null)
+        {
+            <p role="status">There is no guide by that name. Here are the ones there are.</p>
+        }
+
+        <ul class="nn-howto__games">
+            @foreach (var g in GameGuides.Guides)
+            {
+                <li>
+                    <a href="/how-to-play/@g.Slug">@g.Name</a>
+                    <span>@g.Summary</span>
+                </li>
+            }
+        </ul>
+        <p>Drills, exams and practice games explain themselves where you start them, under <a href="/drills">Drills and exams</a>.</p>
+
+        <section id="words" aria-labelledby="nn-howto-words">
+            <h2 id="nn-howto-words">What the words mean</h2>
+            <dl>
+                @foreach (var (word, meaning) in GameGuides.Words)
+                {
+                    <dt>@word</dt>
+                    <dd>@meaning</dd>
+                }
+            </dl>
+        </section>
+    }
+</article>
+
+@code {
+    [Parameter] public string? Slug { get; set; }
+
+    private GameGuide? _guide;
+
+    protected override void OnParametersSet() => _guide = GameGuides.Find(Slug);
+}

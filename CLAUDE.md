@@ -511,7 +511,13 @@ Signed in, `/` is `Shared/PlayerHome.razor`: the player's form, who is on the ta
 for them and friends' latest games. Don't add links that only repeat the menu. Signed out, it is the
 public front door. The owner's note is its own page, `/note` (`Pages/Note.razor`), linked from the "Built for the
 love of the game" line on Home. It is the
-owner's own words: don't reword it unasked. The 99 rules are on `/about`, not on Home.
+owner's own words: don't reword it unasked. 
+
+### How to play (`/how-to-play`)
+
+`Web/GameGuides.cs` holds a guide for every game the app scores, and `Pages/HowToPlay.razor` shows them. **They say what the
+engine does, in our own words**: change a rule, a default in `SessionOptions` or a `RuleSet`, and change the guide in the
+same commit. `GameGuidesTests` fails for a game without a guide and for a changed default. Link with `GameGuides.UrlFor(game)`.
 
 ### Sources and credits (`/credits`)
 

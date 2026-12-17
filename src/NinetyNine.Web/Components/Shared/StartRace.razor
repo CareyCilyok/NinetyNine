@@ -112,6 +112,16 @@
         </label>
     </div>
 
+    @* A tab of its own, so that what has been filled in is still here. *@
+    <p class="form-text nn-start-race__rules">
+        <a href="@GameGuides.UrlFor(_game)" target="_blank">How to play @RaceText.Game(_game)</a>
+        &middot; <a href="/how-to-play/races" target="_blank">Races and handicaps</a>
+        @if (_opponent == "ghost")
+        {
+            <text>&middot; <a href="/how-to-play/the-ghost" target="_blank">The ghost</a></text>
+        }
+    </p>
+
     @if (Ahead)
     {
         <p class="form-text" id="race-length">
@@ -192,7 +202,7 @@
         {
             <label class="nn-start__check">
                 <input type="checkbox" @bind="_hardGhost" />
-                <span>Harder ghost <small>(no ball in hand after the break, and a scratch on it loses)</small></span>
+                <span>Harder ghost <small>(no ball in hand after the break, and a scratch or foul on it loses)</small></span>
             </label>
         }
         else

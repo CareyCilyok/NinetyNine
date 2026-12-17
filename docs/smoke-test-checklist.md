@@ -774,7 +774,7 @@ Result: __________  (PASS / FAIL / BLOCKED)
 - [ ] Navigate to `/about` (unauthenticated) — verify the page renders.
 - [ ] Navigate to `/about` (authenticated) — verify same content renders.
 - [ ] Verify: "What is Ninety-Nine" section explains the game.
-- [ ] Click the "How to Play" disclosure triangle — verify rules expand with equipment, scoring, example frame.
+- [ ] Follow "How to play" — verify `/how-to-play` lists every game, and each guide opens, signed in or not.
 - [ ] Verify: Philosophy, Planned Features, Privacy, and Who Built This sections render.
 - [ ] Verify: NavMenu shows an "About" link at the bottom with an info icon.
 

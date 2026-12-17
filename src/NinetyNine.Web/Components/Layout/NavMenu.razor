@@ -192,6 +192,18 @@
     </li>
     <li class="nn-nav__item">
         <NavLink class="nn-nav__link"
+                 href="how-to-play"
+                 Match="NavLinkMatch.Prefix"
+                 @onclick="HandleNavigate">
+            <img src="icons/nn/rules.svg"
+                 alt=""
+                 role="presentation"
+                 class="nn-nav__icon" />
+            <span class="nn-nav__label">How to play</span>
+        </NavLink>
+    </li>
+    <li class="nn-nav__item">
+        <NavLink class="nn-nav__link"
                  href="about"
                  Match="NavLinkMatch.All"
                  @onclick="HandleNavigate">
