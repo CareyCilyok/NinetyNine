@@ -494,6 +494,7 @@ async function main() {
   await straightPoolChecks(cdp);
   await drillChecks(cdp);
   await runoutChecks(cdp);
+  await switchChecks(cdp);
   await examChecks(cdp);
   await avatarChecks(cdp);
   await raceSweatChecks(cdp);
@@ -1126,6 +1127,51 @@ async function runoutChecks(page) {
 }
 
 /** The fundamentals exam, the draw grid, and a total from paper. */
+async function switchChecks(page) {
+  const main = () => page.eval(`document.querySelector('main')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await main()), ms);
+  const press = async (pattern) => {
+    await sleep(650);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('main button')].find(x => ${pattern}.test((x.innerText || x.textContent).trim())); b?.click(); return !!b; })()`);
+  };
+  const pad = async (row, n) => {
+    await sleep(300);
+    await page.eval(`document.querySelectorAll('.nn-switch__pad')[${row}].querySelectorAll('button')[${n}].click()`);
+  };
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await page.goto(`${BASE}/drills/random-rotation`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('#drill-table') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  check("random to rotation: it says whose game it is, and that it is no FargoRate",
+        await sees(/Mike Page/) && await sees(/nothing to do with a FargoRate rating/));
+  await press("/^Start$/");
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-switch')`), 10000);
+  await sleep(1000);
+  check("random to rotation: the numbers fit the phone, big enough to tap", await page.eval(
+    `(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect(); const e = document.querySelector('.nn-switch');
+      const b = document.querySelector('.nn-switch__count').getBoundingClientRect();
+      return r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1 && b.height >= 44 && b.width >= 40; })()`));
+  await pad(0, 5);
+  await sleep(400);
+  check("random to rotation: only what is left can be run in order", await page.eval(
+    `(() => { const b = document.querySelectorAll('.nn-switch__pad')[1].querySelectorAll('button'); return !b[10].disabled && b[11].disabled; })()`));
+  await press("/^Cleared the table$/");
+  await press("/^Save rack 1, \\+25$/");
+  check("random to rotation: a ball in order counts double", await sees(/Rack 2 of 10/i) && await sees(/25 so far/), await main());
+  await pad(0, 3);
+  await pad(1, 4);
+  await press("/^Save rack 2, \\+11$/");
+  await sees(/36 so far/);
+  await press("/^Undo$/");
+  check("random to rotation: undo takes back a rack", await sees(/25 so far/), await main());
+  for (let rack = 2; rack <= 10; rack++) {
+    await press(`/^Save rack ${rack}, no score$/`);
+    if (rack < 10) await sees(new RegExp(`Rack ${rack + 1} of 10`, "i"));
+  }
+  check("random to rotation: ten racks end it, with what waiting cost",
+        await sees(/25 out of 300/) && await sees(/would have been worth 5 more/) && await sees(/1 of 10/), await main());
+}
+
 async function examChecks(page) {
   const main = () => page.eval(`document.querySelector('main')?.innerText ?? ''`);
   const sees = (pattern, ms = 10000) => page.waitFor(async () => pattern.test(await main()), ms);

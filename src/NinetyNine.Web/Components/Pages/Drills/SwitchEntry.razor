@@ -1,0 +1,56 @@
+@*
+    One rack of random to rotation: how many balls went in any order, and how
+    many lowest first after that. Two taps and Save.
+*@
+<section class="nn-play__entry nn-switch" aria-label="Score this rack">
+    <p class="nn-switch__ask" id="nn-switch-any">Any order <small>1 point each</small></p>
+    @Pad("nn-switch-any", _any, Balls, n => { _any = n; _ordered = Math.Min(_ordered, Balls - n); })
+
+    <p class="nn-switch__ask" id="nn-switch-order">Then in order <small>2 points each</small></p>
+    @Pad("nn-switch-order", _ordered, Balls - _any, n => _ordered = n)
+
+    <button type="button" class="nn-play__secondary" disabled="@(Busy || _any + _ordered == Balls || _any == Balls)"
+            @onclick="() => _ordered = Balls - _any">
+        Cleared the table
+    </button>
+</section>
+
+<div class="nn-play__commit">
+    @if (CanUndo)
+    {
+        <button type="button" class="nn-play__secondary" disabled="@Busy" @onclick="OnUndo">Undo</button>
+    }
+    <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter" disabled="@Busy"
+            @onclick="() => OnRecord.InvokeAsync(new(_any, _ordered))">
+        Save rack @Rack, @(Points == 0 ? "no score" : $"+{Points}")
+    </button>
+</div>
+
+@code {
+    /// <summary>What one rack came to.</summary>
+    public readonly record struct Result(int AnyOrder, int InOrder);
+
+    [Parameter, EditorRequired] public int Rack { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool CanUndo { get; set; }
+    [Parameter, EditorRequired] public EventCallback<Result> OnRecord { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnUndo { get; set; }
+
+    private const int Balls = DrillScorer.SwitchBalls;
+
+    private int _any;
+    private int _ordered;
+
+    private int Points => _any + 2 * _ordered;
+
+    private RenderFragment Pad(string label, int chosen, int most, Action<int> choose) =>
+        @<div class="nn-switch__pad" role="group" aria-labelledby="@label">
+            @for (var i = 0; i <= Balls; i++)
+            {
+                var n = i;
+                <button type="button" class="@(n == chosen ? "nn-switch__count nn-switch__count--on" : "nn-switch__count")"
+                        disabled="@(Busy || n > most)" aria-pressed="@(n == chosen ? "true" : "false")"
+                        @onclick="() => choose(n)">@n</button>
+            }
+        </div>;
+}

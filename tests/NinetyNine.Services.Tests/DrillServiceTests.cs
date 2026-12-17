@@ -300,4 +300,29 @@ public class DrillServiceTests(MongoFixture fixture)
                 else
                     await Start(drill.Id, size, drill.IsOwnShot ? "Any" : null);
     }
+
+    [Fact]
+    public async Task RandomToRotation_KeepsBothNumbers_AndRefusesTooManyBalls()
+    {
+        var view = await Start("random-rotation");
+        Task<ServiceResult<DrillView>> Rack(int? any, int? ordered) => _service.RecordAsync(
+            _me, view.Session.DrillSessionId, view.Session.Version, made: false, points: any, inOrder: ordered);
+
+        (await Rack(8, 8)).ErrorCode.Should().Be("BadPoints");
+        (await Rack(-1, 3)).ErrorCode.Should().Be("BadPoints");
+        (await Rack(4, null)).ErrorCode.Should().Be("BadPoints");
+
+        view = (await Rack(4, 11)).Value!;
+        view.Session.Shots[0].Made.Should().BeTrue("fifteen balls is a cleared table, whatever the caller said");
+        for (var i = 0; i < 9; i++) view = (await Rack(3, 0)).Value!;
+        view.Session.Status.Should().Be(SessionStatus.Completed);
+
+        var stored = (await _service.GetAsync(_me, view.Session.DrillSessionId)).Value!;
+        (stored.Session.Shots[0].Points, stored.Session.Shots[0].InOrder).Should().Be((4, 11));
+        (await _service.GetProgressAsync(_me)).Single().Results.Should().Equal(26 + 27);
+
+        var ladder = await Start("cut-ladder");
+        (await _service.RecordAsync(_me, ladder.Session.DrillSessionId, 0, true, points: 5, inOrder: 5))
+            .Value!.Session.Shots[0].InOrder.Should().BeNull("other drills have no second number");
+    }
 }

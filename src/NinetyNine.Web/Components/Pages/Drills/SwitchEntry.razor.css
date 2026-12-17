@@ -1,0 +1,55 @@
+.nn-switch {
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    gap: var(--nn-space-2);
+}
+
+.nn-switch__ask {
+    margin: 0;
+    font-weight: 600;
+    color: var(--nn-text-primary);
+}
+
+.nn-switch__ask small {
+    margin-left: var(--nn-space-1);
+    font-weight: 400;
+    color: var(--nn-text-secondary);
+}
+
+.nn-switch__pad {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-auto-rows: minmax(var(--nn-touch-target), 3.5rem);
+    gap: var(--nn-space-1);
+    margin-bottom: var(--nn-space-2);
+}
+
+.nn-switch__count {
+    min-width: 0;
+    padding: 0;
+    background: var(--nn-bg-secondary);
+    border: 1.5px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-sm);
+    color: var(--nn-text-primary);
+    font-family: var(--nn-font-mono);
+    font-size: 1.125rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.nn-switch__count--on {
+    border-color: var(--nn-accent-gold);
+    background: var(--nn-accent-gold-muted);
+}
+
+.nn-switch__count:disabled {
+    color: var(--nn-text-tertiary);
+    border-style: dashed;
+    cursor: default;
+}
+
+.nn-switch__count:focus-visible {
+    outline: 3px solid var(--nn-text-primary);
+    outline-offset: 2px;
+}

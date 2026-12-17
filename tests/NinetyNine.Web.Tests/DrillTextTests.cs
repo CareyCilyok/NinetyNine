@@ -93,4 +93,32 @@ public class DrillTextTests
         DrillText.Misses(DrillCatalog.Find("stop-ladder")!, step).Should().Be("3 missed, 2 out of position");
         DrillText.Misses(DrillCatalog.Find("cut-ladder")!, step).Should().BeNull();
     }
+
+    [Fact]
+    public void RandomToRotation_IsSaidInRacks()
+    {
+        DrillView Racks(params (int Any, int Ordered)[] racks)
+        {
+            var drill = DrillCatalog.Find("random-rotation")!;
+            var session = new DrillSession
+            {
+                PlannedShots = drill.Shots,
+                Shots = [.. racks.Select(r => new DrillShot { Points = r.Any, InOrder = r.Ordered, Made = r.Any + r.Ordered == 15 })],
+            };
+            return new DrillView(session, drill, DrillScorer.Score(drill, drill.Shots, session.Shots));
+        }
+
+        var view = Racks((5, 10), (3, 4));
+        DrillText.Next(view).Should().Be("36 so far");
+        DrillText.Progress(view).Should().Be("2 of 10 racks");
+        DrillText.Score(view).Should().Be("Stopped after 2 of 10 racks, with 36");
+        DrillText.Misses(view.Drill, view.State.Steps[1]).Should().Be("switched after 4 balls on average");
+        DrillText.Misses(view.Drill, view.State.Steps[0]).Should().BeNull();
+        DrillText.Score(Racks([.. Enumerable.Repeat((0, 15), 10)])).Should().Be("300 out of 300");
+
+        DrillText.WaitingCost(view.Session.Shots).Should().Be(
+            "On the rack you cleared, switching straight away would have been worth 5 more.");
+        DrillText.WaitingCost(Racks((5, 10), (2, 13)).Session.Shots).Should().StartWith("On the 2 racks").And.EndWith("7 more.");
+        DrillText.WaitingCost(Racks((9, 0), (0, 15)).Session.Shots).Should().BeNull("only a cleared rack shows what waiting cost");
+    }
 }

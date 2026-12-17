@@ -16,11 +16,19 @@ public static class DrillText
 
     public static string Number(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
 
+    /// <summary>"4 of 10 racks", or shots.</summary>
+    public static string Progress(DrillView view) => view.Drill.Kind == DrillKind.Runout
+        ? $"Level {view.State.Score}"
+        : $"{view.State.ShotsTaken} of {view.Session.PlannedShots} {Units(view.Drill)}";
+
+    public static string Units(Drill drill) => drill.Kind is DrillKind.Runout or DrillKind.Switch ? "racks" : "shots";
+
     /// <summary>What the next shot is for, and what it can do.</summary>
     public static string Next(DrillView view)
     {
         var state = view.State;
         if (view.Drill.Kind == DrillKind.Runout) return NextRack(view);
+        if (view.Drill.Kind == DrillKind.Switch) return $"{state.Score} so far";
         if (view.Drill.Grid is { } grid)
             return $"{Diamonds(state.Step / grid.Columns + 1)} away. {char.ToUpperInvariant(grid.Travel[0])}{grid.Travel[1..]} {Diamonds(state.Step % grid.Columns + 1)}.";
         if (view.Drill.Kind != DrillKind.Ladder)
@@ -62,15 +70,26 @@ public static class DrillText
         if (view.Drill.Kind == DrillKind.Runout) return $"Level {state.Score}, ran {state.Made} of {state.ShotsTaken}";
         if (view.Drill.IsOwnShot) return $"{state.Made} of {state.ShotsTaken} made";
         return view.IsPartial
-            ? $"Stopped after {state.ShotsTaken} of {view.Session.PlannedShots}"
+            ? $"Stopped after {state.ShotsTaken} of {view.Session.PlannedShots}" + (view.Drill.Kind == DrillKind.Switch ? $" racks, with {state.Score}" : "")
             : view.Drill.Grid is { } grid
                 ? $"{state.Score} out of 100, made {state.Made} of {grid.Rows * grid.Columns * grid.ShotsEach}"
                 : $"{state.Score} out of {view.Drill.MaxScore}";
     }
 
+    /// <summary>What waiting to switch cost on the racks that were cleared, or null when it cost nothing.</summary>
+    public static string? WaitingCost(IEnumerable<DrillShot> racks)
+    {
+        var cleared = racks.Where(r => r.Made).ToList();
+        var cost = cleared.Sum(r => r.Points ?? 0);
+        return cost == 0 ? null
+            : $"On the {(cleared.Count == 1 ? "rack" : $"{cleared.Count} racks")} you cleared, switching straight away would have been worth {cost} more.";
+    }
+
     /// <summary>"3 missed, 2 out of position", or null when nothing was missed.</summary>
     public static string? Misses(Drill drill, DrillStep step)
     {
+        if (drill.Kind == DrillKind.Switch)
+            return step.LeftCount == 0 ? null : $"switched after {Number((double)step.LeftTotal / step.LeftCount)} balls on average";
         if (step.LeftCount > 0)
             return $"{((double)step.LeftTotal / step.LeftCount).ToString("0.#", CultureInfo.InvariantCulture)} left on average when you missed";
         if (!drill.NeedsPosition || step.Tries == step.Made) return null;

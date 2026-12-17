@@ -26,6 +26,13 @@ public enum DrillKind
 
     /// <summary>Shot from the author's own sheets. Only the total is recorded.</summary>
     Paper = 4,
+
+    /// <summary>
+    /// Racks of fifteen. Any ball is worth 1 until the player switches to
+    /// lowest ball first, and from then on a ball is worth 2. Each
+    /// <see cref="DrillShot"/> is a whole rack.
+    /// </summary>
+    Switch = 5,
 }
 
 /// <summary>What went wrong. Stored by name: append, never rename.</summary>
@@ -53,8 +60,14 @@ public sealed record DrillShot
     /// <summary>Runout ladder: how many balls were left when the run ended, if the player said.</summary>
     public int? BallsLeft { get; init; }
 
-    /// <summary>Shots made in one cell of a grid, or the total of a drill scored on paper.</summary>
+    /// <summary>
+    /// Shots made in one cell of a grid, the total of a drill scored on paper,
+    /// or the balls made in any order in a <see cref="DrillKind.Switch"/> rack.
+    /// </summary>
     public int? Points { get; init; }
+
+    /// <summary>A <see cref="DrillKind.Switch"/> rack: the balls made lowest first, after switching.</summary>
+    public int? InOrder { get; init; }
 
     public DateTime At { get; init; } = DateTime.UtcNow;
 }
@@ -129,6 +142,7 @@ public sealed record Drill
         DrillKind.Runout => Levels.Count,
         DrillKind.Grid => 100,
         DrillKind.Paper => PaperMax,
+        DrillKind.Switch => Shots * 2 * DrillScorer.SwitchBalls,
         _ => Shots,
     };
 }
@@ -258,6 +272,15 @@ public static class DrillCatalog
                 new(15, "All fifteen", "Any order", 0),
                 new(15, "All fifteen", "Lowest ball first", 0),
             ],
+        },
+        new()
+        {
+            // Mike Page's Fargo practice game, as Bob Jewett describes it. Not
+            // called that here, because it reads as a FargoRate rating.
+            Id = "random-rotation", Name = "Random to rotation", Kind = DrillKind.Switch, Shots = 10,
+            Summary = "Run a rack of fifteen in any order, then switch to lowest ball first for double points. When you switch is up to you. Ten racks.",
+            Success = "Call every ball. The rack ends when you miss, foul or clear the table.",
+            IdeaUrl = "https://www.sfbilliards.com/articles/2000.pdf",
         },
         new()
         {

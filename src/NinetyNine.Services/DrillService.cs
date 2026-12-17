@@ -62,7 +62,7 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
 
     public async Task<ServiceResult<DrillView>> RecordAsync(
         Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, int? ballsLeft = null,
-        int? points = null, CancellationToken ct = default)
+        int? points = null, int? inOrder = null, CancellationToken ct = default)
     {
         if (await FindAsync(callerId, sessionId, ct) is not { } view) return NotFound();
         var session = view.Session;
@@ -77,10 +77,18 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
             if (points is not { } cell || cell < 0 || cell > grid.ShotsEach)
                 return Fail("BadPoints", $"Say how many of the {grid.ShotsEach} you made.");
             made = cell == grid.ShotsEach;
+            inOrder = null;
+        }
+        else if (view.Drill.Kind == DrillKind.Switch)
+        {
+            if (points is not { } any || inOrder is not { } ordered || any < 0 || ordered < 0
+                || any + ordered > DrillScorer.SwitchBalls)
+                return Fail("BadPoints", $"The two add up to {DrillScorer.SwitchBalls} balls at most.");
+            made = any + ordered == DrillScorer.SwitchBalls;
         }
         else
         {
-            points = null;
+            points = inOrder = null;
         }
 
         session.Shots.Add(new DrillShot
@@ -89,6 +97,7 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
             Miss = made || !view.Drill.NeedsPosition ? null : miss,
             BallsLeft = ballsLeft,
             Points = points,
+            InOrder = inOrder,
             At = DateTime.UtcNow,
         });
         if (session.Shots.Count >= session.PlannedShots) Complete(session);

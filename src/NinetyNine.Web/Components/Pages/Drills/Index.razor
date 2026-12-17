@@ -20,7 +20,7 @@
                     <li>
                         <a href="/drills/play/@view.Session.DrillSessionId">
                             <span class="nn-drills__name">@DrillText.Name(view.Drill, view.Session.ShotName)</span>
-                            <span class="nn-drills__hint">@(view.Drill.Kind == DrillKind.Runout ? $"Level {view.State.Score}" : $"{view.State.ShotsTaken} of {view.Session.PlannedShots} shots"), @TableSizes.Label(view.Session.Table.Size)</span>
+                            <span class="nn-drills__hint">@DrillText.Progress(view), @TableSizes.Label(view.Session.Table.Size)</span>
                         </a>
                     </li>
                 }

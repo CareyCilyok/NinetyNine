@@ -1,7 +1,29 @@
 # Games, drills and exams for NinetyNine: recommendation
 
-2026-12-15, revised the same day after the owner's answers. Phases 0 and 1 are built; no screen uses
-them yet.
+2026-12-15, revised the same day after the owner's answers. Status updated 2026-12-17.
+
+## Where it stands
+
+**Live:** every game below can be scored, against a friend, a guest or (at 8-, 9- and 10-ball) the
+ghost. So are the shot drills, the runout ladder, the Fargo practice game
+(called "Random to rotation" in the app), the fundamentals exam, the draw and follow grids,
+and break statistics.
+
+**Next, in the suggested order.** None of it is started. Change the order, or strike what you don't want.
+
+| # | What | Why | Size | Waits on |
+| --- | --- | --- | --- | --- |
+| 1 | Players check the rules of each game | Nobody who plays them has checked the scoring yet. American Rotation, straight pool and rotation need it most | S | Your players |
+| 2 | 10-ball by balls | The ghost scored by balls run, with published bands | S | - |
+| 3 | Equal Offense | Open-table patterns. The only norms here that come from recorded scores | S | - |
+| 4 | Run drills: line of balls, rail cuts | Average and median run | S | - |
+| 5 | Shot after the break, in Efren games | The one break fact still missing. Costs a tap a frame | S | Whether you would enter it |
+| 6 | Ratings for the other games | None until there are results to test one with | M | Results |
+| 7 | Three or more on one rack, such as ring 9-ball | The model allows it; no screen does | L | Whether anybody wants it |
+| 8 | Placement challenge, shot by shot | Today only its total is kept | M | Permission from Billiard University |
+
+**Outside this plan:** an email provider, so that players can reset their own passwords
+([backlog](../../plans/v2-roadmap.md#deferred--unscheduled-backlog), TD-3).
 
 | Document | Covers |
 | --- | --- |
@@ -87,23 +109,18 @@ needs a diagram), advanced shots, full Exam II, All in One, Q Skills, Bowlliards
 
 Sizes are relative: S is a few files, M one vertical slice, L several slices.
 
-| Phase | Delivers | Size |
-| --- | --- | --- |
-| 0 | Stored games tolerate unknown fields, so a rollback cannot make them unreadable. One shared table-size list with Pro 8, 12 ft and Other. | S |
-| 1 | `PlaySession`, seats, tables, events, rule sets and the scoring engine. Written-out games for **every** game pass. No screens. | L |
-| 2 | Race screen: 9-ball, 10-ball, 8-ball, against a person or the ghost. History, resume, statistics by size. | L |
-| 3 | Attempts screen and drill catalog: adaptive drills, wagon wheel, grid target. Runout ladder on the race screen. | M |
-| 4 | Count screen: One Pocket, 9-Ball Banks, full-rack banks, American Rotation. | L |
-| 5 | Straight pool (**done**: games, high runs and solo practice) and 61 (**done**). Fargo practice game, 10-ball by balls, Equal Offense and run drills. | M |
-| 6 | Balls made on the break in 99, `RackProjection` fix, ghost racks won, break statistics (**done**, without the shot after the break). | M |
-| 7 | Draw and follow matrix, Exam I as one sitting, placement challenge if its layouts are cleared. | M |
+| Phase | Delivers | Size | Status |
+| --- | --- | --- | --- |
+| 0 | Stored games tolerate unknown fields, so a rollback cannot make them unreadable. One shared table-size list with Pro 8, 12 ft and Other. | S | Done |
+| 1 | `PlaySession`, seats, tables, events, rule sets and the scoring engine, with written-out games for every game. | L | Done |
+| 2 | Race screen: 9-ball, 10-ball, 8-ball, against a person or the ghost. History, resume, statistics by size. | L | Done |
+| 3 | Drill screen and catalog: adaptive drills, wagon wheel, five targets, runout ladder. | M | Done |
+| 4 | Count screen: One Pocket, 9-Ball Banks, full-rack banks, American Rotation. | L | Done |
+| 5 | Straight pool, rotation (61), the Fargo practice game, 10-ball by balls, Equal Offense, run drills. | M | First three done |
+| 6 | Balls made on the break in 99, `RackProjection` fix, racks run out in 99, break statistics. | M | Done, without the shot after the break |
+| 7 | Draw and follow grids, the fundamentals exam in one sitting, the placement challenge. | M | Done, without the placement layouts |
 
-- **Built by 2026-12-15:** phases 0 to 4, and phase 7 without copying layouts: the fundamentals exam
-  and the draw and follow grids are shot in the app, and the rest are kept as totals. The runout ladder's levels are original, so store
-  nothing by Billiard University's level numbers.
-- Phases 3 and 4 can swap. Neither depends on the other.
-- Phase 6 needs only phase 0. Break counts cannot be recovered for past games, so doing it early
-  starts the history sooner.
+- The runout ladder's levels are our own, so nothing is stored by Billiard University's level numbers.
 - No phase rewrites existing data.
 - Each phase that adds stored data also adds mock data, its schema and validation test, account
   deletion and prune support, and a browser smoke check.

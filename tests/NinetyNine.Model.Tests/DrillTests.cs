@@ -196,10 +196,36 @@ public class DrillTests
             drill.Shots.Should().BePositive();
             (drill.Targets.Count == 0 || drill.Shots % drill.Targets.Count == 0).Should().BeTrue(drill.Id);
             DrillScorer.Score(drill, drill.Shots, [.. Enumerable.Repeat(
-                    new DrillShot { Made = true, Points = drill.Grid?.ShotsEach ?? drill.PaperMax }, drill.Shots)])
+                    new DrillShot { Made = true, Points = drill.Grid?.ShotsEach ?? drill.PaperMax, InOrder = DrillScorer.SwitchBalls }, drill.Shots)])
                 .Score.Should().Be(drill.MaxScore, drill.Id);
             (drill.IsOwnShot || drill.LayoutUrl is not null || drill.IdeaUrl is not null).Should().BeTrue("the source is linked, not copied");
             $"{drill.Name} {drill.Summary}".Should().NotContain("BU ");
         }
+    }
+
+    // ── Random to rotation ───────────────────────────────────────────────────
+
+    private static DrillShot Rack(int any, int ordered) =>
+        new() { Points = any, InOrder = ordered, Made = any + ordered == DrillScorer.SwitchBalls };
+
+    [Fact]
+    public void RandomToRotation_PaysDouble_OnceYouSwitch()
+    {
+        var drill = DrillCatalog.Find("random-rotation")!;
+        drill.MaxScore.Should().Be(300);
+
+        var state = DrillScorer.Score(drill, 10, [Rack(5, 10), Rack(3, 4), Rack(7, 0), Rack(0, 15), Rack(0, 0)]);
+        state.Score.Should().Be(25 + 11 + 7 + 30);
+        state.Made.Should().Be(2, "two racks were cleared");
+        state.ShotsLeft.Should().Be(5);
+        state.IsOver.Should().BeFalse();
+
+        state.Steps[0].Should().Be(new DrillStep("Racks cleared", 5, 2, 3, 0));
+        (state.Steps[1].Tries, state.Steps[1].Made).Should().Be((10 + 12 + 15, 10 + 4 + 15),
+            "a rack that never got to the switch says nothing about running in order");
+        (state.Steps[1].LeftTotal, state.Steps[1].LeftCount).Should().Be((8, 3));
+
+        DrillScorer.Score(drill, 10, [.. Enumerable.Repeat(Rack(0, 15), 10)])
+            .Should().Match<DrillState>(s => s.Score == 300 && s.IsOver);
     }
 }

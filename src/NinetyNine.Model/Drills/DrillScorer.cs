@@ -1,8 +1,11 @@
 namespace NinetyNine.Model;
 
 /// <summary>Results at one position or level of a ladder, or at one target.</summary>
-/// <param name="LeftTotal">Runout ladder: balls left over all the misses that said.</param>
-/// <param name="LeftCount">How many misses said.</param>
+/// <param name="LeftTotal">
+/// Runout ladder: balls left over all the misses that said. Random to
+/// rotation: balls made before switching.
+/// </param>
+/// <param name="LeftCount">How many misses said, or how many racks got as far as the switch.</param>
 public sealed record DrillStep(
     string Label, int Tries, int Made, int MissedPot, int MissedPosition, int LeftTotal = 0, int LeftCount = 0);
 
@@ -22,6 +25,9 @@ public sealed record DrillState(
 /// <summary>Works out a drill from its shots.</summary>
 public static class DrillScorer
 {
+    /// <summary>Balls in a rack that starts in any order and ends lowest first.</summary>
+    public const int SwitchBalls = 15;
+
     public const int LadderPositions = 7;
     public const int LadderStart = 4;
     public const int LadderCap = 10;
@@ -42,6 +48,7 @@ public static class DrillScorer
         if (drill.Kind == DrillKind.Runout) return Runout(drill, plannedShots, shots, startLevel);
         if (drill.Grid is { } grid) return Grid(grid, shots);
         if (drill.Kind == DrillKind.Paper) return Paper(shots);
+        if (drill.Kind == DrillKind.Switch) return Switch(plannedShots, shots);
 
         var labels = drill.Kind == DrillKind.Ladder
             ? [.. Enumerable.Range(1, LadderPositions).Select(n => $"Position {n}")]
@@ -103,6 +110,28 @@ public static class DrillScorer
         var total = entries.Count == 0 ? 0 : entries[0].Points ?? 0;
         return new DrillState(entries.Count, entries.Count == 0 ? 1 : 0, total, 0, [], total, total,
             IsOver: entries.Count > 0, IsSettled: false);
+    }
+
+    /// <summary>The points in one rack: 1 for each ball in any order and 2 for each in order.</summary>
+    public static int SwitchPoints(DrillShot rack) => (rack.Points ?? 0) + 2 * (rack.InOrder ?? 0);
+
+    private static DrillState Switch(int plannedRacks, IReadOnlyList<DrillShot> racks)
+    {
+        // A rack with nothing made in order was most likely missed before the
+        // switch, so it says nothing about running them in order.
+        var switched = racks.Where(r => r.InOrder > 0).ToList();
+        var left = switched.Sum(r => SwitchBalls - (r.Points ?? 0));
+        var inOrder = switched.Sum(r => r.InOrder!.Value);
+        var cleared = racks.Count(r => r.Made);
+        var score = racks.Sum(SwitchPoints);
+        var remaining = Math.Max(0, plannedRacks - racks.Count);
+        return new DrillState(racks.Count, remaining, cleared, 0,
+            [
+                new DrillStep("Racks cleared", racks.Count, cleared, racks.Count - cleared, 0),
+                new DrillStep("Balls in order", left, inOrder, left - inOrder, 0,
+                    switched.Sum(r => r.Points ?? 0), switched.Count),
+            ],
+            score, score, IsOver: remaining == 0, IsSettled: false);
     }
 
     private static DrillState Runout(Drill drill, int plannedRacks, IReadOnlyList<DrillShot> racks, int startLevel)

@@ -83,7 +83,7 @@ public interface IDrillService
     /// </summary>
     Task<ServiceResult<DrillView>> RecordAsync(
         Guid callerId, Guid sessionId, long version, bool made, DrillMiss? miss = null, int? ballsLeft = null,
-        int? points = null, CancellationToken ct = default);
+        int? points = null, int? inOrder = null, CancellationToken ct = default);
 
     /// <summary>Takes back the last shot, reopening a finished session.</summary>
     Task<ServiceResult<DrillView>> UndoAsync(Guid callerId, Guid sessionId, long version, CancellationToken ct = default);

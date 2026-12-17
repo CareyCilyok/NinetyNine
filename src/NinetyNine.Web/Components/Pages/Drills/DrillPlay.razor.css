@@ -105,3 +105,8 @@
     font-family: var(--nn-font-mono);
     font-size: 1.5rem;
 }
+
+.nn-shoot__racks {
+    margin: 0;
+    text-align: left;
+}

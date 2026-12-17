@@ -69,7 +69,7 @@
                             <a class="nn-start__resume" href="/drills/play/@drill.Session.DrillSessionId">
                                 <span class="nn-start__resume-main">@DrillText.Name(drill.Drill, drill.Session.ShotName)</span>
                                 <span class="nn-start__resume-meta">
-                                    @(drill.Drill.Kind == DrillKind.Runout ? $"Level {drill.State.Score}" : $"{drill.State.ShotsTaken} of {drill.Session.PlannedShots} shots") &middot; @TableSizes.Label(drill.Session.Table.Size)
+                                    @DrillText.Progress(drill) &middot; @TableSizes.Label(drill.Session.Table.Size)
                                 </span>
                             </a>
                         </li>

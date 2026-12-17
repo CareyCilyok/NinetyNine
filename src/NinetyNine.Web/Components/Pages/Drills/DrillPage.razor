@@ -43,6 +43,13 @@
                             run about one rack in three, so it&rsquo;s a place to practice, not a rating.
                         </text>
                     }
+                    else if (_drill.Kind == DrillKind.Switch)
+                    {
+                        <text>
+                            A point for each ball in any order and two for each in order: up to 30 a rack and @_drill.MaxScore in all.
+                            Twenty players who tried it in an early online event averaged 100 the first time.
+                        </text>
+                    }
                     else if (_drill.Grid is { } grid)
                     {
                         <text>@(grid.Rows * grid.Columns * grid.ShotsEach) shots, scored out of 100.</text>
@@ -101,6 +108,32 @@
                     <dd>
                         The idea is <a href="@_drill.IdeaUrl" target="_blank" rel="noopener noreferrer">Billiard University&rsquo;s</a>.
                         The levels are our own, so don&rsquo;t compare them with theirs.
+                    </dd>
+                </div>
+            }
+            @if (_drill.Kind == DrillKind.Switch)
+            {
+                <div>
+                    <dt>Rules</dt>
+                    <dd>
+                        <ul>
+                            <li>Rack all fifteen any way you like and break hard. A scratch costs nothing, and any balls you make go back up.</li>
+                            <li>Take ball in hand and shoot any ball, calling each one.</li>
+                            <li>Whenever you like, switch to lowest ball first. There&rsquo;s no going back in that rack.</li>
+                            <li>Other balls that drop on a good shot count too, at whatever a ball is worth by then.</li>
+                        </ul>
+                    </dd>
+                </div>
+                <div>
+                    <dt>When to switch</dt>
+                    <dd>Early pays more and is harder. Break up the clusters first, and switch when you can see the rest going in order.</dd>
+                </div>
+                <div>
+                    <dt>Where it&rsquo;s from</dt>
+                    <dd>
+                        Mike Page&rsquo;s Fargo practice game, from
+                        <a href="@_drill.IdeaUrl" target="_blank" rel="noopener noreferrer">Bob Jewett&rsquo;s Billiards Digest columns</a>.
+                        Your score here has nothing to do with a FargoRate rating.
                     </dd>
                 </div>
             }
