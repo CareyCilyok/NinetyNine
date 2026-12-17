@@ -8,7 +8,7 @@
                      what is waiting for them
       - Signed out → what the app is, and how to get in
 
-    The owner's note and the rules are for both. Not decorated with
+    The link to the owner's note is for both. Not decorated with
     [Authorize]: this is the public front door.
 *@
 
@@ -57,8 +57,8 @@
         </NotAuthorized>
     </AuthorizeView>
 
-    @* Who made this, and what to expect. Shown to everyone. *@
-    <HomeDisclaimer />
+    @* Who made this, and what to expect. For everyone. *@
+    <p class="nn-home__note"><a href="note">A note about this app</a></p>
 
     <AuthorizeView>
         <NotAuthorized>
@@ -103,32 +103,6 @@
             </section>
         </NotAuthorized>
     </AuthorizeView>
-
-    @* Rules: collapsed, so they stay out of the way until wanted. *@
-    <section class="nn-home__section nn-home__section--narrow" aria-labelledby="nn-home-rules-title">
-        <details class="nn-home__rules">
-            <summary class="nn-home__rules-summary">
-                <span class="nn-home__rules-summary-text">
-                    <img class="nn-icon" src="icons/phosphor/regular/crosshair.svg" alt="" role="presentation" />
-                    <span id="nn-home-rules-title">How NinetyNine scoring works</span>
-                </span>
-                <span class="nn-home__rules-caret" aria-hidden="true">
-                    <img src="icons/phosphor/regular/caret-down.svg" alt="" />
-                </span>
-            </summary>
-            <ul class="nn-home__rules-list">
-                <li>9 frames per game, maximum 11 points per frame, 99 points for a perfect game.</li>
-                <li>Break bonus: +1 if you legally pocket at least one ball on the break.</li>
-                <li>Ball count: 1 point per ball pocketed; the 9-ball counts as 2.</li>
-                <li>After the break, hit the lowest-numbered ball first. Any ball that drops on a legal shot counts.</li>
-                <li>A foul ends the frame &mdash; scratching on the break is the one exception.</li>
-                <li>A perfect frame is 11 points; string nine of them together for a perfect 99.</li>
-            </ul>
-            <p class="nn-home__rules-foot">
-                <a href="about">Full rules</a> &middot; <a href="credits">Sources and credits</a>
-            </p>
-        </details>
-    </section>
 
     <p class="nn-home__signoff">
         Built for the love of the game.

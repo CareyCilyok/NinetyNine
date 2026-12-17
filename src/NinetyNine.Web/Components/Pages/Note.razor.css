@@ -8,7 +8,7 @@
     border-radius: var(--nn-radius-lg);
 }
 
-.nn-disclaimer h2 {
+.nn-disclaimer h1 {
     margin: 0 0 var(--nn-space-3);
     font-size: 1.25rem;
     font-weight: 700;

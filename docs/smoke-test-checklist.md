@@ -52,7 +52,7 @@ Result: __________  (PASS / FAIL / BLOCKED)
 - [ ] Verify: a "Create account" button is present and links to `/register`.
 - [ ] Verify: the authenticated quick-links grid ("Jump back in") is NOT visible.
 - [ ] Verify: the feature highlights section ("Built for the table") renders with three feature articles.
-- [ ] Verify: the "How NinetyNine scoring works" collapsible `<details>` is present and collapsed by default.
+- [ ] Verify: "A note about this app" opens `/note`, and the scoring rules are not on the home page.
 - [ ] Click the collapsible summary — verify the rules list expands.
 - [ ] Verify: no JavaScript errors appear in the DevTools console.
 - [ ] Verify: no 4xx or 5xx responses appear in the Network tab for static assets (CSS, JS, images, icons).
