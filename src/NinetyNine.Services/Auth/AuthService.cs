@@ -41,6 +41,10 @@ public sealed partial class AuthService : IAuthService
     /// <summary>How long to wait before emailing the same account another link.</summary>
     private static readonly TimeSpan ResendAfter = TimeSpan.FromMinutes(1);
 
+    /// <summary>While this much of a link's life is left, asking again sends the same link.</summary>
+    private static readonly TimeSpan ResetLinkKept = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan VerificationLinkKept = TimeSpan.FromHours(21);
+
     // Pre-computed dummy hash used to keep timing constant when email is not found.
     // This is a valid PBKDF2 hash of the string "DUMMY_CONSTANT_PASSWORD_FOR_TIMING" —
     // computing a verify against it takes the same time as a real failed verification.
@@ -321,11 +325,13 @@ public sealed partial class AuthService : IAuthService
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         if (JustSent(player.EmailVerificationTokenExpiresAt, VerificationTokenExpiry, now)) return AuthResult.Ok();
-        var newToken = TokenGenerator.Generate();
-        player.EmailVerificationToken = newToken;
-        player.EmailVerificationTokenExpiresAt = now.Add(VerificationTokenExpiry);
-
-        await _playerRepository.UpdateAsync(player, ct);
+        if (!StillGood(player.EmailVerificationToken, player.EmailVerificationTokenExpiresAt, VerificationLinkKept, now))
+        {
+            player.EmailVerificationToken = TokenGenerator.Generate();
+            player.EmailVerificationTokenExpiresAt = now.Add(VerificationTokenExpiry);
+            await _playerRepository.UpdateAsync(player, ct);
+        }
+        var newToken = player.EmailVerificationToken!;
 
         var verifyUrl = $"{LinkBase(verifyUrlBase)}/verify-email?token={Uri.EscapeDataString(newToken)}";
         // Failure is logged by TrySendEmailAsync; the caller still gets Ok so the
@@ -358,15 +364,13 @@ public sealed partial class AuthService : IAuthService
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         if (JustSent(player.PasswordResetTokenExpiresAt, PasswordResetTokenExpiry, now)) return AuthResult.Ok();
 
-        // A link that still works is sent again. A new one would cancel it, and
-        // then anybody could keep a player's link from ever working by asking.
-        var resetToken = player.PasswordResetToken is { Length: > 0 } current && player.PasswordResetTokenExpiresAt > now
-            ? current
-            : TokenGenerator.Generate();
-        player.PasswordResetToken = resetToken;
-        player.PasswordResetTokenExpiresAt = now.Add(PasswordResetTokenExpiry);
-
-        await _playerRepository.UpdateAsync(player, ct);
+        if (!StillGood(player.PasswordResetToken, player.PasswordResetTokenExpiresAt, ResetLinkKept, now))
+        {
+            player.PasswordResetToken = TokenGenerator.Generate();
+            player.PasswordResetTokenExpiresAt = now.Add(PasswordResetTokenExpiry);
+            await _playerRepository.UpdateAsync(player, ct);
+        }
+        var resetToken = player.PasswordResetToken!;
 
         var resetUrl = $"{LinkBase(resetUrlBase)}/reset-password?token={Uri.EscapeDataString(resetToken)}";
         // As with resend: a delivery failure is logged, and the caller still gets
@@ -524,6 +528,14 @@ public sealed partial class AuthService : IAuthService
     /// </summary>
     private static bool JustSent(DateTime? expiresAt, TimeSpan lasts, DateTime now) =>
         expiresAt is { } at && at - lasts > now - ResendAfter;
+
+    /// <summary>
+    /// Whether to send the link there is and not make another. A new one would
+    /// cancel it, and then anybody could keep a player's link from ever working
+    /// by asking again and again. It still runs out when it always would have.
+    /// </summary>
+    private static bool StillGood(string? token, DateTime? expiresAt, TimeSpan keep, DateTime now) =>
+        token is { Length: > 0 } && expiresAt is { } at && at - now > keep;
 
     private async Task<bool> TrySendEmailAsync(Func<Task> send, string purpose, Guid playerId)
     {

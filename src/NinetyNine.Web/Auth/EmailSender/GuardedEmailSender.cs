@@ -26,8 +26,13 @@ internal sealed class GuardedEmailSender(
     internal const double VerificationShare = 0.8;
     internal const double RepeatShare = 0.9;
 
-    /// <summary>The most links one address is sent in a day, so that nobody's inbox can be filled from here.</summary>
-    internal const int LinksPerAddress = 5;
+    /// <summary>
+    /// How often the same link is sent. There is no limit on new links: those
+    /// come only as fast as old ones run out, and a limit a stranger can use up
+    /// would lock the player out of their own account. After this many, a link
+    /// that works is already in the inbox.
+    /// </summary>
+    internal const int TimesPerLink = 2;
 
     // Reserved by RFC 2606 and RFC 6762: nobody can ever receive mail there. The
     // seeded accounts have such addresses.
@@ -37,18 +42,18 @@ internal sealed class GuardedEmailSender(
     private readonly Lock _lock = new();
     private DateOnly _day;
     private int _sent;
-    private readonly Dictionary<string, int> _links = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Link, int Times)> _links = new(StringComparer.OrdinalIgnoreCase);
 
     public Task SendVerificationAsync(string toEmail, string displayName, string verifyUrl, CancellationToken ct) =>
-        SendAsync("verification", toEmail, VerificationShare, isLink: true, () => inner.SendVerificationAsync(toEmail, displayName, verifyUrl, ct));
+        SendAsync("verification", toEmail, VerificationShare, verifyUrl, () => inner.SendVerificationAsync(toEmail, displayName, verifyUrl, ct));
 
     public Task SendPasswordResetAsync(string toEmail, string displayName, string resetUrl, CancellationToken ct) =>
-        SendAsync("password reset", toEmail, 1, isLink: true, () => inner.SendPasswordResetAsync(toEmail, displayName, resetUrl, ct));
+        SendAsync("password reset", toEmail, 1, resetUrl, () => inner.SendPasswordResetAsync(toEmail, displayName, resetUrl, ct));
 
     public Task SendNoticeAsync(string toEmail, string displayName, string subject, string text, string? linkUrl, string? linkLabel, CancellationToken ct) =>
-        SendAsync("notice", toEmail, NoticeShare, isLink: false, () => inner.SendNoticeAsync(toEmail, displayName, subject, text, linkUrl, linkLabel, ct));
+        SendAsync("notice", toEmail, NoticeShare, link: null, () => inner.SendNoticeAsync(toEmail, displayName, subject, text, linkUrl, linkLabel, ct));
 
-    private Task SendAsync(string kind, string toEmail, double share, bool isLink, Func<Task> send)
+    private Task SendAsync(string kind, string toEmail, double share, string? link, Func<Task> send)
     {
         if (!CanReceive(toEmail))
         {
@@ -66,18 +71,19 @@ internal sealed class GuardedEmailSender(
                 _links.Clear();
             }
 
-            if (isLink)
+            var times = 0;
+            if (link is not null && _links.TryGetValue(toEmail, out var last))
             {
-                var had = _links.GetValueOrDefault(toEmail);
-                if (had >= LinksPerAddress)
-                    throw new InvalidOperationException($"One address has had its {LinksPerAddress} links for the day.");
-                if (had > 0) share = Math.Min(share, RepeatShare);
+                times = last.Link == link ? last.Times : 0;
+                if (times >= TimesPerLink)
+                    throw new InvalidOperationException($"The same {kind} link has been sent {times} times already.");
+                share = Math.Min(share, RepeatShare);
             }
 
             if (_sent >= maxPerDay * share)
                 throw new InvalidOperationException($"The day's limit for {kind} email has been reached ({_sent} of {maxPerDay} sent).");
             _sent++;
-            if (isLink) _links[toEmail] = _links.GetValueOrDefault(toEmail) + 1;
+            if (link is not null) _links[toEmail] = (link, times + 1);
         }
 
         return send();

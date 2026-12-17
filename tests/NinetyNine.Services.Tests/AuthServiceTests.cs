@@ -636,7 +636,7 @@ public class AuthServiceTests(MongoFixture fixture)
     // ── Resend verification ────────────────────────────────────────────────────
 
     [Fact]
-    public async Task ResendVerification_UnverifiedAccount_SendsNewTokenAndEmail()
+    public async Task ResendVerification_SendsTheSameLink_UntilItHasAgedAFewHours()
     {
         var (svc, repo, emailSender) = CreateSut();
         var email = UniqueEmail("resend");
@@ -648,6 +648,12 @@ public class AuthServiceTests(MongoFixture fixture)
         await svc.ResendVerificationAsync(email, VerifyBase);
         emailSender.SentEmails.Should().BeEmpty("the first one is still on its way");
         regResult.Value.EmailVerificationTokenExpiresAt -= TimeSpan.FromMinutes(2);
+        await repo.UpdateAsync(regResult.Value);
+
+        await svc.ResendVerificationAsync(email, VerifyBase);
+        emailSender.SentEmails.Should().ContainSingle().Which.Url.Should().EndWith(Uri.EscapeDataString(oldToken));
+        emailSender.Clear();
+        regResult.Value.EmailVerificationTokenExpiresAt -= TimeSpan.FromHours(4);
         await repo.UpdateAsync(regResult.Value);
 
         var result = await svc.ResendVerificationAsync(email, VerifyBase);
@@ -750,11 +756,13 @@ public class AuthServiceTests(MongoFixture fixture)
 
         await svc.ForgotPasswordAsync(email, ResetBase);
         emailSender.SentEmails.Should().ContainSingle().Which.Url.Should().EndWith("token=still-good");
+        (await repo.GetByIdAsync(player.PlayerId))!.PasswordResetTokenExpiresAt.Should().BeBefore(
+            DateTime.UtcNow.AddMinutes(31), "asking again must not keep a link alive");
 
-        player.PasswordResetTokenExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        player.PasswordResetTokenExpiresAt = DateTime.UtcNow.AddMinutes(10);
         await repo.UpdateAsync(player);
         await svc.ForgotPasswordAsync(email, ResetBase);
-        emailSender.SentEmails[^1].Url.Should().NotEndWith("token=still-good", "that one has run out");
+        emailSender.SentEmails[^1].Url.Should().NotEndWith("token=still-good", "that one has too little time left");
     }
 
     [Fact]

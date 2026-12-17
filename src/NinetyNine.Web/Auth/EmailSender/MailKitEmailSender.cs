@@ -171,7 +171,7 @@ public sealed class MailKitEmailSender : IEmailSender
                       <tr>
                         <td style="color:#c0c0c0;font-size:15px;line-height:1.6;padding-bottom:24px;">
                           We received a request to reset the password for your NinetyNine account.
-                          Click the button below to choose a new password. This link expires in 1 hour.
+                          Click the button below to choose a new password. This link expires within the hour.
                         </td>
                       </tr>
                       <tr>
@@ -192,7 +192,7 @@ public sealed class MailKitEmailSender : IEmailSender
                       </tr>
                       <tr>
                         <td style="color:#707070;font-size:12px;border-top:1px solid #2a2a4a;padding-top:16px;">
-                          Link expires in 1 hour. If you didn't request this, ignore this email.
+                          If you didn't request this, ignore this email.
                           Your password will not be changed.
                         </td>
                       </tr>
@@ -207,7 +207,7 @@ public sealed class MailKitEmailSender : IEmailSender
         await SendAsync(toEmail, displayName, subject, body, $"""
             Hi {displayName},
 
-            We received a request to reset the password for your NinetyNine account. This link expires in 1 hour.
+            We received a request to reset the password for your NinetyNine account. This link expires within the hour.
 
             {resetUrl}
 

@@ -43,16 +43,16 @@ public class GuardedEmailSenderTests
     }
 
     [Fact]
-    public async Task OneAddress_CannotUseUpTheDay_OrBeFlooded()
+    public async Task TheSameLink_IsSentTwice_ButANewOneAlwaysGetsThrough()
     {
         var sender = Sender(maxPerDay: 100);
-        for (var i = 0; i < GuardedEmailSender.LinksPerAddress; i++) await Reset(sender);
-        await sender.Invoking(s => Reset(s, "ANN@mail.com")).Should().ThrowAsync<InvalidOperationException>("five links is plenty");
-        await Reset(sender, "bob@mail.com");
-        await Notice(sender); // other mail still reaches her
+        Task Link(string url) => sender.SendPasswordResetAsync("ann@mail.com", "Ann", url, default);
 
-        _clock.Now = _clock.Now.AddHours(2);
-        await Reset(sender);
+        await Link("one");
+        await Link("one");
+        await sender.Invoking(_ => Link("one")).Should().ThrowAsync<InvalidOperationException>("it is in her inbox already");
+        for (var i = 0; i < 20; i++) await Link($"new {i}");
+        await Notice(sender);
     }
 
     [Fact]
