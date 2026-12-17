@@ -18,7 +18,9 @@ public class FormBindingTests
     public static TheoryData<string> FilesWithSeveralForms =>
     [
         .. Directory.GetFiles(ComponentsRoot(), "*.razor", SearchOption.AllDirectories)
-            .Where(f => Regex.Count(File.ReadAllText(f), @"^\s*\[SupplyParameterFromForm", RegexOptions.Multiline) > 1)
+            .Where(f => Regex.Count(File.ReadAllText(f), @"^\s*\[SupplyParameterFromForm", RegexOptions.Multiline)
+                // A shared component sits on a page with other forms, so one is enough.
+                > (f.Contains($"{Path.DirectorySeparatorChar}Shared{Path.DirectorySeparatorChar}") ? 0 : 1))
             .Select(f => Path.GetRelativePath(ComponentsRoot(), f)),
     ];
 

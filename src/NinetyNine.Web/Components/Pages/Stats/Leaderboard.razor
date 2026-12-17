@@ -267,7 +267,9 @@
             return await StatisticsService.GetLeaderboardForFriendsAsync(
                 _viewerId.Value, limit: 20, efrenOnly: efrenOnly);
 
-        if (Guid.TryParse(filter, out var communityId))
+        // A private community's results are for its members, like the rest of it.
+        if (Guid.TryParse(filter, out var communityId)
+            && await CommunityService.GetForViewerAsync(communityId, _viewerId) is not null)
             return await StatisticsService.GetLeaderboardForCommunityAsync(
                 communityId, limit: 20, efrenOnly: efrenOnly);
 

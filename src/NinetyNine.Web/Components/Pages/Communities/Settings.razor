@@ -1,0 +1,119 @@
+@page "/communities/{CommunityId:guid}/settings"
+@attribute [Authorize]
+@inject ICommunityService CommunityService
+@inject IHttpContextAccessor HttpContextAccessor
+@inject NavigationManager Navigation
+
+@* The owner's page for a community. Anybody else gets the same answer as for
+   a community that does not exist. *@
+<PageTitle>Community settings &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-community-settings">
+    @if (_community is null)
+    {
+        <h1>Community not found</h1>
+        <p>It doesn&rsquo;t exist, or it isn&rsquo;t yours to change.</p>
+        <a href="/communities" class="btn btn-primary">Back to communities</a>
+    }
+    else
+    {
+        <h1>@_community.Name</h1>
+
+        @if (_error is not null)
+        {
+            <div class="alert alert-danger" role="alert">@_error</div>
+        }
+
+        <EditForm Model="_edit" FormName="edit-community" OnValidSubmit="SaveAsync" class="nn-community-settings__form">
+            <label class="form-label" for="community-name">Name</label>
+            <InputText id="community-name" class="form-control" maxlength="40" required @bind-Value="_edit.Name" />
+
+            <label class="form-label" for="community-description">Description</label>
+            <InputTextArea id="community-description" class="form-control" rows="3" maxlength="500" @bind-Value="_edit.Description" />
+
+            <label class="form-label" for="community-visibility">Who can find it</label>
+            <InputSelect id="community-visibility" class="form-select" @bind-Value="_edit.Visibility">
+                <option value="@CommunityVisibility.Public">Public: anyone can find it and join</option>
+                <option value="@CommunityVisibility.Private">Private: hidden, by invitation only</option>
+            </InputSelect>
+
+            <div class="nn-community-settings__actions">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a href="/communities/@CommunityId" class="btn btn-ghost">Cancel</a>
+            </div>
+        </EditForm>
+
+        <section class="nn-community-settings__delete" aria-labelledby="delete-title">
+            <h2 id="delete-title">Delete this community</h2>
+            <p>
+                Its members and messages go with it, and this can&rsquo;t be undone. Nobody&rsquo;s games are touched.
+            </p>
+            <EditForm Model="_delete" FormName="delete-community" OnValidSubmit="DeleteAsync" class="nn-community-settings__form">
+                <label class="form-label" for="delete-name">Type <strong>@_community.Name</strong> to confirm</label>
+                <InputText id="delete-name" class="form-control" autocomplete="off" @bind-Value="_delete.Name" />
+                <div class="nn-community-settings__actions">
+                    <button type="submit" class="btn btn-danger">Delete community</button>
+                </div>
+            </EditForm>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid CommunityId { get; set; }
+
+    // A post fills in only its own form; the framework sets the others to null.
+    [SupplyParameterFromForm(FormName = "edit-community")]
+    private EditModel _edit { get; set => field = value ?? new(); } = new();
+    [SupplyParameterFromForm(FormName = "delete-community")]
+    private DeleteModel _delete { get; set => field = value ?? new(); } = new();
+
+    private Community? _community;
+    private Guid _viewerId;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Guid.TryParse(HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value, out _viewerId)) return;
+        if (await CommunityService.GetForViewerAsync(CommunityId, _viewerId) is not { } community
+            || community.OwnerPlayerId != _viewerId) return;
+
+        _community = community;
+        // What was typed wins over what is stored, when there is any.
+        if (_edit.Name is null)
+            _edit = new EditModel
+            {
+                Name = community.Name, Description = community.Description, Visibility = community.Visibility,
+            };
+    }
+
+    private async Task SaveAsync()
+    {
+        var result = await CommunityService.UpdateAsync(CommunityId, _viewerId, new CommunityUpdate(
+            Name: _edit.Name ?? "", Description: _edit.Description ?? "", Visibility: _edit.Visibility));
+        if (result.Success) Navigation.NavigateTo($"/communities/{CommunityId}?flash=saved");
+        else _error = result.ErrorMessage;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!string.Equals(_delete.Name?.Trim(), _community?.Name, StringComparison.Ordinal))
+        {
+            _error = "That isn't the community's name, so nothing was deleted.";
+            return;
+        }
+
+        var result = await CommunityService.DeleteAsync(CommunityId, _viewerId);
+        if (result.Success) Navigation.NavigateTo("/communities?flash=deleted");
+        else _error = result.ErrorMessage;
+    }
+
+    private sealed class EditModel
+    {
+        public string? Name { get; set; }
+        public string? Description { get; set; }
+        public CommunityVisibility Visibility { get; set; }
+    }
+
+    private sealed class DeleteModel { public string? Name { get; set; } }
+}

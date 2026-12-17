@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NinetyNine.Model;
+using NinetyNine.Repository;
 using NinetyNine.Repository.Repositories;
 using NinetyNine.Repository.Storage;
 
@@ -27,9 +28,9 @@ public class PlayerServiceProfileForViewerTests(MongoFixture fixture)
              IFriendshipRepository Friendships,
              ICommunityMemberRepository Members,
              ICommunityRepository Communities)
-        CreateService()
+        CreateService(INinetyNineDbContext? shared = null)
     {
-        var ctx = fixture.CreateDbContext();
+        var ctx = shared ?? fixture.CreateDbContext();
         var players = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
         var avatarStore = new GridFsAvatarStore(ctx, NullLogger<GridFsAvatarStore>.Instance);
         var avatarSvc = new AvatarService(avatarStore, NullLogger<AvatarService>.Instance);
@@ -97,14 +98,13 @@ public class PlayerServiceProfileForViewerTests(MongoFixture fixture)
 
     /// <summary>
     /// Creates a community and adds both players as approved members
-    /// so they satisfy the shared-community check. The community's
-    /// visibility is irrelevant to the audience matrix — both public
-    /// and private communities count.
+    /// so they satisfy the shared-community check. Only a
+    /// private community counts: anyone can join a public one.
     /// </summary>
     private static async Task MakeCoMembersAsync(
         ICommunityRepository communityRepo,
         ICommunityMemberRepository memberRepo,
-        Guid a, Guid b)
+        Guid a, Guid b, CommunityVisibility visibility = CommunityVisibility.Private)
     {
         var community = new Community
         {
@@ -113,7 +113,7 @@ public class PlayerServiceProfileForViewerTests(MongoFixture fixture)
             Slug = "shared-" + Guid.NewGuid().ToString("N")[..8],
             OwnerPlayerId = a,
             CreatedByPlayerId = a,
-            Visibility = CommunityVisibility.Public,
+            Visibility = visibility,
             SchemaVersion = 2,
         };
         await communityRepo.CreateAsync(community);
@@ -391,7 +391,7 @@ public class PlayerServiceProfileForViewerTests(MongoFixture fixture)
             Slug = "solo-" + Guid.NewGuid().ToString("N")[..8],
             OwnerPlayerId = target.PlayerId,
             CreatedByPlayerId = target.PlayerId,
-            Visibility = CommunityVisibility.Public,
+            Visibility = CommunityVisibility.Private,
             SchemaVersion = 2,
         };
         await communities.CreateAsync(c);
@@ -409,5 +409,39 @@ public class PlayerServiceProfileForViewerTests(MongoFixture fixture)
         profile.Should().NotBeNull();
         profile!.Relationship.Should().Be(ViewerRelationship.Public);
         profile.PhoneNumber.Should().BeNull("viewer is not in the community");
+    }
+
+    [Fact]
+    public async Task APublicCommunity_DoesNotCount_BecauseAnyoneCanJoinIt()
+    {
+        var (svc, players, _, members, communities) = CreateService();
+        var target = await CreatePlayer(players, phoneAudience: Audience.Communities);
+        var viewer = await CreatePlayer(players);
+        await MakeCoMembersAsync(communities, members, viewer.PlayerId, target.PlayerId, CommunityVisibility.Public);
+
+        var profile = await svc.GetProfileForViewerAsync(target.PlayerId, viewer.PlayerId);
+
+        profile!.Relationship.Should().Be(ViewerRelationship.Public);
+        profile.PhoneNumber.Should().BeNull();
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ABlock_UndoesASharedCommunity_WhoeverMadeIt(bool byTarget)
+    {
+        var ctx = fixture.CreateDbContext();
+        var (svc, players, _, members, communities) = CreateService(ctx);
+        var target = await CreatePlayer(players, phoneAudience: Audience.Communities);
+        var viewer = await CreatePlayer(players);
+        await MakeCoMembersAsync(communities, members, viewer.PlayerId, target.PlayerId);
+        await ctx.PlayerBlocks.InsertOneAsync(new PlayerBlock
+        {
+            BlockerPlayerId = byTarget ? target.PlayerId : viewer.PlayerId,
+            BlockedPlayerId = byTarget ? viewer.PlayerId : target.PlayerId,
+        });
+
+        var profile = await svc.GetProfileForViewerAsync(target.PlayerId, viewer.PlayerId);
+
+        profile!.Relationship.Should().Be(ViewerRelationship.Public);
+        profile.PhoneNumber.Should().BeNull();
     }
 }

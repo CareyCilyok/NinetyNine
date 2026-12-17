@@ -23,12 +23,11 @@ public interface ICommunityRepository
     Task<IReadOnlyList<Community>> ListByOwnerPlayerAsync(Guid ownerPlayerId, CancellationToken ct = default);
 
     /// <summary>
-    /// Case-insensitive prefix search over public communities only.
-    /// Private communities are never returned from this method — they are
-    /// fully hidden from non-members per the locked fork selection.
+    /// Public communities in name order, or those with this anywhere in their
+    /// name. Never returns a private one.
     /// </summary>
     Task<IReadOnlyList<Community>> SearchPublicByNameAsync(
-        string namePrefix,
+        string? name,
         int limit = 20,
         CancellationToken ct = default);
 

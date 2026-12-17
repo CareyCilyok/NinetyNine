@@ -203,6 +203,12 @@ public sealed partial class PlayerService(
 
         if (vid == targetId) return ViewerRelationship.Self;
 
+        // A block undoes anything the two have in common, whoever made it.
+        if (await db.PlayerBlocks.Find(b =>
+                (b.BlockerPlayerId == vid && b.BlockedPlayerId == targetId)
+                || (b.BlockerPlayerId == targetId && b.BlockedPlayerId == vid)).AnyAsync(ct))
+            return ViewerRelationship.Public;
+
         var friendship = await friendshipRepository.GetByPairAsync(vid, targetId, ct);
         if (friendship is not null) return ViewerRelationship.Friend;
 
@@ -214,7 +220,8 @@ public sealed partial class PlayerService(
 
     /// <summary>
     /// Returns true when the viewer and target are co-members of at
-    /// least one community. Uses two single-filter lookups against the
+    /// least one private community. A public one does not count: any stranger
+    /// can join it with one click. Uses two single-filter lookups against the
     /// <c>ux_community_members_player_community</c> index (one per
     /// player) and intersects in memory — the working set is tiny
     /// (≤ soft cap of 10 communities per player) so a single aggregate
@@ -231,8 +238,11 @@ public sealed partial class PlayerService(
             .ListCommunitiesForPlayerAsync(targetId, ct);
         if (targetMemberships.Count == 0) return false;
 
-        var viewerIds = new HashSet<Guid>(viewerMemberships.Select(m => m.CommunityId));
-        return targetMemberships.Any(m => viewerIds.Contains(m.CommunityId));
+        foreach (var communityId in viewerMemberships.Select(m => m.CommunityId)
+                     .Intersect(targetMemberships.Select(m => m.CommunityId)))
+            if (await communityRepository.GetByIdAsync(communityId, ct) is { Visibility: CommunityVisibility.Private })
+                return true;
+        return false;
     }
 
     /// <summary>

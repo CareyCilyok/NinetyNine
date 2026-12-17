@@ -91,7 +91,7 @@
     <p class="nn-poll-card__meta">
         @if (Poll.Status == PollStatus.Open)
         {
-            <span>Expires @Poll.ExpiresAt.ToString("MMM d, yyyy")</span>
+            <span>Closes @Poll.ExpiresAt.ToString("MMM d, yyyy")</span>
         }
         else
         {
@@ -105,8 +105,9 @@
     [Parameter] public bool HasVoted { get; set; }
     [Parameter] public EventCallback<(Guid PollId, int OptionIndex)> OnVote { get; set; }
 
+    // The page holds other forms, and a post sets the models it did not send to null (DEF-035).
     [SupplyParameterFromForm]
-    private VoteModel _voteModel { get; set; } = new();
+    private VoteModel _voteModel { get; set => field = value ?? new(); } = new();
 
     private async Task HandleVoteAsync()
     {

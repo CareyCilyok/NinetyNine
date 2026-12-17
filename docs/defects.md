@@ -1179,7 +1179,7 @@ had asked for it yet.
 **Cause.** `ExecuteDeleteAsync` was written to be called by the seeder's expiration sweep. The sweep never called it, and
 it runs only in Development anyway. Only a test did.
 
-**Fix.** `AccountDeletionService` runs `IPlayerService.DeleteDueAccountsAsync` at every start and every hour. Since the
+**Fix.** `HousekeepingService` runs `IPlayerService.DeleteDueAccountsAsync` at every start and every hour. Since the
 deletion itself had never run for real, it was corrected too:
 
 - The account is marked deleted last. Before, it was first, so a failure halfway left the rest behind for good.
@@ -1192,3 +1192,23 @@ deletion itself had never run for real, it was corrected too:
 
 **What stays (owner, 2026-12-17):** everything they played, drills included, and their display name, retired. It is how
 past sets still show who was there. Solo races and drills used to be deleted.
+
+---
+
+## DEF-038 — Communities could not be found, run or left in order
+
+**Discovered:** 2026-12-17 (`docs/design/communities/00-evaluation.md`) · **Status:** Fixed 2026-12-17 · **Severity:** High
+for a community that anybody can join.
+
+| What was wrong | Now |
+| --- | --- |
+| The list of public communities was empty until somebody searched, and then matched only the start of a name | It shows them all, and finds any part of a name |
+| With an open poll on the page, posting a message answered with a 500: the fault of DEF-035, in a shared component | Fixed. `FormBindingTests` now covers every shared component with a form |
+| Nothing ever closed a poll, so no result showed and ten polls were the limit for good | A poll whose time is up is closed when the list is read. An owner or admin can close one early. A plain member may have one open |
+| No page could remove a member, or change or delete a community. A removed player could rejoin | Remove on the members list, `/communities/{id}/settings`, and `Community.RemovedPlayerIds`: only an invitation brings somebody back |
+| "Communities" on a profile meant anybody sharing any community, even somebody blocked | Only private communities count, and a block undoes everything shared. This reverses the original plan, made when a community meant a group of friends |
+| Invitations, requests and ownership offers never expired outside Development, and blocked new ones | `HousekeepingService` expires them; a stale offer is expired when it is read |
+| A private community's leaderboard showed to anybody with its id | Members only |
+| An owner could be outside their own community, as with Global | Joining makes them its owner there |
+
+`ux-smoke.mjs` takes a community from its creation to its deletion with two players.

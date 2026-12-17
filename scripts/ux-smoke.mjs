@@ -486,6 +486,7 @@ async function main() {
   await formChecks(cdp);
   await boardChecks(cdp);
   await notificationChecks(cdp);
+  await communityChecks(cdp);
   await raceChecks(cdp);
   await countChecks(cdp);
   await aheadChecks(cdp);
@@ -1425,6 +1426,84 @@ async function formChecks(page) {
   await submit("#invite-display-name", "nobody_by_this_name");
   check("community: inviting answers instead of failing", await says(/no player|not found|No such/i),
         (await page.eval(`document.body.innerText`)).slice(0, 120));
+}
+
+/** A public community from start to finish: found, joined, voted in, looked after and deleted. */
+async function communityChecks(owner) {
+  const FRIEND = process.env.UX_SMOKE_FRIEND || "tom";
+  const name = `Smoke ${Date.now()}`;
+  const text = (p) => p.eval("document.querySelector('main')?.innerText ?? ''");
+  const says = (p, pattern, ms = 10000) => p.waitFor(async () => pattern.test(await text(p)), ms);
+  const fill = (p, fields, button) => p.eval(`(() => {
+    const fields = ${JSON.stringify(fields)};
+    let form;
+    for (const [selector, value] of Object.entries(fields)) {
+      const box = document.querySelector(selector);
+      if (!box) return false;
+      box.value = value;
+      form = box.form;
+    }
+    (${JSON.stringify(button)} ? [...form.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(button)})) : form.querySelector('button[type=submit]')).click();
+    return true;
+  })()`);
+  const press = (p, label) => p.eval(`(() => {
+    const b = [...document.querySelectorAll('main button')].find(x => x.textContent.trim() === ${JSON.stringify(label)});
+    b?.click();
+    return !!b;
+  })()`);
+
+  await owner.goto(`${BASE}/communities/new`);
+  await fill(owner, { "#community-name": name, "#community-slug": name.toLowerCase().replace(" ", "-") });
+  check("community: the owner lands on the new one", await says(owner, /Community created/));
+  const path = await owner.eval("location.pathname");
+
+  const member = await secondBrowser();
+  await member.goto(`${BASE}/mock/signin-as?displayName=${FRIEND}&returnUrl=/communities`);
+  check("community: the list shows public ones before anybody searches",
+        await member.eval(`document.querySelectorAll('section[aria-label="Browse public communities"] .nn-community-card').length > 1`));
+  await fill(member, { "#browse-query": name.split(" ")[1] });
+  check("community: part of the name finds it",
+        await member.waitFor(() => member.eval(`!!document.querySelector('section[aria-label="Browse public communities"] a[href="${path}"]')`), 10000));
+  await member.goto(`${BASE}${path}`);
+  await press(member, "Join community");
+  check("community: one press joins it", await says(member, /You joined the community/));
+
+  await owner.goto(`${BASE}${path}/polls/new`);
+  await fill(owner, { "#poll-title": "Which night?", "input[placeholder='Option 1']": "Tuesday", "input[placeholder='Option 2']": "Thursday" });
+  check("poll: it is created", await says(owner, /Poll created/));
+
+  await member.goto(`${BASE}${path}`);
+  await fill(member, { "#message-body": "posted with a poll open" });
+  check("poll: an open one does not break the rest of the page", await says(member, /posted with a poll open/),
+        (await text(member)).slice(0, 80));
+  await member.eval(`document.querySelectorAll('.nn-poll-card__radio')[1].click()`);
+  await press(member, "Vote");
+  check("poll: a vote is taken", await says(member, /vote has been recorded/));
+  await owner.goto(`${BASE}${path}`);
+  await press(owner, "Close now and show the result");
+  check("poll: the owner can close it", await says(owner, /Poll closed/));
+  await member.goto(`${BASE}${path}`);
+  check("poll: and everyone sees the result", /Thursday[\s\S]*\b1\b/.test(await text(member)) && /voted/.test(await text(member)));
+
+  check("community: its settings are the owner's alone", await (async () => {
+    await member.goto(`${BASE}${path}/settings`);
+    return says(member, /isn.t yours to change/);
+  })());
+  await owner.goto(`${BASE}${path}`);
+  await press(owner, `Remove ${FRIEND}`);
+  check("community: the owner can remove a member", await says(owner, /Member removed/));
+  await member.goto(`${BASE}${path}`);
+  await press(member, "Join community");
+  check("community: who then cannot walk back in", await says(member, /You were removed/));
+
+  await owner.goto(`${BASE}${path}/settings`);
+  await fill(owner, { "#community-description": "Changed by the smoke test" }, "Save");
+  check("community: the owner can change it", await says(owner, /Changed by the smoke test/));
+  await owner.goto(`${BASE}${path}/settings`);
+  await fill(owner, { "#delete-name": "something else" }, "Delete");
+  check("community: deleting needs its name", await says(owner, /nothing was deleted/));
+  await fill(owner, { "#delete-name": name }, "Delete");
+  check("community: and then it is gone", await says(owner, /Community deleted/));
 }
 
 /** A count in the menu of a page that stays open: it has to come and go by itself (DEF-036). */

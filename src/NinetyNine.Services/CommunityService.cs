@@ -31,6 +31,7 @@ public sealed class CommunityService(
     private static readonly TimeSpan InviteRateLimitWindow = TimeSpan.FromDays(365);
     private const int NameMinLength = 2;
     private const int NameMaxLength = 40;
+    private const string RemovedMessage = "You were removed from this community. Its owner or an admin can invite you back.";
 
     // ── Create / update / delete / transfer ─────────────────────────
 
@@ -197,9 +198,12 @@ public sealed class CommunityService(
 
         // Cascade: bulk-delete every membership row, bulk-clear every
         // venue affiliation, then delete the community doc itself.
-        // Invitations and join requests are left in place — their rows
-        // still describe history, and no new activity is possible once
-        // the community is gone.
+        // An invitation that nobody has answered is withdrawn, so that it
+        // cannot lead to a community that is gone.
+        foreach (var invitation in await invitations.ListByCommunityAsync(
+                     communityId, CommunityInvitationStatus.Pending, ct))
+            await invitations.UpdateStatusAsync(
+                invitation.InvitationId, CommunityInvitationStatus.Revoked, DateTime.UtcNow, ct);
         await members.RemoveAllFromCommunityAsync(communityId, ct);
         await venues.ClearCommunityAffiliationsAsync(communityId, ct);
         await messages.DeleteByCommunityAsync(communityId, ct);
@@ -233,7 +237,7 @@ public sealed class CommunityService(
             return ServiceResult<OwnershipTransfer>.Fail(
                 "NotAMember", "The target player is not a member of this community.");
 
-        var existing = await transfers.GetPendingByCommunityAsync(communityId, ct);
+        var existing = await GetPendingTransferAsync(communityId, ct);
         if (existing is not null)
             return ServiceResult<OwnershipTransfer>.Fail(
                 "TransferAlreadyPending",
@@ -344,9 +348,17 @@ public sealed class CommunityService(
         return ServiceResult.Ok();
     }
 
-    public Task<OwnershipTransfer?> GetPendingTransferAsync(
+    public async Task<OwnershipTransfer?> GetPendingTransferAsync(
         Guid communityId, CancellationToken ct = default)
-        => transfers.GetPendingByCommunityAsync(communityId, ct);
+    {
+        var transfer = await transfers.GetPendingByCommunityAsync(communityId, ct);
+        if (transfer is null || transfer.ExpiresAt >= DateTime.UtcNow) return transfer;
+
+        // Nobody answered in time. Left pending, it would block every later offer.
+        transfer.Status = OwnershipTransferStatus.Expired;
+        await transfers.UpdateAsync(transfer, ct);
+        return null;
+    }
 
     public Task<IReadOnlyList<OwnershipTransfer>> ListPendingTransfersForPlayerAsync(
         Guid playerId, CancellationToken ct = default)
@@ -374,7 +386,7 @@ public sealed class CommunityService(
                 "SelfInvite", "You cannot invite yourself.");
 
         var target = await players.GetByIdAsync(invitedPlayerId, ct);
-        if (target is null)
+        if (target is null or { RetiredAt: not null })
             return ServiceResult<CommunityInvitation>.Fail(
                 "TargetNotFound", "That player was not found.");
 
@@ -414,6 +426,9 @@ public sealed class CommunityService(
                 "InviteAlreadyPending", "An invitation is already pending for that player.");
         }
 
+        if (community.RemovedPlayerIds.Remove(invitedPlayerId))
+            await communities.UpdateAsync(community, ct);
+
         var inviter = await players.GetByIdAsync(byPlayerId, ct);
         await notificationService.NotifyAsync(
             invitedPlayerId,
@@ -442,6 +457,13 @@ public sealed class CommunityService(
         if (invitation.Status != CommunityInvitationStatus.Pending)
             return ServiceResult.Fail(
                 "InvitationNotPending", "That invitation is no longer pending.");
+
+        if (accept && await communities.GetByIdAsync(invitation.CommunityId, ct) is null)
+        {
+            await invitations.UpdateStatusAsync(
+                invitationId, CommunityInvitationStatus.Revoked, DateTime.UtcNow, ct);
+            return ServiceResult.Fail("CommunityNotFound", "That community no longer exists.");
+        }
 
         var newStatus = accept
             ? CommunityInvitationStatus.Accepted
@@ -487,6 +509,9 @@ public sealed class CommunityService(
         if (community is null)
             return ServiceResult<CommunityJoinRequest>.Fail(
                 "CommunityNotFound", "Community not found.");
+
+        if (community.RemovedPlayerIds.Contains(playerId))
+            return ServiceResult<CommunityJoinRequest>.Fail("RemovedFromCommunity", RemovedMessage);
 
         var existing = await members.GetMembershipAsync(communityId, playerId, ct);
         if (existing is not null)
@@ -613,6 +638,9 @@ public sealed class CommunityService(
                 "PrivateCommunityRequiresInvite",
                 "This community is private. Ask the owner for an invitation.");
 
+        if (community.RemovedPlayerIds.Contains(playerId))
+            return ServiceResult<CommunityMembership>.Fail("RemovedFromCommunity", RemovedMessage);
+
         var existing = await members.GetMembershipAsync(communityId, playerId, ct);
         if (existing is not null)
             return ServiceResult<CommunityMembership>.Fail(
@@ -622,7 +650,7 @@ public sealed class CommunityService(
         {
             CommunityId = communityId,
             PlayerId = playerId,
-            Role = CommunityRole.Member,
+            Role = IsOwner(community, playerId) ? CommunityRole.Owner : CommunityRole.Member,
             JoinedAt = DateTime.UtcNow,
         };
 
@@ -702,6 +730,12 @@ public sealed class CommunityService(
                 "AdminCannotRemoveAdmin",
                 "Only the community owner can remove an admin.");
 
+        // Barred first: the other way round they could be back before it was noted.
+        if (!community.RemovedPlayerIds.Contains(targetPlayerId))
+        {
+            community.RemovedPlayerIds.Add(targetPlayerId);
+            await communities.UpdateAsync(community, ct);
+        }
         await members.RemoveAsync(communityId, targetPlayerId, ct);
         return ServiceResult.Ok();
     }
@@ -828,13 +862,10 @@ public sealed class CommunityService(
     }
 
     public async Task<IReadOnlyList<Community>> BrowsePublicAsync(
-        string? namePrefix,
+        string? name,
         int limit = 20,
-        CancellationToken ct = default)
-    {
-        var prefix = (namePrefix ?? string.Empty).Trim();
-        return await communities.SearchPublicByNameAsync(prefix, limit, ct);
-    }
+        CancellationToken ct = default) =>
+        await communities.SearchPublicByNameAsync(name, limit, ct);
 
     public async Task<bool> IsMemberAsync(
         Guid communityId,

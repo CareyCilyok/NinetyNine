@@ -396,9 +396,7 @@ public sealed partial class DataSeeder(
             Slug = GlobalCommunitySlug,
             Description =
                 "The root of the community hierarchy. Every other community " +
-                "in NinetyNine is a descendant of Global. Membership is implicit — " +
-                "every player on the platform is part of the Global community by " +
-                "virtue of being on the platform.",
+                "in NinetyNine sits under this one.",
             Visibility = CommunityVisibility.Public,
             OwnerPlayerId = owner.PlayerId,
             CreatedByPlayerId = owner.PlayerId,

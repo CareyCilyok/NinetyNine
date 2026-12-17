@@ -1,6 +1,7 @@
 @page "/communities"
 @attribute [Authorize]
 @inject ICommunityService CommunityService
+@inject ICommunityMemberRepository MemberRepository
 @inject IPlayerRepository PlayerRepository
 @inject IVenueRepository VenueRepository
 @inject IHttpContextAccessor HttpContextAccessor
@@ -30,26 +31,6 @@
                 @_flashSuccess
             </div>
         }
-
-        @* ── Hierarchy (v0.8.x) ───────────────────────────────────── *@
-        <section class="nn-communities-page__section" aria-label="Community hierarchy">
-            <h2 class="nn-communities-page__section-title">Hierarchy</h2>
-            @if (_tree.Count == 0)
-            {
-                <p class="nn-communities-page__section-empty">
-                    No public communities yet.
-                </p>
-            }
-            else
-            {
-                <ul class="nn-community-tree" role="tree" aria-label="Community hierarchy">
-                    @foreach (var root in _tree)
-                    {
-                        <CommunityTreeNode Node="root" />
-                    }
-                </ul>
-            }
-        </section>
 
         @* ── My communities ────────────────────────────────────────── *@
         <section class="nn-communities-page__section" aria-label="My communities">
@@ -94,6 +75,7 @@
                                class="form-control"
                                @bind-Value="_searchModel.Query"
                                placeholder="Search by name"
+                               aria-label="Search public communities by name"
                                autocomplete="off" />
                     <button type="submit" class="btn btn-primary">Search</button>
                 </div>
@@ -120,6 +102,26 @@
                                            OwnerDisplayName="@(_ownerNames.GetValueOrDefault(c.OwnerPlayerId))"
                                            VenueCount="@(_venueCounts.GetValueOrDefault(c.CommunityId, 0))" />
                         </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @* ── Hierarchy (v0.8.x) ───────────────────────────────────── *@
+        <section class="nn-communities-page__section" aria-label="Community hierarchy">
+            <h2 class="nn-communities-page__section-title">How they fit together</h2>
+            @if (_tree.Count == 0)
+            {
+                <p class="nn-communities-page__section-empty">
+                    No public communities yet.
+                </p>
+            }
+            else
+            {
+                <ul class="nn-community-tree" aria-label="Community hierarchy">
+                    @foreach (var root in _tree)
+                    {
+                        <CommunityTreeNode Node="root" />
                     }
                 </ul>
             }
@@ -158,6 +160,7 @@
             "created" => "Community created.",
             "joined" => "You joined the community.",
             "left" => "You left the community.",
+            "deleted" => "Community deleted.",
             _ => "",
         };
     }
@@ -175,7 +178,7 @@
         _myCommunityIds = _myCommunities.Select(c => c.CommunityId).ToHashSet();
 
         // Public browse defaults to the first 20 public communities.
-        _browseResults = (await CommunityService.BrowsePublicAsync(namePrefix: null, limit: 20)).ToList();
+        _browseResults = (await CommunityService.BrowsePublicAsync(name: null, limit: 20)).ToList();
 
         await LoadMemberCountsAsync();
     }
@@ -186,14 +189,14 @@
         foreach (var c in _myCommunities)
         {
             _myMemberCounts[c.CommunityId] =
-                (await CommunityService.ListMembersAsync(c.CommunityId, _viewerId)).Count;
+                await MemberRepository.CountMembersAsync(c.CommunityId);
         }
 
         _browseMemberCounts = new Dictionary<Guid, long>();
         foreach (var c in _browseResults)
         {
             _browseMemberCounts[c.CommunityId] =
-                (await CommunityService.ListMembersAsync(c.CommunityId, _viewerId)).Count;
+                await MemberRepository.CountMembersAsync(c.CommunityId);
         }
 
         // Owner names and venue counts for all communities on the page.

@@ -15,14 +15,17 @@ Do it in this order. Sizes are relative: S is a few files, M one vertical slice.
 
 | Step | What | Size |
 | --- | --- | --- |
-| 1 | Fix what is broken (below) | M |
+| 1 | Fix what is broken (below) | Done |
 | 2 | Create the community on the site, as an ordinary community owned by the owner. No seeding | none |
 | 3 | Point to it: a card on the home page for a player in no community, and a line after a finished race | S |
 | 4 | Show results in it, by game and table size, for players who agreed | M |
 
 Step 2 is safe by hand: the live site's seed mode never creates, renames or repairs a community.
 
-## What is broken today
+## What was broken
+
+All of it is fixed since 2026-12-17 (DEF-038), except that the live Global still has its old description: its owner can
+change that under Settings.
 
 | # | Problem | Status |
 | --- | --- | --- |

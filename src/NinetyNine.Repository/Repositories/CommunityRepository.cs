@@ -46,22 +46,17 @@ public sealed class CommunityRepository(
     }
 
     public async Task<IReadOnlyList<Community>> SearchPublicByNameAsync(
-        string namePrefix,
+        string? name,
         int limit = 20,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(namePrefix))
-            return Array.Empty<Community>();
-
-        // Escape regex metacharacters from user input, then case-insensitive
-        // prefix match. Only Public communities — private communities must
-        // never surface through discovery.
-        var escaped = System.Text.RegularExpressions.Regex.Escape(namePrefix);
-        var filter = Builders<Community>.Filter.And(
-            Builders<Community>.Filter.Eq(c => c.Visibility, CommunityVisibility.Public),
-            Builders<Community>.Filter.Regex(
+        // Only public communities: a private one must never surface here.
+        var filter = Builders<Community>.Filter.Eq(c => c.Visibility, CommunityVisibility.Public);
+        if (!string.IsNullOrWhiteSpace(name))
+            filter &= Builders<Community>.Filter.Regex(
                 c => c.Name,
-                new MongoDB.Bson.BsonRegularExpression($"^{escaped}", "i")));
+                new MongoDB.Bson.BsonRegularExpression(
+                    System.Text.RegularExpressions.Regex.Escape(name.Trim()), "i"));
 
         var results = await _collection.Find(filter)
             .SortBy(c => c.Name)

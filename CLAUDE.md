@@ -456,7 +456,7 @@ with it; a `#place` after it is fine. Owner commands run in another process: wha
 
 ### Account deletion
 
-Seven days after a player asks, `AccountDeletionService` (hourly, and at every start) erases them through
+Seven days after a player asks, `HousekeepingService` (hourly, and at every start) erases them through
 `IPlayerService.DeleteDueAccountsAsync`. **Their history is never removed** (owner, 2026-12-17): games, races,
 racks and drills stay, and the display name is retired but still shown, so that past sets show who was there. Keep it
 that way in any new collection that records play. Personal data, and whatever ties them to other players, goes: add a new
@@ -470,6 +470,15 @@ It is decorative, because the name is beside it. `AvatarImage` draws the initial
 missing or hidden picture needs no script. **Never build a picture's address from `Player.Avatar`**: that tells
 someone a hidden picture exists. `PlayerAvatar` asks `GetProfileForViewerAsync`, and caches per viewer. Pictures are served at 64, 128, 256 or as stored (`?s=`); the
 endpoint decides who may see one and checks that before any cache.
+
+### Communities
+
+- **A public community can be joined by any stranger.** So sharing one gives nobody access: only private communities count
+  for `Audience.Communities`, and a block undoes everything two players share (`PlayerService.ResolveRelationshipAsync`).
+- Removing a member puts them in `Community.RemovedPlayerIds`; only an invitation lets them back. Leaving does not.
+- Polls close when their list is read (`PollService.CloseOverdueAsync`). Read polls through `IPollService`, not the repository.
+- A form in a shared component must guard its model against null even when it is the only one there (DEF-035, DEF-038).
+- The evaluation, what is next and the owner's open decisions: `docs/design/communities/00-evaluation.md`.
 
 ### Community message boards
 
@@ -704,7 +713,7 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-037. Open: **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-038. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden) and the open part of **DEF-029** (the match detail page
 is readable by any signed-in player). The UX review backlog is in

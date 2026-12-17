@@ -15,6 +15,10 @@ public sealed class PollService(
     ILogger<PollService> logger) : IPollService
 {
     private const int MaxActivePollsPerCommunity = 10;
+    private const int MaxTitleLength = 200;
+    private const int MaxDescriptionLength = 500;
+    private const int MaxOptionLength = 100;
+    private const int MaxOptions = 10;
 
     public async Task<ServiceResult<Poll>> CreatePollAsync(
         Guid? communityId,
@@ -32,6 +36,12 @@ public sealed class PollService(
 
         if (options.Count < 2)
             return ServiceResult<Poll>.Fail("InvalidInput", "At least two options are required.");
+
+        if (title.Trim().Length > MaxTitleLength || description?.Trim().Length > MaxDescriptionLength
+            || options.Count > MaxOptions || options.Any(o => o.Label.Length > MaxOptionLength))
+            return ServiceResult<Poll>.Fail("InvalidInput",
+                $"Keep the title under {MaxTitleLength} characters, the description under {MaxDescriptionLength} " +
+                $"and each option under {MaxOptionLength}, with at most {MaxOptions} options.");
 
         // Duration bounds: 1–14 days; 3-day floor for member removal.
         if (durationDays < 1 || durationDays > 14)
@@ -59,10 +69,15 @@ public sealed class PollService(
                     "Only owners and admins can create non-advisory polls.");
 
             // Active poll cap.
-            var active = await polls.ListByCommunityAsync(communityId.Value, PollStatus.Open, ct);
+            var active = await ListCommunityPollsAsync(communityId.Value, PollStatus.Open, ct);
             if (active.Count >= MaxActivePollsPerCommunity)
                 return ServiceResult<Poll>.Fail("PollCapExceeded",
                     $"A community can have at most {MaxActivePollsPerCommunity} active polls.");
+
+            // One member must not be able to fill the list by themselves.
+            if (membership.Role == CommunityRole.Member && active.Any(p => p.CreatedByPlayerId == createdByPlayerId))
+                return ServiceResult<Poll>.Fail("PollCapExceeded",
+                    "You already have a poll open here. Start another when it closes.");
 
             eligibleVoters = (int)await members.CountMembersAsync(communityId.Value, ct);
         }
@@ -205,7 +220,7 @@ public sealed class PollService(
         };
 
         poll.Result = result;
-        poll.Status = DateTime.UtcNow > poll.ExpiresAt ? PollStatus.Expired : PollStatus.Closed;
+        poll.Status = PollStatus.Closed;
         poll.ClosedAt = DateTime.UtcNow;
         await polls.UpdateAsync(poll, ct);
 
@@ -243,6 +258,23 @@ public sealed class PollService(
         return ServiceResult<PollResult>.Ok(result);
     }
 
+    public async Task<ServiceResult<PollResult>> CloseEarlyAsync(
+        Guid communityId, Guid pollId, Guid byPlayerId, CancellationToken ct = default)
+    {
+        var membership = await members.GetMembershipAsync(communityId, byPlayerId, ct);
+        var poll = await polls.GetByIdAsync(pollId, ct);
+        if (poll is null || poll.CommunityId != communityId
+            || membership?.Role is not (CommunityRole.Owner or CommunityRole.Admin))
+            return ServiceResult<PollResult>.Fail("PollNotFound", "Poll not found.");
+
+        // A vote to remove somebody runs its course: cutting it short would let
+        // whoever started it pick the moment it is ahead.
+        if (poll.PollType == PollType.MemberRemoval && DateTime.UtcNow <= poll.ExpiresAt)
+            return ServiceResult<PollResult>.Fail("PollNotOpen", "This poll cannot be closed early.");
+
+        return await ClosePollAsync(pollId, ct);
+    }
+
     public async Task<Poll?> GetPollForViewerAsync(
         Guid pollId, Guid? viewerId, CancellationToken ct = default)
     {
@@ -260,11 +292,23 @@ public sealed class PollService(
         return poll;
     }
 
-    public Task<IReadOnlyList<Poll>> ListCommunityPollsAsync(
+    public async Task<IReadOnlyList<Poll>> ListCommunityPollsAsync(
         Guid communityId, PollStatus? status = null, CancellationToken ct = default)
-        => polls.ListByCommunityAsync(communityId, status, ct);
+    {
+        await CloseOverdueAsync(await polls.ListByCommunityAsync(communityId, PollStatus.Open, ct), ct);
+        return await polls.ListByCommunityAsync(communityId, status, ct);
+    }
 
-    public Task<IReadOnlyList<Poll>> ListSiteWidePollsAsync(
+    public async Task<IReadOnlyList<Poll>> ListSiteWidePollsAsync(
         PollStatus? status = null, CancellationToken ct = default)
-        => polls.ListSiteWideAsync(status, ct);
+    {
+        await CloseOverdueAsync(await polls.ListSiteWideAsync(PollStatus.Open, ct), ct);
+        return await polls.ListSiteWideAsync(status, ct);
+    }
+
+    private async Task CloseOverdueAsync(IEnumerable<Poll> open, CancellationToken ct)
+    {
+        foreach (var poll in open.Where(p => p.ExpiresAt < DateTime.UtcNow))
+            await ClosePollAsync(poll.PollId, ct);
+    }
 }

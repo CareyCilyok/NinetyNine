@@ -69,15 +69,12 @@
                 </div>
 
                 <div class="nn-community-detail__actions">
-                    @* Owner Settings button removed: /communities/{id}/settings was
-                       never built — Pages/Communities/ holds only Index, New, Detail
-                       and CreatePoll — so every owner clicking their own community's
-                       Settings hit the NotFound template. Restore this when the
-                       community-edit page lands. *@
                     @if (_isOwner)
                     {
-                        @* intentionally no owner actions yet *@
+                        <a href="/communities/@CommunityId/settings" class="btn btn-ghost btn-sm">Settings</a>
                     }
+                    @* An owner can be outside their own community: "Global" is seeded that way. *@
+                    @if (_isMember && _isOwner) { }
                     else if (_isMember)
                     {
                         <EditForm Model="_leaveModel" method="post"
@@ -110,6 +107,11 @@
             @if (_isMember && _viewerId is { } reader)
             {
                 <CommunityBoard CommunityId="CommunityId" CommunityName="@_community!.Name" ViewerId="reader" />
+            }
+
+            else if (_community.Visibility == CommunityVisibility.Public)
+            {
+                <p class="nn-community-detail__section-empty">Join to read and post on the message board.</p>
             }
 
             @* ── Owner/Admin: pending join requests ────────────────── *@
@@ -176,10 +178,10 @@
                                       : m.Role == CommunityRole.Admin ? "Admin"
                                       : "Member")
                                 </span>
-                                @if (_isOwner && m.PlayerId != _viewerId && m.Role != CommunityRole.Owner)
+                                @if (CanRemove(m))
                                 {
                                     <div class="nn-community-detail__member-actions">
-                                        @if (m.Role == CommunityRole.Member)
+                                        @if (_isOwner && m.Role == CommunityRole.Member)
                                         {
                                             <EditForm Model="_roleChangeModel" method="post"
                                                       OnValidSubmit="HandleMakeAdminAsync"
@@ -205,6 +207,18 @@
                                                 </button>
                                             </EditForm>
                                         }
+                                        <details class="nn-community-detail__remove">
+                                            <summary class="btn btn-ghost btn-sm" aria-label="Remove @m.DisplayName">Remove</summary>
+                                            <EditForm Model="_roleChangeModel" method="post"
+                                                      OnValidSubmit="HandleRemoveMemberAsync"
+                                                      FormName="@($"remove-member-{m.PlayerId}")">
+                                                <input type="hidden"
+                                                       name="_roleChangeModel.TargetPlayerId"
+                                                       value="@m.PlayerId" />
+                                                <p>They can't rejoin unless you invite them.</p>
+                                                <button type="submit" class="btn btn-danger btn-sm">Remove @m.DisplayName</button>
+                                            </EditForm>
+                                        </details>
                                     </div>
                                 }
                             </li>
@@ -304,7 +318,7 @@
             }
 
             @* ── Active polls (Sprint 9 S9.4) ────────────────────── *@
-            @if (_activePolls.Count > 0 || _isOwnerOrAdmin)
+            @if (_isMember && (_activePolls.Count + _closedPolls.Count > 0 || _isOwnerOrAdmin))
             {
                 <section class="nn-community-detail__section" aria-label="Polls">
                     <div class="nn-community-detail__section-header">
@@ -315,9 +329,9 @@
                                class="btn btn-ghost btn-sm">Create poll</a>
                         }
                     </div>
-                    @if (_activePolls.Count == 0)
+                    @if (_activePolls.Count + _closedPolls.Count == 0)
                     {
-                        <p class="nn-community-detail__section-empty">No active polls.</p>
+                        <p class="nn-community-detail__section-empty">No polls yet.</p>
                     }
                     else
                     {
@@ -326,6 +340,20 @@
                             <PollCard Poll="poll"
                                       HasVoted="@_votedPollIds.Contains(poll.PollId)"
                                       OnVote="HandlePollVoteAsync" />
+                            @if (_isOwnerOrAdmin)
+                            {
+                                <EditForm Model="_closePollModel" method="post"
+                                          OnValidSubmit="HandleClosePollAsync"
+                                          FormName="@($"close-poll-{poll.PollId}")">
+                                    <input type="hidden" name="_closePollModel.PollId" value="@poll.PollId" />
+                                    <button type="submit" class="btn btn-ghost btn-sm"
+                                            aria-label="Close the poll: @poll.Title">Close now and show the result</button>
+                                </EditForm>
+                            }
+                        }
+                        @foreach (var poll in _closedPolls)
+                        {
+                            <PollCard Poll="poll" />
                         }
                     }
                 </section>
@@ -389,6 +417,9 @@
     [SupplyParameterFromForm]
     private TransferResponseModel _transferResponseModel { get; set => field = value ?? new(); } = new();
 
+    [SupplyParameterFromForm]
+    private ClosePollModel _closePollModel { get; set => field = value ?? new(); } = new();
+
     private Guid? _viewerId;
     private Community? _community;
     private bool _notFound;
@@ -400,6 +431,7 @@
     private string? _transferToName;
     private List<Venue> _affiliatedVenues = [];
     private List<Poll> _activePolls = [];
+    private List<Poll> _closedPolls = [];
     private HashSet<Guid> _votedPollIds = new();
     private List<CommunityMemberView> _members = [];
     private long _memberCount;
@@ -428,6 +460,9 @@
             "transfer-declined" => "Ownership transfer declined.",
             "voted" => "Your vote has been recorded.",
             "poll-created" => "Poll created.",
+            "poll-closed" => "Poll closed.",
+            "removed" => "Member removed.",
+            "saved" => "Changes saved.",
             _ => "",
         };
     }
@@ -494,6 +529,8 @@
 
         // Load active polls.
         _activePolls = (await PollService.ListCommunityPollsAsync(CommunityId, PollStatus.Open)).ToList();
+        _closedPolls = (await PollService.ListCommunityPollsAsync(CommunityId, PollStatus.Closed))
+            .OrderByDescending(p => p.ClosedAt).Take(5).ToList();
         _votedPollIds = new HashSet<Guid>();
         if (_viewerId is not null)
         {
@@ -607,6 +644,47 @@
     }
 
     private sealed class EmptyModel { }
+
+    private sealed class ClosePollModel
+    {
+        public Guid PollId { get; set; }
+    }
+
+    /// <summary>The owner may remove anybody else, an admin only plain members.</summary>
+    private bool CanRemove(CommunityMemberView member) =>
+        member.PlayerId != _viewerId && member.Role != CommunityRole.Owner
+        && (_isOwner || (_isOwnerOrAdmin && member.Role == CommunityRole.Member));
+
+    private async Task HandleRemoveMemberAsync()
+    {
+        if (_viewerId is null || _roleChangeModel.TargetPlayerId == Guid.Empty) return;
+
+        var result = await CommunityService.RemoveMemberAsync(
+            CommunityId, _roleChangeModel.TargetPlayerId, _viewerId.Value);
+        if (!result.Success)
+        {
+            _flashError = result.ErrorMessage ?? "Could not remove that member.";
+            await ReloadAsync();
+            return;
+        }
+
+        Navigation.NavigateTo($"/communities/{CommunityId}?flash=removed");
+    }
+
+    private async Task HandleClosePollAsync()
+    {
+        if (_viewerId is null || _closePollModel.PollId == Guid.Empty) return;
+
+        var result = await PollService.CloseEarlyAsync(CommunityId, _closePollModel.PollId, _viewerId.Value);
+        if (!result.Success)
+        {
+            _flashError = result.ErrorMessage ?? "Could not close the poll.";
+            await ReloadAsync();
+            return;
+        }
+
+        Navigation.NavigateTo($"/communities/{CommunityId}?flash=poll-closed");
+    }
 
     private sealed class RoleChangeModel
     {

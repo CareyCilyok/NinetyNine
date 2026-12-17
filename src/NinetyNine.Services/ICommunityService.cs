@@ -145,7 +145,9 @@ public interface ICommunityService
 
     /// <summary>
     /// Join a public community with one click. Rejected for private
-    /// communities (<c>PrivateCommunityRequiresInvite</c>).
+    /// communities (<c>PrivateCommunityRequiresInvite</c>) and for a player
+    /// who was removed (<c>RemovedFromCommunity</c>). An owner who is not in
+    /// their own community joins as its owner.
     /// </summary>
     Task<ServiceResult<CommunityMembership>> JoinPublicAsync(
         Guid communityId,
@@ -166,7 +168,8 @@ public interface ICommunityService
     /// <summary>
     /// Remove a member from a community. Owner or Admin (Sprint 4).
     /// Admins cannot remove Owner or other Admins. Owner cannot be
-    /// removed (must transfer first).
+    /// removed (must transfer first). Whoever is removed cannot come back
+    /// unless an owner or admin invites them.
     /// </summary>
     Task<ServiceResult> RemoveMemberAsync(
         Guid communityId,
@@ -220,12 +223,13 @@ public interface ICommunityService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Browse public communities by name prefix. Never returns private
+    /// Public communities, all of them or those with this anywhere in their
+    /// name. Never returns private
     /// communities, even if the caller is a member — use
     /// <see cref="ListCommunitiesForPlayerAsync"/> for "my communities".
     /// </summary>
     Task<IReadOnlyList<Community>> BrowsePublicAsync(
-        string? namePrefix,
+        string? name,
         int limit = 20,
         CancellationToken ct = default);
 

@@ -28,11 +28,20 @@ public interface IPollService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Closes a poll, computing results. Called by the expiration sweep
-    /// or manually by Owner/Admin.
+    /// Closes a poll and works out its result. The list methods do this for
+    /// every poll whose time is up, so nobody ever sees one that is overdue.
     /// </summary>
     Task<ServiceResult<PollResult>> ClosePollAsync(
         Guid pollId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Closes a community's poll before its time. Owner or admin only.
+    /// </summary>
+    Task<ServiceResult<PollResult>> CloseEarlyAsync(
+        Guid communityId,
+        Guid pollId,
+        Guid byPlayerId,
         CancellationToken ct = default);
 
     /// <summary>

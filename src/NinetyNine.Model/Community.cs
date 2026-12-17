@@ -76,6 +76,12 @@ public class Community
     public Guid? ParentCommunityId { get; set; }
 
     /// <summary>
+    /// Players an owner or admin removed. They cannot come back by themselves,
+    /// only by being invited, which takes them off this list.
+    /// </summary>
+    public List<Guid> RemovedPlayerIds { get; set; } = [];
+
+    /// <summary>
     /// Schema evolution marker. 1 = initial Sprint 0 shape (with the
     /// `OwnerType` discriminator and `OwnerVenueId`); 2 = Sprint 3
     /// principle update that removed both; 3 = v0.8.0 hierarchy

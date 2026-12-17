@@ -144,6 +144,8 @@
     gap: var(--nn-space-3);
     padding: var(--nn-space-3) 0;
     border-bottom: 1px solid var(--nn-border-default);
+    /* On a phone the actions go under the name instead of off the side. */
+    flex-wrap: wrap;
 }
 
 .nn-community-detail__member-row:last-child {
@@ -170,8 +172,19 @@
 
 .nn-community-detail__member-actions {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--nn-space-2);
-    flex-shrink: 0;
+}
+
+/* Opening "Remove" gives the question a line of its own. */
+.nn-community-detail__remove[open] {
+    flex-basis: 100%;
+    text-align: right;
+}
+
+.nn-community-detail__remove summary {
+    list-style: none;
 }
 
 .nn-community-detail__invite-row {

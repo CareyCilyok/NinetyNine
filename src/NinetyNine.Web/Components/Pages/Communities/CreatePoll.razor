@@ -31,42 +31,27 @@
             <div class="form-group">
                 <label class="form-label" for="poll-description">Description (optional)</label>
                 <InputTextArea id="poll-description" class="form-control"
-                               @bind-Value="_model.Description" rows="3" />
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" for="poll-type">Poll type</label>
-                <InputSelect id="poll-type" class="form-select"
-                             @bind-Value="_model.PollType">
-                    <option value="@PollType.Advisory">Advisory</option>
-                    <option value="@PollType.MemberRemoval">Member removal (binding)</option>
-                </InputSelect>
+                               @bind-Value="_model.Description" rows="3" maxlength="500" />
             </div>
 
             <div class="form-group">
                 <label class="form-label" for="poll-duration">Duration (days)</label>
                 <InputNumber id="poll-duration" class="form-control"
                              @bind-Value="_model.DurationDays" min="1" max="14" />
-                <div class="form-text">1–14 days. Member removal polls require at least 3.</div>
+                <div class="form-text">1–14 days. You can close it sooner.</div>
             </div>
 
             <div class="form-group">
                 <label class="form-label">Options</label>
                 <div class="nn-create-poll-page__options">
                     <InputText class="form-control" @bind-Value="_model.Option1"
-                               placeholder="Option 1" required />
+                               placeholder="Option 1" maxlength="100" required />
                     <InputText class="form-control" @bind-Value="_model.Option2"
-                               placeholder="Option 2" required />
-                    @if (!string.IsNullOrWhiteSpace(_model.Option2))
-                    {
-                        <InputText class="form-control" @bind-Value="_model.Option3"
-                                   placeholder="Option 3 (optional)" />
-                    }
-                    @if (!string.IsNullOrWhiteSpace(_model.Option3))
-                    {
-                        <InputText class="form-control" @bind-Value="_model.Option4"
-                                   placeholder="Option 4 (optional)" />
-                    }
+                               placeholder="Option 2" maxlength="100" required />
+                    <InputText class="form-control" @bind-Value="_model.Option3"
+                               placeholder="Option 3 (optional)" maxlength="100" />
+                    <InputText class="form-control" @bind-Value="_model.Option4"
+                               placeholder="Option 4 (optional)" maxlength="100" />
                 </div>
             </div>
 
@@ -129,7 +114,7 @@
             _viewerId,
             _model.Title ?? "",
             _model.Description,
-            _model.PollType,
+            PollType.Advisory,
             options,
             _model.DurationDays,
             _model.AnonymousVoting);
@@ -150,7 +135,6 @@
         public string? Title { get; set; }
 
         public string? Description { get; set; }
-        public PollType PollType { get; set; } = PollType.Advisory;
         public int DurationDays { get; set; } = 7;
         public bool AnonymousVoting { get; set; } = true;
 
