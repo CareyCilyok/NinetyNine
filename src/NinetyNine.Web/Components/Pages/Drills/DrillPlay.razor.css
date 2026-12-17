@@ -110,3 +110,12 @@
     margin: 0;
     text-align: left;
 }
+
+.nn-shoot__balls .nn-play__secondary {
+    min-height: 4.5rem;
+    font-size: 1.5rem;
+}
+
+.nn-play__summary .nn-shoot__steps {
+    width: 100%;
+}

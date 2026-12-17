@@ -43,6 +43,10 @@
                             run about one rack in three, so it&rsquo;s a place to practice, not a rating.
                         </text>
                     }
+                    else if (_drill.Kind == DrillKind.Tally)
+                    {
+                        <text>A point a ball, up to @_drill.BallsEach a rack and @_drill.MaxScore in all. Balls made on the break count.</text>
+                    }
                     else if (_drill.Kind == DrillKind.Switch)
                     {
                         <text>
@@ -108,6 +112,28 @@
                     <dd>
                         The idea is <a href="@_drill.IdeaUrl" target="_blank" rel="noopener noreferrer">Billiard University&rsquo;s</a>.
                         The levels are our own, so don&rsquo;t compare them with theirs.
+                    </dd>
+                </div>
+            }
+            @if (_drill.Kind == DrillKind.Tally)
+            {
+                <div>
+                    <dt>Rules</dt>
+                    <dd>
+                        <ul>
+                            <li>Balls you make on the break stay down and count. If you scratch on it, they go back up, and it costs nothing else.</li>
+                            <li>Then take ball in hand. Hit the lowest ball first every time.</li>
+                            <li>Any ball that drops on a good shot counts. If that&rsquo;s the 10, carry on with the rest.</li>
+                            <li>Call your shots or don&rsquo;t, but do the same every time, or your scores won&rsquo;t compare.</li>
+                        </ul>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Where it&rsquo;s from</dt>
+                    <dd>
+                        It&rsquo;s the 10-ball ghost, counted in balls, as
+                        <a href="@_drill.IdeaUrl" target="_blank" rel="noopener noreferrer">players on AzBilliards describe it</a>.
+                        They rate scores there too, but that&rsquo;s opinion, so compare yourself with your own average.
                     </dd>
                 </div>
             }

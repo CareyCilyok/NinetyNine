@@ -33,6 +33,12 @@ public enum DrillKind
     /// <see cref="DrillShot"/> is a whole rack.
     /// </summary>
     Switch = 5,
+
+    /// <summary>
+    /// Racks worth a point a ball, up to <see cref="Drill.BallsEach"/>. Each
+    /// <see cref="DrillShot"/> is a whole rack.
+    /// </summary>
+    Tally = 6,
 }
 
 /// <summary>What went wrong. Stored by name: append, never rename.</summary>
@@ -62,7 +68,8 @@ public sealed record DrillShot
 
     /// <summary>
     /// Shots made in one cell of a grid, the total of a drill scored on paper,
-    /// or the balls made in any order in a <see cref="DrillKind.Switch"/> rack.
+    /// the balls made in any order in a <see cref="DrillKind.Switch"/> rack, or
+    /// all of them in a <see cref="DrillKind.Tally"/> rack.
     /// </summary>
     public int? Points { get; init; }
 
@@ -115,6 +122,9 @@ public sealed record Drill
     /// <summary>The distances of a <see cref="DrillKind.Grid"/>.</summary>
     public DrillGrid? Grid { get; init; }
 
+    /// <summary>The balls in each rack of a <see cref="DrillKind.Tally"/>.</summary>
+    public int BallsEach { get; init; }
+
     /// <summary>The highest total of a <see cref="DrillKind.Paper"/>.</summary>
     public int PaperMax { get; init; }
 
@@ -143,6 +153,7 @@ public sealed record Drill
         DrillKind.Grid => 100,
         DrillKind.Paper => PaperMax,
         DrillKind.Switch => Shots * 2 * DrillScorer.SwitchBalls,
+        DrillKind.Tally => Shots * BallsEach,
         _ => Shots,
     };
 }
@@ -281,6 +292,15 @@ public static class DrillCatalog
             Summary = "Run a rack of fifteen in any order, then switch to lowest ball first for double points. When you switch is up to you. Ten racks.",
             Success = "Call every ball. The rack ends when you miss, foul or clear the table.",
             IdeaUrl = "https://www.sfbilliards.com/articles/2000.pdf",
+        },
+        new()
+        {
+            // The 10-ball ghost, scored by balls. The rules come from the
+            // thread; that an early 10 counts and the run goes on is ours.
+            Id = "ten-ball-balls", Name = "10-ball by balls", Kind = DrillKind.Tally, Shots = 10, BallsEach = 10,
+            Summary = "Break a 10-ball rack, take ball in hand, and run as many as you can, lowest ball first. A point a ball, over ten racks.",
+            Success = "Keep going until you miss, foul or run out.",
+            IdeaUrl = "https://forums.azbilliards.com/threads/10-ball-ghost-speed-rating-system.35069/",
         },
         new()
         {

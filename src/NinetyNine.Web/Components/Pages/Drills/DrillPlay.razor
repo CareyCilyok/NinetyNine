@@ -32,7 +32,7 @@ else
     <div class="@(over ? "nn-play nn-play--done nn-play--scroll nn-shoot" : "nn-play nn-shoot")" data-nn-play>
         <header class="nn-play__top">
             <div class="nn-play__where">
-                <h1 class="nn-play__frame">@(over ? "Done" : IsRunout ? $"Level {state.Score}" : _view.Drill.Grid is not null ? $"{state.ShotsTaken + 1} of {_view.Session.PlannedShots}" : $"{(IsSwitch ? "Rack" : "Shot")} {state.ShotsTaken + 1} of {_view.Session.PlannedShots}")</h1>
+                <h1 class="nn-play__frame">@(over ? "Done" : IsRunout ? $"Level {state.Score}" : _view.Drill.Grid is not null ? $"{state.ShotsTaken + 1} of {_view.Session.PlannedShots}" : $"{(InRacks ? "Rack" : "Shot")} {state.ShotsTaken + 1} of {_view.Session.PlannedShots}")</h1>
                 <p class="nn-play__meta">
                     @DrillText.Name(_view.Drill, _view.Session.ShotName) &middot; @(IsRunout && !over ? $"rack {state.ShotsTaken + 1} · " : "")@TableSizes.Label(_view.Session.Table.Size)
                 </p>
@@ -79,18 +79,9 @@ else
                 {
                     <DrillMap Grid="map" Steps="state.Steps" Here="state.Step" />
                 }
-                else if (IsSwitch)
+                else if (InRacks)
                 {
-                    <ol class="nn-shoot__steps" style="--nn-steps: @_view.Session.PlannedShots" aria-label="Points a rack">
-                        @for (var i = 0; i < _view.Session.PlannedShots; i++)
-                        {
-                            <li class="@(i == state.ShotsTaken ? "nn-shoot__step nn-shoot__step--here" : "nn-shoot__step")"
-                                aria-current="@(i == state.ShotsTaken ? "step" : null)"
-                                aria-label="@($"Rack {i + 1}{(i < state.ShotsTaken ? $", {DrillScorer.SwitchPoints(_view.Session.Shots[i])} points" : "")}")">
-                                @(i < state.ShotsTaken ? DrillScorer.SwitchPoints(_view.Session.Shots[i]) : "–")
-                            </li>
-                        }
-                    </ol>
+                    @RackScores
                 }
                 else if (state.Steps.Count > 1)
                 {
@@ -105,7 +96,7 @@ else
                         }
                     </ol>
                 }
-                @if (_view.Drill.Grid is null && !IsSwitch)
+                @if (_view.Drill.Grid is null && !InRacks)
                 {
                 <ol class="nn-shoot__shots" aria-label="@(IsRunout ? "Racks at this level" : "Shots so far")">
                     @foreach (var made in IsRunout ? state.AtThisLevel ?? [] : _view.Session.Shots.Select(s => s.Made))
@@ -141,7 +132,11 @@ else
                 }
                 @if (_view.IsPartial && !_view.Drill.IsOwnShot)
                 {
-                    <p>@(IsSwitch ? "Too short for a score." : "Too short for a score, but the shots still count toward how you do at each one.")</p>
+                    <p>@(InRacks ? "Too short for a score." : "Too short for a score, but the shots still count toward how you do at each one.")</p>
+                }
+                @if (_view.Drill.Kind == DrillKind.Tally)
+                {
+                    @RackScores
                 }
                 @if (IsSwitch)
                 {
@@ -157,7 +152,7 @@ else
                                     <th scope="row">@(i + 1)</th>
                                     <td>@rack.Points</td>
                                     <td>@rack.InOrder</td>
-                                    <td>@DrillScorer.SwitchPoints(rack)</td>
+                                    <td>@DrillScorer.RackPoints(rack)</td>
                                 </tr>
                             }
                         </tbody>
@@ -183,7 +178,7 @@ else
                     }
                     <a href="/drills/@_view.Drill.Id" class="btn btn-outline-secondary">How it&rsquo;s going</a>
                 </div>
-                <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo the last @(IsRunout || IsSwitch ? "rack" : _view.Drill.Grid is null ? "shot" : "three")</button>
+                <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo the last @(IsRunout || InRacks ? "rack" : _view.Drill.Grid is null ? "shot" : "three")</button>
             </section>
         }
         else if (IsSwitch)
@@ -221,7 +216,20 @@ else
                         }
                     </div>
                 }
-                @if (_view.Drill.Grid is { } cell)
+                @if (_view.Drill.Kind == DrillKind.Tally)
+                {
+                    <p class="nn-shoot__ask" id="nn-shoot-balls">How many did you make, with the break?</p>
+                    <div class="nn-shoot__left nn-shoot__balls" role="group" aria-labelledby="nn-shoot-balls">
+                        @for (var i = 0; i < _view.Drill.BallsEach; i++)
+                        {
+                            var balls = i;
+                            <button type="button" class="nn-play__secondary" disabled="@_busy"
+                                    aria-label="@(balls == 1 ? "Made 1 ball" : $"Made {balls} balls")"
+                                    @onclick="() => RecordAsync(false, null, points: balls)">@balls</button>
+                        }
+                    </div>
+                }
+                else if (_view.Drill.Grid is { } cell)
                 {
                     <p class="nn-shoot__ask" id="nn-shoot-made">How many of @cell.ShotsEach did you make?</p>
                     <div class="nn-shoot__cell" role="group" aria-labelledby="nn-shoot-made">
@@ -248,8 +256,8 @@ else
                     <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo</button>
                 }
                 <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter" disabled="@_busy"
-                        @onclick="() => RecordAsync(true, null, points: _view.Drill.Grid?.ShotsEach)">
-                    @(IsRunout ? "Ran it" : _view.Drill.Grid is { } all ? $"All {all.ShotsEach}" : "Made it")
+                        @onclick="() => RecordAsync(true, null, points: _view.Drill.Grid?.ShotsEach ?? _view.Drill.BallsEach)">
+                    @(IsRunout ? "Ran it" : _view.Drill.Kind == DrillKind.Tally ? $"Ran out, +{_view.Drill.BallsEach}" : _view.Drill.Grid is { } all ? $"All {all.ShotsEach}" : "Made it")
                 </button>
             </div>
         }
@@ -282,6 +290,22 @@ else
     private async Task LoadAsync() => _view = (await Drills.GetAsync(_viewerId, SessionId)).Value;
 
     private bool IsSwitch => _view!.Drill.Kind == DrillKind.Switch;
+    private bool InRacks => DrillText.ScoresRacks(_view!.Drill);
+
+    /// <summary>What each rack came to, with a dash for the ones still to come.</summary>
+    private RenderFragment RackScores =>
+        @<ol class="nn-shoot__steps" style="--nn-steps: @_view!.Session.PlannedShots" aria-label="Points a rack">
+            @for (var i = 0; i < _view.Session.PlannedShots; i++)
+            {
+                var shot = _view.Session.Shots.ElementAtOrDefault(i);
+                var here = i == _view.Session.Shots.Count && _view.Session.Status == SessionStatus.InProgress;
+                <li class="@(here ? "nn-shoot__step nn-shoot__step--here" : "nn-shoot__step")" aria-current="@(here ? "step" : null)"
+                    aria-label="@($"Rack {i + 1}{(shot is null ? "" : $", {DrillScorer.RackPoints(shot)} points")}")">
+                    @(shot is null ? "–" : DrillScorer.RackPoints(shot))
+                </li>
+            }
+        </ol>;
+
     private bool IsRunout => _view!.Drill.Kind == DrillKind.Runout;
 
     private Task RecordAsync(bool made, DrillMiss? miss, int? ballsLeft = null, int? points = null, int? inOrder = null) =>

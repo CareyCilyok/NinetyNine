@@ -86,6 +86,13 @@ public sealed class DrillService(IDrillSessionRepository sessions) : IDrillServi
                 return Fail("BadPoints", $"The two add up to {DrillScorer.SwitchBalls} balls at most.");
             made = any + ordered == DrillScorer.SwitchBalls;
         }
+        else if (view.Drill.Kind == DrillKind.Tally)
+        {
+            if (points is not { } balls || balls < 0 || balls > view.Drill.BallsEach)
+                return Fail("BadPoints", $"Say how many of the {view.Drill.BallsEach} you made.");
+            made = balls == view.Drill.BallsEach;
+            inOrder = null;
+        }
         else
         {
             points = inOrder = null;

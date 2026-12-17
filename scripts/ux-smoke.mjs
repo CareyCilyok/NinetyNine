@@ -495,6 +495,7 @@ async function main() {
   await drillChecks(cdp);
   await runoutChecks(cdp);
   await switchChecks(cdp);
+  await tallyChecks(cdp);
   await examChecks(cdp);
   await avatarChecks(cdp);
   await raceSweatChecks(cdp);
@@ -1170,6 +1171,37 @@ async function switchChecks(page) {
   }
   check("random to rotation: ten racks end it, with what waiting cost",
         await sees(/25 out of 300/) && await sees(/would have been worth 5 more/) && await sees(/1 of 10/), await main());
+}
+
+async function tallyChecks(page) {
+  const main = () => page.eval(`document.querySelector('main')?.innerText ?? ''`);
+  const sees = (pattern, ms = 8000) => page.waitFor(async () => pattern.test(await main()), ms);
+  const press = async (label) => {
+    await sleep(650);
+    return page.eval(`(() => { const b = [...document.querySelectorAll('main button')].find(x => (x.innerText || x.textContent).trim() === ${JSON.stringify(label)}); b?.click(); return !!b; })()`);
+  };
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 664, deviceScaleFactor: 1, mobile: true });
+  await page.goto(`${BASE}/drills/ten-ball-balls`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('#drill-table') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await press("Start");
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-shoot__balls')`), 10000);
+  await sleep(1000);
+  check("10-ball by balls: nought to nine and a run-out, and it fits the phone", await page.eval(
+    `(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect(); const e = document.querySelector('.nn-shoot__entry');
+      return document.querySelectorAll('.nn-shoot__balls button').length === 10 && /Ran out, \\+10/.test(document.querySelector('.nn-play__commit').innerText)
+        && r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1; })()`));
+  await press("7");
+  await sees(/Rack 2 of 10/i);
+  await press("Ran out, +10");
+  check("10-ball by balls: one tap scores a rack", await sees(/Rack 3 of 10/i) && await sees(/17 so far/), await main());
+  await press("Undo");
+  check("10-ball by balls: undo takes back a rack", await sees(/7 so far/) && await sees(/Rack 2 of 10/i), await main());
+  for (let rack = 2; rack <= 10; rack++) {
+    await press("5");
+    if (rack < 10) await sees(new RegExp(`Rack ${rack + 1} of 10`, "i"));
+  }
+  check("10-ball by balls: ten racks end it", await sees(/52 out of 100/) && await sees(/5\.2 a rack on average/), await main());
 }
 
 async function examChecks(page) {

@@ -196,7 +196,8 @@ public class DrillTests
             drill.Shots.Should().BePositive();
             (drill.Targets.Count == 0 || drill.Shots % drill.Targets.Count == 0).Should().BeTrue(drill.Id);
             DrillScorer.Score(drill, drill.Shots, [.. Enumerable.Repeat(
-                    new DrillShot { Made = true, Points = drill.Grid?.ShotsEach ?? drill.PaperMax, InOrder = DrillScorer.SwitchBalls }, drill.Shots)])
+                    new DrillShot { Made = true, Points = drill.Grid?.ShotsEach ?? drill.PaperMax + drill.BallsEach,
+                    InOrder = drill.Kind == DrillKind.Switch ? DrillScorer.SwitchBalls : null }, drill.Shots)])
                 .Score.Should().Be(drill.MaxScore, drill.Id);
             (drill.IsOwnShot || drill.LayoutUrl is not null || drill.IdeaUrl is not null).Should().BeTrue("the source is linked, not copied");
             $"{drill.Name} {drill.Summary}".Should().NotContain("BU ");
@@ -227,5 +228,16 @@ public class DrillTests
 
         DrillScorer.Score(drill, 10, [.. Enumerable.Repeat(Rack(0, 15), 10)])
             .Should().Match<DrillState>(s => s.Score == 300 && s.IsOver);
+    }
+
+    [Fact]
+    public void TenBallByBalls_IsAPointABall()
+    {
+        var drill = DrillCatalog.Find("ten-ball-balls")!;
+        drill.MaxScore.Should().Be(100);
+        var state = DrillScorer.Score(drill, 10, [.. new[] { 10, 4, 0 }.Select(n => new DrillShot { Points = n, Made = n == 10 })]);
+        (state.Score, state.Made, state.ShotsLeft).Should().Be((14, 1, 7));
+        state.Steps[0].Should().Be(new DrillStep("Racks run out", 3, 1, 2, 0));
+        state.Steps[1].Should().Be(new DrillStep("Balls made", 30, 14, 16, 0, 14, 3));
     }
 }

@@ -121,4 +121,16 @@ public class DrillTextTests
         DrillText.WaitingCost(Racks((5, 10), (2, 13)).Session.Shots).Should().StartWith("On the 2 racks").And.EndWith("7 more.");
         DrillText.WaitingCost(Racks((9, 0), (0, 15)).Session.Shots).Should().BeNull("only a cleared rack shows what waiting cost");
     }
+
+    [Fact]
+    public void TenBallByBalls_IsSaidInRacks()
+    {
+        var drill = DrillCatalog.Find("ten-ball-balls")!;
+        var session = new DrillSession { PlannedShots = 10, Shots = [new DrillShot { Points = 7 }, new DrillShot { Points = 4 }] };
+        var view = new DrillView(session, drill, DrillScorer.Score(drill, 10, session.Shots));
+        DrillText.Next(view).Should().Be("11 so far");
+        DrillText.Score(view).Should().Be("Stopped after 2 of 10 racks, with 11");
+        DrillText.Misses(drill, view.State.Steps[1]).Should().Be("5.5 a rack on average");
+        DrillText.Misses(drill, view.State.Steps[0]).Should().BeNull();
+    }
 }

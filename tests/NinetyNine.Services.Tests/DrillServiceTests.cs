@@ -325,4 +325,20 @@ public class DrillServiceTests(MongoFixture fixture)
         (await _service.RecordAsync(_me, ladder.Session.DrillSessionId, 0, true, points: 5, inOrder: 5))
             .Value!.Session.Shots[0].InOrder.Should().BeNull("other drills have no second number");
     }
+
+    [Fact]
+    public async Task TenBallByBalls_TakesNoughtToTen_AndTenIsARunOut()
+    {
+        var view = await Start("ten-ball-balls");
+        Task<ServiceResult<DrillView>> Rack(int? balls) => _service.RecordAsync(
+            _me, view.Session.DrillSessionId, view.Session.Version, made: false, points: balls);
+
+        (await Rack(11)).ErrorCode.Should().Be("BadPoints");
+        (await Rack(null)).ErrorCode.Should().Be("BadPoints");
+        view = (await Rack(10)).Value!;
+        view.Session.Shots[0].Made.Should().BeTrue();
+        for (var i = 0; i < 9; i++) view = (await Rack(5)).Value!;
+        view.Session.Status.Should().Be(SessionStatus.Completed);
+        (await _service.GetProgressAsync(_me)).Single().Results.Should().Equal(55);
+    }
 }
