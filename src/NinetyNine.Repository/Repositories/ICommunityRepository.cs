@@ -48,6 +48,18 @@ public interface ICommunityRepository
     Task<IReadOnlyList<Community>> ListAllAsync(CancellationToken ct = default);
 
     Task CreateAsync(Community community, CancellationToken ct = default);
+
+    /// <summary>
+    /// Saves what an owner can edit, and the parent. Who owns the community
+    /// and who was removed from it have methods of their own, so that saving
+    /// an older copy cannot undo a removal or a change of owner.
+    /// </summary>
     Task UpdateAsync(Community community, CancellationToken ct = default);
+
+    Task SetOwnerAsync(Guid communityId, Guid ownerPlayerId, CancellationToken ct = default);
+
+    /// <summary>Puts a player on, or takes them off, the list of those who may not come back.</summary>
+    Task SetRemovedAsync(Guid communityId, Guid playerId, bool removed, CancellationToken ct = default);
+
     Task DeleteAsync(Guid communityId, CancellationToken ct = default);
 }

@@ -94,4 +94,27 @@ public class CommunityRepositoryTests(MongoFixture fixture)
         results.Should().OnlyContain(c => c.Visibility == CommunityVisibility.Public);
     }
 
+    [Fact]
+    public async Task SavingAnOlderCopy_DoesNotUndoARemovalOrAChangeOfOwner()
+    {
+        var repo = CreateRepo();
+        var community = MakePlayerOwned($"Stale {Guid.NewGuid():N}");
+        await repo.CreateAsync(community);
+        var older = (await repo.GetByIdAsync(community.CommunityId))!;
+        var (removed, owner) = (Guid.NewGuid(), Guid.NewGuid());
+
+        await repo.SetRemovedAsync(community.CommunityId, removed, removed: true);
+        await repo.SetRemovedAsync(community.CommunityId, removed, removed: true);
+        await repo.SetOwnerAsync(community.CommunityId, owner);
+        older.Description = "Edited meanwhile";
+        await repo.UpdateAsync(older);
+
+        var saved = (await repo.GetByIdAsync(community.CommunityId))!;
+        saved.Description.Should().Be("Edited meanwhile");
+        saved.RemovedPlayerIds.Should().Equal(removed);
+        saved.OwnerPlayerId.Should().Be(owner);
+
+        await repo.SetRemovedAsync(community.CommunityId, removed, removed: false);
+        (await repo.GetByIdAsync(community.CommunityId))!.RemovedPlayerIds.Should().BeEmpty();
+    }
 }

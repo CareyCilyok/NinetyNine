@@ -334,8 +334,7 @@ public sealed class CommunityService(
             InvitedByPlayerId = toMembership.InvitedByPlayerId,
         }, ct);
 
-        community.OwnerPlayerId = transfer.ToPlayerId;
-        await communities.UpdateAsync(community, ct);
+        await communities.SetOwnerAsync(transfer.CommunityId, transfer.ToPlayerId, ct);
 
         transfer.Status = OwnershipTransferStatus.Accepted;
         transfer.RespondedAt = DateTime.UtcNow;
@@ -426,8 +425,7 @@ public sealed class CommunityService(
                 "InviteAlreadyPending", "An invitation is already pending for that player.");
         }
 
-        if (community.RemovedPlayerIds.Remove(invitedPlayerId))
-            await communities.UpdateAsync(community, ct);
+        await communities.SetRemovedAsync(communityId, invitedPlayerId, removed: false, ct);
 
         var inviter = await players.GetByIdAsync(byPlayerId, ct);
         await notificationService.NotifyAsync(
@@ -731,11 +729,7 @@ public sealed class CommunityService(
                 "Only the community owner can remove an admin.");
 
         // Barred first: the other way round they could be back before it was noted.
-        if (!community.RemovedPlayerIds.Contains(targetPlayerId))
-        {
-            community.RemovedPlayerIds.Add(targetPlayerId);
-            await communities.UpdateAsync(community, ct);
-        }
+        await communities.SetRemovedAsync(communityId, targetPlayerId, removed: true, ct);
         await members.RemoveAsync(communityId, targetPlayerId, ct);
         return ServiceResult.Ok();
     }

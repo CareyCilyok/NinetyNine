@@ -100,10 +100,28 @@ public sealed class CommunityRepository(
     {
         ArgumentNullException.ThrowIfNull(community);
 
-        var filter = Builders<Community>.Filter.Eq(c => c.CommunityId, community.CommunityId);
-        var result = await _collection.ReplaceOneAsync(filter, community, cancellationToken: ct);
+        await SetAsync(community.CommunityId, Builders<Community>.Update
+            .Set(c => c.Name, community.Name)
+            .Set(c => c.Slug, community.Slug)
+            .Set(c => c.Description, community.Description)
+            .Set(c => c.Visibility, community.Visibility)
+            .Set(c => c.ParentCommunityId, community.ParentCommunityId)
+            .Set(c => c.SchemaVersion, community.SchemaVersion), ct);
+    }
+
+    public Task SetOwnerAsync(Guid communityId, Guid ownerPlayerId, CancellationToken ct = default) =>
+        SetAsync(communityId, Builders<Community>.Update.Set(c => c.OwnerPlayerId, ownerPlayerId), ct);
+
+    public Task SetRemovedAsync(Guid communityId, Guid playerId, bool removed, CancellationToken ct = default) =>
+        SetAsync(communityId, removed
+            ? Builders<Community>.Update.AddToSet(c => c.RemovedPlayerIds, playerId)
+            : Builders<Community>.Update.Pull(c => c.RemovedPlayerIds, playerId), ct);
+
+    private async Task SetAsync(Guid communityId, UpdateDefinition<Community> update, CancellationToken ct)
+    {
+        var result = await _collection.UpdateOneAsync(c => c.CommunityId == communityId, update, cancellationToken: ct);
         if (result.MatchedCount == 0)
-            throw new KeyNotFoundException($"Community {community.CommunityId} not found.");
+            throw new KeyNotFoundException($"Community {communityId} not found.");
     }
 
     public async Task DeleteAsync(Guid communityId, CancellationToken ct = default)
