@@ -990,14 +990,15 @@ match" instead of "Play again".
 
 ## DEF-029 — The match scoring page did not check the viewer was a player
 
-**Discovered:** 2026-12-12 (pass 2, match play) · **Status:** Fixed for scoring (page 2026-12-12, service 2026-12-13); match detail still open · **Severity:** High (authorization)
+**Discovered:** 2026-12-12 (pass 2, match play) · **Status:** Fixed for scoring (page 2026-12-12, service 2026-12-13); match detail and private venue names 2026-12-17 · **Severity:** High (authorization)
 
 Any signed-in player who had a match's URL got its live scoring screen with Finish
 enabled. **Fix:** `Matches/Play` (which hosts `ConcurrentMatchPlay`) shows "Match not
 found" unless the viewer is in `Match.PlayerIds`. **2026-12-13:** the match screen now scores through `RecordInningAsync` /
 `UndoInningAsync` / `EditInningAsync`, which refuse a caller who is not in
-`Match.PlayerIds` (`NotAuthorized`). **Still open:** `/matches/{id}` (detail) is readable by
-any signed-in player, and the legacy `FinishInningAsync` (no longer called by the UI) takes
+`Match.PlayerIds` (`NotAuthorized`). **2026-12-17:** `/matches/{id}` (detail) needed no
+sign-in at all; it does now. Any signed-in player can read it, like a finished game: the owner's rule is that recent games are
+for signed-in players. A private venue's name is masked there and on game pages, which showed it to everyone. The legacy `FinishInningAsync` (no longer called by the UI) still takes
 no caller.
 
 ## DEF-030 — Race-to and best-of matches cannot be played on one device

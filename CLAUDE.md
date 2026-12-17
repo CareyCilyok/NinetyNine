@@ -454,6 +454,14 @@ is interactive, and Blazor replaces the prerendered copy a script would have fou
 the notifications whose `LinkUrl` is that page as read, so give a notification the address of the page that deals
 with it; a `#place` after it is fine. Owner commands run in another process: what they send shows at the next page.
 
+### Who sees games and venues (owner, 2026-12-17)
+
+- **Recent games, matches and when somebody last played are for signed-in players.** Averages, best scores, ratings and the
+  leaderboard are public. A new page that shows a game needs `[Authorize]`, or has to check for a viewer.
+- **Venues are public information, except private ones** (a home table). To show where a game was played, ask
+  `IVenueService.NameForViewerAsync`, never `GetAsync(...).Name`: it names a private venue only to whoever added it and
+  to the players who were there. Your own lists of your own games may name it.
+
 ### Account deletion
 
 Seven days after a player asks, `HousekeepingService` (hourly, and at every start) erases them through
@@ -722,8 +730,7 @@ backlog entry are still current.
 
 [docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-038. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`), **DEF-030** (race-to / best-of matches cannot be
-played on one device; the formats are hidden) and the open part of **DEF-029** (the match detail page
-is readable by any signed-in player). The UX review backlog is in
+played on one device; the formats are hidden). The UX review backlog is in
 `docs/design/ux-review-2026-12/00-ux-improvement-plan.md` ("Second pass"). DEF-020 (indexes created on
 every DI scope) is fixed: indexes are created once at startup.
 The Web tests are on **bUnit 2.x** (`BunitContext`, `Render<T>`); DEF-016 closed with that

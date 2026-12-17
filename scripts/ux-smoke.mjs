@@ -487,6 +487,7 @@ async function main() {
   await boardChecks(cdp);
   await notificationChecks(cdp);
   await communityChecks(cdp);
+  await signedOutChecks(cdp);
   await raceChecks(cdp);
   await countChecks(cdp);
   await aheadChecks(cdp);
@@ -1426,6 +1427,20 @@ async function formChecks(page) {
   await submit("#invite-display-name", "nobody_by_this_name");
   check("community: inviting answers instead of failing", await says(/no player|not found|No such/i),
         (await page.eval(`document.body.innerText`)).slice(0, 120));
+}
+
+/** What somebody sees who has not signed in. Plain requests, so there is no cookie to forget about. */
+async function signedOutChecks(page) {
+  const board = await (await fetch(`${BASE}/stats`)).text();
+  const player = board.match(/players\/([0-9a-f-]{36})/)?.[1];
+  const profile = await (await fetch(`${BASE}/players/${player}`)).text();
+  check("signed out: a profile keeps recent games and when they played for signed-in players",
+        /Sign in<\/a> to see recent games/.test(profile) && !/Last played|Recent matches|href="\/games\//.test(profile));
+  await page.goto(`${BASE}/players/${player}`);
+  check("signed in: the same profile shows them", await page.eval(`/Last played/.test(document.body.textContent) && !!document.querySelector('a[href^="/games/"]')`));
+  const match = await fetch(`${BASE}/matches/${player}`, { redirect: "manual" });
+  check("signed out: a match asks for a sign-in", match.status === 302 && /\/login/.test(match.headers.get("location") ?? ""), String(match.status));
+  check("signed out: venues are public", (await fetch(`${BASE}/venues`)).status === 200);
 }
 
 /** A public community from start to finish: found, joined, voted in, looked after and deleted. */

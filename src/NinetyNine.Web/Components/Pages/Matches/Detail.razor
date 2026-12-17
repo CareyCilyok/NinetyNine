@@ -1,7 +1,9 @@
 @page "/matches/{MatchId:guid}"
+@attribute [Authorize]
 @inject IMatchService MatchService
 @inject IPlayerRepository PlayerRepository
 @inject IVenueService VenueService
+@inject IHttpContextAccessor HttpContextAccessor
 
 <PageTitle>Match &mdash; NinetyNine</PageTitle>
 
@@ -114,8 +116,10 @@
             if (p is not null) _playerNames[playerId] = p.DisplayName;
         }
 
-        var venue = await VenueService.GetAsync(_detail.Match.VenueId);
-        _venueName = venue?.Name;
+        Guid? viewerId = Guid.TryParse(
+            HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value, out var id) ? id : null;
+        _venueName = await VenueService.NameForViewerAsync(
+            _detail.Match.VenueId, viewerId, wasThere: viewerId is { } me && _detail.Match.PlayerIds.Contains(me));
     }
 
     private static string FormatLabel(MatchFormat format, int target) => format switch

@@ -204,8 +204,8 @@
         // Resolve venue name (best-effort)
         try
         {
-            var venue = await VenueService.GetAsync(game.VenueId);
-            _venueName = venue?.Name;
+            _venueName = await VenueService.NameForViewerAsync(
+                game.VenueId, _playerId, wasThere: game.PlayerId == _playerId);
         }
         catch (Exception ex)
         {

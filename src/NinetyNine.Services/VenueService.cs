@@ -57,10 +57,17 @@ public sealed class VenueService(
             .ToList();
     }
 
+    public async Task<string?> NameForViewerAsync(
+        Guid venueId, Guid? viewerId, bool wasThere, CancellationToken ct = default) =>
+        await venueRepository.GetByIdAsync(venueId, ct) is not { } venue ? null
+        : !venue.Private || wasThere || (viewerId is not null && venue.CreatedByPlayerId == viewerId) ? venue.Name
+        : IVenueService.PrivateVenue;
+
     public bool CanEdit(Venue venue, Guid playerId)
     {
         ArgumentNullException.ThrowIfNull(venue);
-        return venue.CreatedByPlayerId is null || venue.CreatedByPlayerId == playerId;
+        // The edit page shows the address, so a private venue is never up for grabs.
+        return venue.CreatedByPlayerId == playerId || (venue.CreatedByPlayerId is null && !venue.Private);
     }
 
     public async Task<ServiceResult<Venue>> SaveDetailsAsync(

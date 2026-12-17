@@ -14,6 +14,20 @@ public interface IVenueService
     Task DeleteAsync(Guid venueId, CancellationToken ct = default);
 
     /// <summary>
+    /// What to call a venue on a game this viewer may see. A public venue is
+    /// public information. A private one, such as somebody's home, is named
+    /// only to whoever added it and to the players who were there; anyone else
+    /// gets <see cref="PrivateVenue"/>. Null when there is no such venue.
+    /// Every page that shows where a game was played asks this.
+    /// </summary>
+    /// <param name="wasThere">The viewer played in the game.</param>
+    Task<string?> NameForViewerAsync(
+        Guid venueId, Guid? viewerId, bool wasThere, CancellationToken ct = default);
+
+    /// <summary>What a private venue is called for someone who may not know which it is.</summary>
+    const string PrivateVenue = "Private venue";
+
+    /// <summary>
     /// Venues a given viewer may see: every public venue, plus the private
     /// venues that viewer created. Pass <c>null</c> for an anonymous viewer.
     /// </summary>
@@ -21,8 +35,8 @@ public interface IVenueService
 
     /// <summary>
     /// True when <paramref name="playerId"/> may edit the venue's details:
-    /// they created it, or it has no recorded creator (legacy and seeded
-    /// venues, which the first editor claims).
+    /// they created it, or it is public and has no recorded creator (legacy
+    /// and seeded venues, which the first editor claims).
     /// </summary>
     bool CanEdit(Venue venue, Guid playerId);
 

@@ -176,7 +176,8 @@
                         <span class="nn-profile-page__stat-value">@_stats.PerfectFrames</span>
                         <span class="nn-profile-page__stat-label">Perfect frames</span>
                     </div>
-                    @if (_stats.LastPlayed.HasValue)
+                    @* When somebody plays is for signed-in players, like the games themselves. *@
+                    @if (_viewerId is not null && _stats.LastPlayed.HasValue)
                     {
                         <div class="nn-profile-page__stat nn-profile-page__stat--wide">
                             <span class="nn-profile-page__stat-value">@RelativeTime(_stats.LastPlayed.Value)</span>
@@ -297,7 +298,13 @@
                  aria-label="Recent games">
             <h2 class="nn-profile-page__card-title">Recent games</h2>
 
-            @if (_recentGames.Count == 0)
+            @if (_viewerId is null)
+            {
+                <p class="nn-profile-page__games-empty">
+                    <a href="/login?ReturnUrl=/players/@PlayerId">Sign in</a> to see recent games.
+                </p>
+            }
+            else if (_recentGames.Count == 0)
             {
                 <p class="nn-profile-page__games-empty">No games yet.</p>
             }
@@ -310,10 +317,8 @@
                             ? $"/games/{game.GameId}/play"
                             : $"/games/{game.GameId}";
 
-                        var venueIsMasked = _maskedVenueIds.Contains(game.VenueId);
-                        var venueLabel = venueIsMasked
-                            ? "Private venue"
-                            : (_venueNames.TryGetValue(game.VenueId, out var vn) ? vn : "\u2014");
+                        var venueLabel = _venueNames.GetValueOrDefault(game.VenueId, "\u2014");
+                        var venueIsMasked = venueLabel == IVenueService.PrivateVenue;
 
                         <li class="nn-profile-page__game-row" role="listitem">
                             <a href="@href"
@@ -398,7 +403,6 @@
     private string? _avatarUrl;
     private List<Game> _recentGames = [];
     private Dictionary<Guid, string> _venueNames = new();
-    private HashSet<Guid> _maskedVenueIds = new();
     private List<Community> _visibleCommunities = [];
     private List<Match> _recentMatches = [];
     private Dictionary<Guid, string> _matchOpponentNames = new();
@@ -462,9 +466,9 @@
                 Logger.LogWarning(ex, "Failed to load ratings for player {PlayerId}.", PlayerId);
             }
 
-            // Load recent games + resolve venue names, masking private
-            // venues the viewer is not the creator of (plan S3.6).
-            try
+            // Recent games are for signed-in players (owner, 2026-12-17). Private
+            // venues are named only to those IVenueService says.
+            if (_viewerId is not null) try
             {
                 var games = await GameRepository.GetByPlayerAsync(PlayerId, skip: 0, limit: 5);
                 _recentGames = games.OrderByDescending(g => g.WhenPlayed).ToList();
@@ -474,24 +478,8 @@
                 {
                     try
                     {
-                        var venue = await VenueService.GetAsync(venueId);
-                        if (venue is null) continue;
-
-                        // Private venues are visible only to their creator.
-                        // For every other viewer (including the target when
-                        // viewing their own profile but not the creator, and
-                        // any non-creator viewer), mask the venue's name and
-                        // drop the link.
-                        var viewerIsCreator = _viewerId is not null
-                            && venue.CreatedByPlayerId == _viewerId.Value;
-                        if (venue.Private && !viewerIsCreator)
-                        {
-                            _maskedVenueIds.Add(venueId);
-                        }
-                        else
-                        {
-                            _venueNames[venueId] = venue.Name;
-                        }
+                        if (await VenueService.NameForViewerAsync(venueId, _viewerId, _profile.IsOwnProfile) is { } name)
+                            _venueNames[venueId] = name;
                     }
                     catch (Exception ex)
                     {
@@ -541,8 +529,8 @@
                 Logger.LogWarning(ex, "Failed to load communities for player {PlayerId}.", PlayerId);
             }
 
-            // Recent matches (Sprint 10 S10.6)
-            try
+            // Recent matches (Sprint 10 S10.6): signed-in players only, like the games.
+            if (_viewerId is not null) try
             {
                 var matches = await MatchService.ListForPlayerAsync(PlayerId, skip: 0, limit: 5);
                 _recentMatches = matches.ToList();

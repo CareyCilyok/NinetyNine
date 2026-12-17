@@ -143,4 +143,30 @@ public class VenueServiceOwnershipTests(MongoFixture fixture)
         forMe.Should().Contain(mine.VenueId).And.Contain(open.VenueId).And.NotContain(theirs.VenueId);
         forAnon.Should().Contain(open.VenueId).And.NotContain(mine.VenueId).And.NotContain(theirs.VenueId);
     }
+
+    [Fact]
+    public async Task APrivateVenue_IsNamedOnlyToWhoeverAddedIt_AndWhoWasThere()
+    {
+        var (svc, _) = CreateService();
+        var (owner, other) = (Guid.NewGuid(), Guid.NewGuid());
+        async Task<Guid> Add(string name, bool isPrivate) =>
+            (await svc.SaveDetailsAsync(null, name, "1 Main St", "", isPrivate, owner)).Value!.VenueId;
+        var (home, hall) = (await Add("Home Table", true), await Add("The Hall", false));
+
+        (await svc.NameForViewerAsync(home, owner, wasThere: false)).Should().Be("Home Table");
+        (await svc.NameForViewerAsync(home, other, wasThere: true)).Should().Be("Home Table");
+        (await svc.NameForViewerAsync(home, other, wasThere: false)).Should().Be(IVenueService.PrivateVenue);
+        (await svc.NameForViewerAsync(home, null, wasThere: false)).Should().Be(IVenueService.PrivateVenue);
+        (await svc.NameForViewerAsync(hall, null, wasThere: false)).Should().Be("The Hall");
+        (await svc.NameForViewerAsync(Guid.NewGuid(), owner, wasThere: true)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task APrivateVenueWithNoOwner_IsNotForAnybodyToEdit()
+    {
+        var (svc, venues) = CreateService();
+
+        svc.CanEdit(await Seed(venues, owner: null), Guid.NewGuid()).Should().BeTrue();
+        svc.CanEdit(await Seed(venues, owner: null, isPrivate: true), Guid.NewGuid()).Should().BeFalse();
+    }
 }

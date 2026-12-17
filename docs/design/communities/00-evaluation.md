@@ -65,7 +65,7 @@ community without changing that.
 ## Decisions for the owner
 
 1. **The name.** The Chalkboard (owner, 2026-12-17).
-2. **Must profiles and the leaderboard need a sign-in?** Open. Recommended: yes for where and when somebody played.
-   Nothing was changed. The About page says players decide who sees their scores, which is not so today.
+2. **Must profiles and the leaderboard need a sign-in?** Recent games do (owner, 2026-12-17). Averages, ratings and the
+   leaderboard stay public. Venues are public, except private ones.
 3. **Results: opt in or opt out?** Built as opt in, with a switch on the community's page: the choice that shows nobody's
    results unasked.
