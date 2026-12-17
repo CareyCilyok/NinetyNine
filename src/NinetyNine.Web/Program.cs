@@ -171,9 +171,9 @@ builder.Services.AddRateLimiter(options =>
     });
     // The pages that can make the site send an email to whoever is named on them.
     // They post to themselves, so no endpoint carries a policy: it goes by path.
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(AuthEndpoints.EmailLimitFor);
+    options.GlobalLimiter = AuthEndpoints.EmailLimiter();
     options.OnRejected = async (context, ct) =>
-        await context.HttpContext.Response.WriteAsync("Too many tries. Wait ten minutes and try again.", ct);
+        await context.HttpContext.Response.WriteAsync("Too many tries. Wait a while and try again.", ct);
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 });
 

@@ -738,6 +738,26 @@ public class AuthServiceTests(MongoFixture fixture)
     }
 
     [Fact]
+    public async Task ForgotPassword_AskedForAgain_SendsTheSameLink_SoNobodyCanCancelIt()
+    {
+        var (svc, repo, emailSender) = CreateSut();
+        var email = UniqueEmail("again");
+        var player = await RegisterAndVerify(svc, repo, email, UniqueName("Again"));
+        player.PasswordResetToken = "still-good";
+        player.PasswordResetTokenExpiresAt = DateTime.UtcNow.AddMinutes(30);
+        await repo.UpdateAsync(player);
+        emailSender.Clear();
+
+        await svc.ForgotPasswordAsync(email, ResetBase);
+        emailSender.SentEmails.Should().ContainSingle().Which.Url.Should().EndWith("token=still-good");
+
+        player.PasswordResetTokenExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        await repo.UpdateAsync(player);
+        await svc.ForgotPasswordAsync(email, ResetBase);
+        emailSender.SentEmails[^1].Url.Should().NotEndWith("token=still-good", "that one has run out");
+    }
+
+    [Fact]
     public async Task Links_PointAtTheSitesOwnAddress_WhateverTheRequestClaimed()
     {
         var repo = new PlayerRepository(fixture.CreateDbContext(), NullLogger<PlayerRepository>.Instance);

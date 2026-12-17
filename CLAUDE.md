@@ -705,7 +705,7 @@ addresses are never logged. Turning it on is configuration only: see "Email" in
 `docs/deployment.md`.
 
 **Outgoing mail is guarded** (`GuardedEmailSender`, `AuthEndpoints.EmailLimitFor`, `AuthService.LinkBase`): a limit
-per visitor and per account, a daily ceiling that keeps room for password resets, and nothing to addresses that
+per visitor, per account and per address, a daily ceiling that keeps room for password resets, and nothing to addresses that
 cannot exist. Links use `Auth:PublicUrl`, never the request's own address when that is set. A new page that makes
 the site send email must be added to `AuthEndpoints.EmailPaths`. Never log an email address.
 

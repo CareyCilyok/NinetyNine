@@ -357,7 +357,12 @@ public sealed partial class AuthService : IAuthService
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         if (JustSent(player.PasswordResetTokenExpiresAt, PasswordResetTokenExpiry, now)) return AuthResult.Ok();
-        var resetToken = TokenGenerator.Generate();
+
+        // A link that still works is sent again. A new one would cancel it, and
+        // then anybody could keep a player's link from ever working by asking.
+        var resetToken = player.PasswordResetToken is { Length: > 0 } current && player.PasswordResetTokenExpiresAt > now
+            ? current
+            : TokenGenerator.Generate();
         player.PasswordResetToken = resetToken;
         player.PasswordResetTokenExpiresAt = now.Add(PasswordResetTokenExpiry);
 

@@ -23,7 +23,8 @@ public class GuardedEmailSenderTests
         new(_inner, maxPerDay, _clock, NullLogger<GuardedEmailSender>.Instance);
 
     private static Task Notice(GuardedEmailSender s) => s.SendNoticeAsync("ann@mail.com", "Ann", "s", "t", null, null, default);
-    private static Task Verify(GuardedEmailSender s) => s.SendVerificationAsync("ann@mail.com", "Ann", "u", default);
+    private int _who;
+    private Task Verify(GuardedEmailSender s) => s.SendVerificationAsync($"new{_who++}@mail.com", "Ann", "u", default);
     private static Task Reset(GuardedEmailSender s, string to = "ann@mail.com") => s.SendPasswordResetAsync(to, "Ann", "u", default);
 
     [Fact]
@@ -34,11 +35,34 @@ public class GuardedEmailSenderTests
         await sender.Invoking(Notice).Should().ThrowAsync<InvalidOperationException>("notices may use half");
         for (var i = 0; i < 3; i++) await Verify(sender);
         await sender.Invoking(Verify).Should().ThrowAsync<InvalidOperationException>();
-        for (var i = 0; i < 2; i++) await Reset(sender);
+        for (var i = 0; i < 2; i++) await Reset(sender, $"p{i}@mail.com");
         await sender.Invoking(s => Reset(s)).Should().ThrowAsync<InvalidOperationException>("that was the last of ten");
 
         _clock.Now = _clock.Now.AddHours(2);
         await Notice(sender); // a new day
+    }
+
+    [Fact]
+    public async Task OneAddress_CannotUseUpTheDay_OrBeFlooded()
+    {
+        var sender = Sender(maxPerDay: 100);
+        for (var i = 0; i < GuardedEmailSender.LinksPerAddress; i++) await Reset(sender);
+        await sender.Invoking(s => Reset(s, "ANN@mail.com")).Should().ThrowAsync<InvalidOperationException>("five links is plenty");
+        await Reset(sender, "bob@mail.com");
+        await Notice(sender); // other mail still reaches her
+
+        _clock.Now = _clock.Now.AddHours(2);
+        await Reset(sender);
+    }
+
+    [Fact]
+    public async Task TheLastOfTheDay_IsKeptForPeopleAskingForTheFirstTime()
+    {
+        var sender = Sender(maxPerDay: 10);
+        await Reset(sender);
+        for (var i = 0; i < 8; i++) await Reset(sender, $"p{i}@mail.com");
+        await sender.Invoking(s => Reset(s)).Should().ThrowAsync<InvalidOperationException>("ann has had one");
+        await Reset(sender, "bob@mail.com");
     }
 
     [Theory]
@@ -75,7 +99,7 @@ public class GuardedEmailSenderTests
     [Fact]
     public void PagesThatSendMail_AreLimitedByVisitor_AndNothingElseIs()
     {
-        using var limiter = PartitionedRateLimiter.Create<HttpContext, string>(AuthEndpoints.EmailLimitFor);
+        using var limiter = AuthEndpoints.EmailLimiter();
         bool Try(string method, string path, string ip)
         {
             var context = new DefaultHttpContext();

@@ -189,6 +189,9 @@ public static class AuthEndpoints
     internal const int EmailTries = 10;
     private static readonly TimeSpan EmailWindow = TimeSpan.FromMinutes(10);
 
+    /// <summary>The same, over a day. Well under what the site may send, so one visitor cannot use it up.</summary>
+    internal const int EmailTriesPerDay = 30;
+
     private static readonly string[] EmailPaths =
     [
         "/register", "/forgot-password", "/resend-verification",
@@ -196,7 +199,11 @@ public static class AuthEndpoints
     ];
 
     /// <summary>Limits posts to those pages by address, and nothing else.</summary>
-    internal static RateLimitPartition<string> EmailLimitFor(HttpContext context)
+    internal static PartitionedRateLimiter<HttpContext> EmailLimiter() => PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(c => EmailLimitFor(c, EmailTries, EmailWindow)),
+        PartitionedRateLimiter.Create<HttpContext, string>(c => EmailLimitFor(c, EmailTriesPerDay, TimeSpan.FromDays(1))));
+
+    private static RateLimitPartition<string> EmailLimitFor(HttpContext context, int tries, TimeSpan window)
     {
         var path = context.Request.Path.Value?.TrimEnd('/') ?? "";
         if (!HttpMethods.IsPost(context.Request.Method) || !EmailPaths.Contains(path, StringComparer.OrdinalIgnoreCase))
@@ -204,7 +211,7 @@ public static class AuthEndpoints
 
         return RateLimitPartition.GetFixedWindowLimiter(
             $"email:{context.Connection.RemoteIpAddress}",
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = EmailTries, Window = EmailWindow, QueueLimit = 0 });
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = tries, Window = window, QueueLimit = 0 });
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────

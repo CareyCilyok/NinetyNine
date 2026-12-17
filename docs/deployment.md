@@ -556,9 +556,9 @@ never used while it is set, so a forged one cannot put a real reset link on some
 
 | Guard | Limit |
 | --- | --- |
-| Per visitor, at Register, Forgot password and Resend verification | 10 tries in 10 minutes, together |
-| Per account, for another link | one a minute; the page says the same either way |
-| Per day (`Email__MaxPerDay`, 95) | notices may use half, verification four fifths, password resets all of it |
+| Per visitor, at Register, Forgot password and Resend verification | 10 tries in 10 minutes and 30 a day, together |
+| Per account, for another link | one a minute, and 5 a day to one address; the page says the same either way |
+| Per day (`Email__MaxPerDay`, 95) | notices may use half, verification four fifths, repeat links nine tenths, and somebody's first password reset all of it |
 | Addresses nobody can have (`.local`, `.test`, `example.com`) | skipped, so they cannot bounce |
 
 Resend may pause an account when more than 4% of its mail bounces. A day that hits the limit logs
