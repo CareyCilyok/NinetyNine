@@ -517,7 +517,9 @@ owner's own words: don't reword it unasked.
 
 `Web/GameGuides.cs` holds a guide for every game the app scores, and `Pages/HowToPlay.razor` shows them. **They say what the
 engine does, in our own words**: change a rule, a default in `SessionOptions` or a `RuleSet`, and change the guide in the
-same commit. `GameGuidesTests` fails for a game without a guide and for a changed default. Link with `GameGuides.UrlFor(game)`.
+same commit. `GameGuidesTests` fails for a game without a guide and for a changed default. Link with `GameGuides.UrlFor(game)`. Each links to at most two sets
+of published rules, to a page that carries the current edition, with a note where those rules decide something differently. 99
+has none: the owner and George are settling its rules.
 
 ### Sources and credits (`/credits`)
 

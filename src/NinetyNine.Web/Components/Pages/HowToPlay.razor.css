@@ -48,6 +48,7 @@
 }
 
 .nn-howto__games span,
+.nn-howto__differs,
 .nn-howto__foot {
     font-size: var(--nn-text-sm);
     color: var(--nn-text-secondary);
@@ -55,6 +56,10 @@
 
 .nn-howto__foot {
     margin-top: var(--nn-space-6);
+}
+
+.nn-howto__differs {
+    display: block;
 }
 
 .nn-howto dt {

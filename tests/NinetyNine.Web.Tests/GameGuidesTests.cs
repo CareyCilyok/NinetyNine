@@ -141,4 +141,25 @@ public class GameGuidesTests
     public void ThreeFoulsAtAmericanRotation_CostNothingExtra() =>
         Play(GameDiscipline.AmericanRotation, Break(BreakOutcome.Legal), Foul(), Miss, Foul(), Miss, Foul())
             .Should().Match<RackState>(s => !s.IsOver && s.Scores.All(x => x == 0));
+
+    /// <summary>The owner asked for two at most, and none for 99 until its rules are settled.</summary>
+    [Fact]
+    public void EveryGameBut99_LinksToItsPublishedRules()
+    {
+        var credited = Credits.Groups.SelectMany(g => g.Credits).Select(c => c.Url).ToHashSet();
+        foreach (var guide in GameGuides.Guides.Where(g => g.Games.Count > 0))
+        {
+            if (guide.Slug == "99")
+            {
+                guide.OfficialRules.Should().BeEmpty();
+                continue;
+            }
+            guide.OfficialRules.Should().HaveCountGreaterThan(0).And.HaveCountLessThan(3);
+            foreach (var rules in guide.OfficialRules)
+            {
+                rules.Url.Should().StartWith("https://");
+                credited.Should().Contain(rules.Url, "a source in use is credited");
+            }
+        }
+    }
 }

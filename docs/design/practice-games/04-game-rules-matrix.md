@@ -622,3 +622,24 @@ should check it.
 - **"And the break":** usually every rack; some mean only the first.
 - **"The 7"** and **"orange crush"** mean different things in different rooms, so the app names the balls.
 - A spot ball made by the other player, or on a foul, is gone.
+
+## Check against the current rule books (2026-12-17)
+
+Read: WPA *Rules of Play* effective 2026-10-21 (linked from <https://wpapool.com/rules/>) and the *Official Rules of CueSports
+International* (file of 2025-08-12, "effective June 1, 2023", from <https://www.playcsipool.com/bcapl-rules.html>).
+
+- **Nothing the engine does for 8-, 9- or 10-ball, straight pool, One Pocket or banks disagrees with the 2026 WPA edition.**
+- WPA 5.3(c): the three balls past the head string are needed only when nothing is pocketed. The app already worked that way;
+  the guide now says so.
+- WPA 4.3(h): after a foul on an 8-ball break the other player may also take the table as it lies. Nothing to record.
+- **A ball made on a bank pool break does not score.** CSI 7-3 says it outright; it was inferred here.
+- CSI differs from the app where it decides something: 8-ball, ball in hand anywhere after a foul on the break, and no
+  accepting an illegal break; 10-ball, a called 10 wins at any time after the break; 9-ball, no three-ball rule.
+- The American Billiard Club site, once the home of American Rotation, now redirects to a gambling page. **Do not link to it.**
+
+**Texas Express.** The owner likes it for 9-ball. Not linked: there is no official page left. Bob Jewett, on
+[AzBilliards](https://forums.azbilliards.com/threads/rules-for-texas-express-9-ball.123194/), called it essentially the same as the world
+rules (2008), and says its tournaments ended about 2003 and its text was last revised about then (2022). What people mean
+by it (a push-out only after the break, ball in hand anywhere on a foul, balls stay down, slop counts, three fouls lose) is
+what WPA, CSI and this app play. One difference by his account: only fouls with the cue ball count, where WPA makes touching any ball
+a foul. Its own text was not read, so how it treats the break is not known.

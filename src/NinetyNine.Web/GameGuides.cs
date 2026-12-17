@@ -6,12 +6,26 @@ namespace NinetyNine.Web;
 /// <summary>A heading and what is under it.</summary>
 public sealed record GuideSection(string Title, IReadOnlyList<string> Points);
 
+/// <summary>Published rules for a game.</summary>
+/// <param name="Note">Where they differ from how the app scores it, if they do in a way that decides something.</param>
+public sealed record RuleLink(string Title, string Url, string? Note = null);
+
 /// <summary>How to play one game, as this app scores it.</summary>
 /// <param name="Slug">Its address: /how-to-play/{slug}.</param>
 /// <param name="Games">The games it covers.</param>
 /// <param name="Summary">The game in a sentence, for the list.</param>
 public sealed record GameGuide(
-    string Slug, string Name, IReadOnlyList<GameDiscipline> Games, string Summary, IReadOnlyList<GuideSection> Sections);
+    string Slug, string Name, IReadOnlyList<GameDiscipline> Games, string Summary, IReadOnlyList<GuideSection> Sections)
+{
+    /// <summary>
+    /// The published rules, two at most (owner, 2026-12-17). None for 99: the
+    /// owner and George are settling those.
+    /// </summary>
+    public IReadOnlyList<RuleLink> OfficialRules { get; init; } = [];
+
+    /// <summary>Said in place of official rules, where there are none to link to.</summary>
+    public string? RulesNote { get; init; }
+}
 
 /// <summary>
 /// How to play every game the app scores, in our own words. It says what
@@ -41,6 +55,12 @@ public static class GameGuides
         ("Spotted", "A ball comes back up and goes on the spot where the rack starts, or straight behind it."),
         ("Open table", "8-ball, before anybody has solids or stripes."),
     ];
+
+    // Both are pages that always carry the current edition, not a dated file.
+    private static readonly RuleLink Wpa = new("World Pool-Billiard Association, Rules of Play", "https://wpapool.com/rules/");
+
+    private static RuleLink Csi(string? note = null) =>
+        new("CueSports International, used by the BCA Pool League and the USA Pool League", "https://www.playcsipool.com/bcapl-rules.html", note);
 
     private static readonly GuideSection RaceLength = new("Winning", ["Each rack won counts one. The first to the number you agreed wins the race."]);
 
@@ -88,7 +108,7 @@ public static class GameGuides
                     "Make a ball and you keep shooting. The table is still open: what fell doesn't decide who has what.",
                     "The 8 on a legal break doesn't win. You choose: spot it and play on, or break again.",
                     "If nothing drops and fewer than four object balls reach a rail, it's an illegal break. The other player takes the table as it is, breaks again, or makes you break again.",
-                    "A scratch or foul on the break gives the other player ball in hand behind the line.",
+                    "A foul on the break gives the other player ball in hand behind the line, or the table as it is.",
                 ]),
                 new("At the table",
                 [
@@ -107,7 +127,10 @@ public static class GameGuides
                     "You lose the rack if you make the 8 too early, in the wrong pocket, or on a foul.",
                     RaceLength.Points[0],
                 ]),
-            ]),
+            ])
+        {
+            OfficialRules = [Wpa, Csi("After a foul on the break, ball in hand is anywhere. An illegal break is always racked again.")],
+        },
 
         new("9-ball", "9-ball", [GameDiscipline.NineBall],
             "Hit the lowest ball first. Whoever legally makes the 9 wins the rack.",
@@ -117,7 +140,7 @@ public static class GameGuides
                     "Rack nine balls in a diamond, the 1 in front and the 9 in the middle. Hit the 1 first.",
                     "Make a ball and you keep shooting. Make the 9 on a legal break and you win the rack.",
                     "If nothing drops and fewer than four object balls reach a rail, it's a foul, with ball in hand for the other player.",
-                    "If fewer than three balls drop or come up past the line, the break is illegal. The other player shoots from there or makes you shoot.",
+                    "If nothing drops and fewer than three balls come up past the line, the break is illegal. The other player shoots from there or makes you shoot.",
                 ]),
                 new("The push-out",
                 [
@@ -135,7 +158,10 @@ public static class GameGuides
                     "Three fouls in a row lose the rack. Tell a player who is on two: the app counts the third either way.",
                 ]),
                 RaceLength,
-            ]),
+            ])
+        {
+            OfficialRules = [Wpa, Csi("There is no rule about balls coming up past the line on the break.")],
+        },
 
         new("10-ball", "10-ball", [GameDiscipline.TenBall],
             "Like 9-ball, but you call every shot, and the 10 has to be last.",
@@ -159,7 +185,10 @@ public static class GameGuides
                     "Three fouls in a row lose the rack. Tell a player who is on two: the app counts the third either way.",
                 ]),
                 new("Winning", ["Make the 10 when it is the only ball left. That wins the rack.", RaceLength.Points[0]]),
-            ]),
+            ])
+        {
+            OfficialRules = [Wpa, Csi("A called 10 wins at any time after the break. Here it has to be the last ball.")],
+        },
 
         new("one-pocket", "One Pocket", [GameDiscipline.OnePocket],
             $"You each own one corner pocket. The first to make {Target(GameDiscipline.OnePocket)} balls in their own wins the rack.",
@@ -191,7 +220,10 @@ public static class GameGuides
                     RaceLength.Points[0],
                     "To even things up, each player can need a different number, such as 9 to 7. When the two add up to more than 16, the first balls made by the player who needs more come back up, but still count.",
                 ]),
-            ]),
+            ])
+        {
+            OfficialRules = [new("OnePocket.org, Official One Pocket Rules", "https://www.onepocket.org/rules/"), Wpa],
+        },
 
         new("banks", "9-Ball Banks and full-rack banks", [GameDiscipline.NineBallBanks, GameDiscipline.BankPool],
             $"Only bank shots count. First to {Target(GameDiscipline.NineBallBanks)} with nine balls, or {Target(GameDiscipline.BankPool)} with the full rack.",
@@ -219,7 +251,15 @@ public static class GameGuides
                     "Three fouls in a row lose the rack. The rules for owed balls can be changed when you start.",
                 ]),
                 RaceLength,
-            ]),
+            ])
+        {
+            OfficialRules =
+            [
+                Wpa,
+                new("Derby City Classic, 9-Ball Banks", "https://www.derbycityclassic.com/pages/rules",
+                    "Owing 5 loses the rack, and what you both owe cancels. You can choose both when you start."),
+            ],
+        },
 
         new("straight-pool", "Straight pool (14.1)", [GameDiscipline.StraightPool],
             "Make any ball in any pocket, one point each, and keep going from rack to rack.",
@@ -246,7 +286,10 @@ public static class GameGuides
                     "The first to the agreed number wins. Each player can have a different number.",
                     "You can also play it alone for a high run.",
                 ]),
-            ]),
+            ])
+        {
+            OfficialRules = [Wpa, Csi()],
+        },
 
         new("rotation", "Rotation (61)", [GameDiscipline.Rotation],
             $"Every ball is worth its number. {Target(GameDiscipline.Rotation)} of the {RuleSet.For(GameDiscipline.Rotation).RackValue} points wins the rack.",
@@ -278,7 +321,11 @@ public static class GameGuides
                     "If the table is cleared with both of you one point short, whoever made the last ball wins the rack.",
                     RaceLength.Points[0],
                 ]),
-            ]),
+            ])
+        {
+            OfficialRules = [new("Rotation, on Wikipedia, after the Billiard Congress of America rule book", "https://en.wikipedia.org/wiki/Rotation_(pool)")],
+            RulesNote = "Neither the World Pool-Billiard Association nor CueSports International has rules for this game. This account follows the 2006 rule book of the Billiard Congress of America.",
+        },
 
         new("american-rotation", "American Rotation", [GameDiscipline.AmericanRotation],
             $"Rotation with called shots. Points carry from rack to rack, {RuleSet.For(GameDiscipline.AmericanRotation).RackValue} in each.",
@@ -305,7 +352,14 @@ public static class GameGuides
                     "You never lose points you have. Three fouls in a row cost nothing extra.",
                 ]),
                 new("Winning", ["The first to the agreed number wins the game. Each player can have a different number."]),
-            ]),
+            ])
+        {
+            OfficialRules =
+            [
+                new("Joe Tucker, who invented the game: his rules, in his patent application", "https://patents.google.com/patent/US20140243108"),
+                new("Joe Tucker's change to the break, 2014", "https://forums.azbilliards.com/threads/american-rotation-rules-change.380576/"),
+            ],
+        },
 
         new("the-ghost", "The ghost", [],
             "Play 8-, 9- or 10-ball alone, against somebody who never misses.",

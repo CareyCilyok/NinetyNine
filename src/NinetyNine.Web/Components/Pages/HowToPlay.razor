@@ -24,6 +24,29 @@
             </section>
         }
 
+        @if (guide.OfficialRules.Count > 0)
+        {
+            <section aria-labelledby="nn-howto-official">
+                <h2 id="nn-howto-official">Official rules</h2>
+                @if (guide.RulesNote is not null)
+                {
+                    <p>@guide.RulesNote</p>
+                }
+                <ul>
+                    @foreach (var rules in guide.OfficialRules)
+                    {
+                        <li>
+                            <a href="@rules.Url" target="_blank" rel="noopener noreferrer">@rules.Title</a>
+                            @if (rules.Note is not null)
+                            {
+                                <span class="nn-howto__differs">Differs from here: @rules.Note</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
         <p class="nn-howto__foot">
             This is how the app scores it. Rooms differ, so agree yours before you start.
             <a href="/how-to-play#words">What the words mean</a> &middot;
