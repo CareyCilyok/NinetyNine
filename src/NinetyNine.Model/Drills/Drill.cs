@@ -35,8 +35,8 @@ public enum DrillKind
     Switch = 5,
 
     /// <summary>
-    /// Racks worth a point a ball, up to <see cref="Drill.BallsEach"/>. Each
-    /// <see cref="DrillShot"/> is a whole rack.
+    /// Racks or innings worth a point a ball, up to <see cref="Drill.BallsEach"/>.
+    /// Each <see cref="DrillShot"/> is a whole one.
     /// </summary>
     Tally = 6,
 }
@@ -122,8 +122,14 @@ public sealed record Drill
     /// <summary>The distances of a <see cref="DrillKind.Grid"/>.</summary>
     public DrillGrid? Grid { get; init; }
 
-    /// <summary>The balls in each rack of a <see cref="DrillKind.Tally"/>.</summary>
+    /// <summary>The most balls in each turn of a <see cref="DrillKind.Tally"/>.</summary>
     public int BallsEach { get; init; }
+
+    /// <summary>What one turn of a <see cref="DrillKind.Tally"/> is called: a rack or an inning.</summary>
+    public string Turn { get; init; } = "rack";
+
+    /// <summary>Balls made on the break of a <see cref="DrillKind.Tally"/> count. Otherwise they go back up.</summary>
+    public bool BreakCounts { get; init; }
 
     /// <summary>The highest total of a <see cref="DrillKind.Paper"/>.</summary>
     public int PaperMax { get; init; }
@@ -297,10 +303,18 @@ public static class DrillCatalog
         {
             // The 10-ball ghost, scored by balls. The rules come from the
             // thread; that an early 10 counts and the run goes on is ours.
-            Id = "ten-ball-balls", Name = "10-ball by balls", Kind = DrillKind.Tally, Shots = 10, BallsEach = 10,
+            Id = "ten-ball-balls", Name = "10-ball by balls", Kind = DrillKind.Tally, Shots = 10, BallsEach = 10, BreakCounts = true,
             Summary = "Break a 10-ball rack, take ball in hand, and run as many as you can, lowest ball first. A point a ball, over ten racks.",
             Success = "Keep going until you miss, foul or run out.",
             IdeaUrl = "https://forums.azbilliards.com/threads/10-ball-ghost-speed-rating-system.35069/",
+        },
+        new()
+        {
+            // Jerry Briesath's game, by the rules Bob Jewett cites from the BCA book.
+            Id = "equal-offense", Name = "Equal Offense", Kind = DrillKind.Tally, Shots = 10, BallsEach = 20, Turn = "inning",
+            Summary = "Break fifteen balls open, then run up to twenty, any ball you like, racking again as you go. Ten innings.",
+            Success = "Keep going until you miss, foul or make the twentieth.",
+            IdeaUrl = "https://www.snooker.org/Doc/FAQ.shtml",
         },
         new()
         {

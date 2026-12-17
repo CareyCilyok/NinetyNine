@@ -21,10 +21,18 @@ public static class DrillText
         ? $"Level {view.State.Score}"
         : $"{view.State.ShotsTaken} of {view.Session.PlannedShots} {Units(view.Drill)}";
 
-    /// <summary>Each entry is a rack with a score of its own.</summary>
+    /// <summary>Each entry is a rack or an inning with a score of its own.</summary>
     public static bool ScoresRacks(Drill drill) => drill.Kind is DrillKind.Switch or DrillKind.Tally;
 
-    public static string Units(Drill drill) => drill.Kind == DrillKind.Runout || ScoresRacks(drill) ? "racks" : "shots";
+    /// <summary>What one entry is: a shot, a rack or an inning.</summary>
+    public static string Unit(Drill drill) => drill.Kind switch
+    {
+        DrillKind.Runout or DrillKind.Switch => "rack",
+        DrillKind.Tally => drill.Turn,
+        _ => "shot",
+    };
+
+    public static string Units(Drill drill) => $"{Unit(drill)}s";
 
     /// <summary>What the next shot is for, and what it can do.</summary>
     public static string Next(DrillView view)
@@ -73,7 +81,7 @@ public static class DrillText
         if (view.Drill.Kind == DrillKind.Runout) return $"Level {state.Score}, ran {state.Made} of {state.ShotsTaken}";
         if (view.Drill.IsOwnShot) return $"{state.Made} of {state.ShotsTaken} made";
         return view.IsPartial
-            ? $"Stopped after {state.ShotsTaken} of {view.Session.PlannedShots}" + (ScoresRacks(view.Drill) ? $" racks, with {state.Score}" : "")
+            ? $"Stopped after {state.ShotsTaken} of {view.Session.PlannedShots}" + (ScoresRacks(view.Drill) ? $" {Units(view.Drill)}, with {state.Score}" : "")
             : view.Drill.Grid is { } grid
                 ? $"{state.Score} out of 100, made {state.Made} of {grid.Rows * grid.Columns * grid.ShotsEach}"
                 : $"{state.Score} out of {view.Drill.MaxScore}";
@@ -94,7 +102,7 @@ public static class DrillText
         if (drill.Kind == DrillKind.Switch)
             return step.LeftCount == 0 ? null : $"switched after {Number((double)step.LeftTotal / step.LeftCount)} balls on average";
         if (drill.Kind == DrillKind.Tally)
-            return step.LeftCount == 0 ? null : $"{Number((double)step.LeftTotal / step.LeftCount)} a rack on average";
+            return step.LeftCount == 0 ? null : $"{Number((double)step.LeftTotal / step.LeftCount)} {(drill.Turn == "inning" ? "an" : "a")} {drill.Turn} on average";
         if (step.LeftCount > 0)
             return $"{((double)step.LeftTotal / step.LeftCount).ToString("0.#", CultureInfo.InvariantCulture)} left on average when you missed";
         if (!drill.NeedsPosition || step.Tries == step.Made) return null;

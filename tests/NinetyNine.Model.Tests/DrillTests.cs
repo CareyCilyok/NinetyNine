@@ -240,4 +240,14 @@ public class DrillTests
         state.Steps[0].Should().Be(new DrillStep("Racks run out", 3, 1, 2, 0));
         state.Steps[1].Should().Be(new DrillStep("Balls made", 30, 14, 16, 0, 14, 3));
     }
+
+    [Fact]
+    public void EqualOffense_IsTenInningsOfTwenty()
+    {
+        var drill = DrillCatalog.Find("equal-offense")!;
+        drill.MaxScore.Should().Be(200);
+        var state = DrillScorer.Score(drill, 10, [new DrillShot { Points = 20, Made = true }, new DrillShot { Points = 3 }]);
+        state.Score.Should().Be(23);
+        state.Steps[0].Should().Be(new DrillStep("Innings of 20", 2, 1, 1, 0));
+    }
 }

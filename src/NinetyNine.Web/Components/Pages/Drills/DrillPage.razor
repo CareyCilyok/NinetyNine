@@ -45,7 +45,18 @@
                     }
                     else if (_drill.Kind == DrillKind.Tally)
                     {
-                        <text>A point a ball, up to @_drill.BallsEach a rack and @_drill.MaxScore in all. Balls made on the break count.</text>
+                        <text>
+                            A point a ball: @_drill.BallsEach at most each @_drill.Turn, and @_drill.MaxScore in all.
+                            @(_drill.BreakCounts ? "Balls made on the break count." : "")
+                            @if (_drill.Id == "equal-offense")
+                            {
+                                <text>
+                                    In an online competition the middle score was 71, and 136 beat 95 in every 100
+                                    (<a href="https://thepoolscene.com/posts/billiard-instructional-practice-games" target="_blank" rel="noopener noreferrer">the chart</a>).
+                                    Those were players who chose to enter.
+                                </text>
+                            }
+                        </text>
                     }
                     else if (_drill.Kind == DrillKind.Switch)
                     {
@@ -115,7 +126,28 @@
                     </dd>
                 </div>
             }
-            @if (_drill.Kind == DrillKind.Tally)
+            @if (_drill.Id == "equal-offense")
+            {
+                <div>
+                    <dt>Rules</dt>
+                    <dd>
+                        <ul>
+                            <li>Rack all fifteen and break them open. A scratch costs nothing, and any balls you make go back up.</li>
+                            <li>Take ball in hand behind the head string. Call every ball and pocket, in any order.</li>
+                            <li>When one ball is left, rack the other fourteen again and carry on, as in straight pool.</li>
+                            <li>If that&rsquo;s too hard for now, start with ball in hand anywhere, but stick to one way.</li>
+                        </ul>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Where it&rsquo;s from</dt>
+                    <dd>
+                        Jerry Briesath devised it.
+                        The rules are <a href="@_drill.IdeaUrl" target="_blank" rel="noopener noreferrer">summed up here</a>.
+                    </dd>
+                </div>
+            }
+            @if (_drill.Id == "ten-ball-balls")
             {
                 <div>
                     <dt>Rules</dt>

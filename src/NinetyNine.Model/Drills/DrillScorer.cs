@@ -124,7 +124,8 @@ public static class DrillScorer
         var balls = racks.Count * drill.BallsEach;
         return new DrillState(racks.Count, remaining, cleared, 0,
             [
-                new DrillStep("Racks run out", racks.Count, cleared, racks.Count - cleared, 0),
+                new DrillStep(drill.Turn == "rack" ? "Racks run out" : $"{char.ToUpperInvariant(drill.Turn[0])}{drill.Turn[1..]}s of {drill.BallsEach}",
+                    racks.Count, cleared, racks.Count - cleared, 0),
                 new DrillStep("Balls made", balls, score, balls - score, 0, score, racks.Count),
             ],
             score, score, IsOver: remaining == 0, IsSettled: false);

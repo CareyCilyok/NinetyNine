@@ -133,4 +133,16 @@ public class DrillTextTests
         DrillText.Misses(drill, view.State.Steps[1]).Should().Be("5.5 a rack on average");
         DrillText.Misses(drill, view.State.Steps[0]).Should().BeNull();
     }
+
+    [Fact]
+    public void EqualOffense_IsSaidInInnings()
+    {
+        var drill = DrillCatalog.Find("equal-offense")!;
+        var session = new DrillSession { PlannedShots = 10, Shots = [new DrillShot { Points = 20 }, new DrillShot { Points = 5 }] };
+        var view = new DrillView(session, drill, DrillScorer.Score(drill, 10, session.Shots));
+        DrillText.Progress(view).Should().Be("2 of 10 innings");
+        DrillText.Score(view).Should().Be("Stopped after 2 of 10 innings, with 25");
+        DrillText.Misses(drill, view.State.Steps[1]).Should().Be("12.5 an inning on average");
+        DrillText.Units(DrillCatalog.Find("cut-ladder")!).Should().Be("shots");
+    }
 }

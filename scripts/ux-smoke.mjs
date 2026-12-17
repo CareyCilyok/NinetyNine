@@ -1202,6 +1202,26 @@ async function tallyChecks(page) {
     if (rack < 10) await sees(new RegExp(`Rack ${rack + 1} of 10`, "i"));
   }
   check("10-ball by balls: ten racks end it", await sees(/52 out of 100/) && await sees(/5\.2 a rack on average/), await main());
+
+  await page.goto(`${BASE}/drills/equal-offense`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('#drill-table') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  check("equal offense: the rules and whose game it is", await sees(/Jerry Briesath/) && await sees(/behind the head string/));
+  await press("Start");
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-shoot__balls')`), 10000);
+  await sleep(1000);
+  check("equal offense: nought to nineteen still fit the phone", await page.eval(
+    `(() => { const r = document.querySelector('.nn-play__commit').getBoundingClientRect(); const e = document.querySelector('.nn-shoot__entry');
+      return document.querySelectorAll('.nn-shoot__balls button').length === 20
+        && r.bottom <= innerHeight + 1 && e.scrollHeight <= e.clientHeight + 1; })()`));
+  await press("14");
+  check("equal offense: it counts innings", await sees(/Inning 2 of 10/i) && await sees(/14 so far/), await main());
+  await press("All 20");
+  for (let inning = 3; inning <= 10; inning++) {
+    await sees(new RegExp(`Inning ${inning} of 10`, "i"));
+    await press("2");
+  }
+  check("equal offense: ten innings end it", await sees(/50 out of 200/) && await sees(/5 an inning on average/), await main());
 }
 
 async function examChecks(page) {

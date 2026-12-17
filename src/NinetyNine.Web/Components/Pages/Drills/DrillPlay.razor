@@ -32,7 +32,7 @@ else
     <div class="@(over ? "nn-play nn-play--done nn-play--scroll nn-shoot" : "nn-play nn-shoot")" data-nn-play>
         <header class="nn-play__top">
             <div class="nn-play__where">
-                <h1 class="nn-play__frame">@(over ? "Done" : IsRunout ? $"Level {state.Score}" : _view.Drill.Grid is not null ? $"{state.ShotsTaken + 1} of {_view.Session.PlannedShots}" : $"{(InRacks ? "Rack" : "Shot")} {state.ShotsTaken + 1} of {_view.Session.PlannedShots}")</h1>
+                <h1 class="nn-play__frame">@(over ? "Done" : IsRunout ? $"Level {state.Score}" : _view.Drill.Grid is not null ? $"{state.ShotsTaken + 1} of {_view.Session.PlannedShots}" : $"{TurnName} {state.ShotsTaken + 1} of {_view.Session.PlannedShots}")</h1>
                 <p class="nn-play__meta">
                     @DrillText.Name(_view.Drill, _view.Session.ShotName) &middot; @(IsRunout && !over ? $"rack {state.ShotsTaken + 1} · " : "")@TableSizes.Label(_view.Session.Table.Size)
                 </p>
@@ -178,7 +178,7 @@ else
                     }
                     <a href="/drills/@_view.Drill.Id" class="btn btn-outline-secondary">How it&rsquo;s going</a>
                 </div>
-                <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo the last @(IsRunout || InRacks ? "rack" : _view.Drill.Grid is null ? "shot" : "three")</button>
+                <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo the last @(_view.Drill.Grid is null ? DrillText.Unit(_view.Drill) : "three")</button>
             </section>
         }
         else if (IsSwitch)
@@ -218,7 +218,7 @@ else
                 }
                 @if (_view.Drill.Kind == DrillKind.Tally)
                 {
-                    <p class="nn-shoot__ask" id="nn-shoot-balls">How many did you make, with the break?</p>
+                    <p class="nn-shoot__ask" id="nn-shoot-balls">@(_view.Drill.BreakCounts ? "How many did you make, with the break?" : "How many did you make?")</p>
                     <div class="nn-shoot__left nn-shoot__balls" role="group" aria-labelledby="nn-shoot-balls">
                         @for (var i = 0; i < _view.Drill.BallsEach; i++)
                         {
@@ -257,7 +257,7 @@ else
                 }
                 <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter" disabled="@_busy"
                         @onclick="() => RecordAsync(true, null, points: _view.Drill.Grid?.ShotsEach ?? _view.Drill.BallsEach)">
-                    @(IsRunout ? "Ran it" : _view.Drill.Kind == DrillKind.Tally ? $"Ran out, +{_view.Drill.BallsEach}" : _view.Drill.Grid is { } all ? $"All {all.ShotsEach}" : "Made it")
+                    @(IsRunout ? "Ran it" : _view.Drill.Kind == DrillKind.Tally ? _view.Drill.Turn == "rack" ? $"Ran out, +{_view.Drill.BallsEach}" : $"All {_view.Drill.BallsEach}" : _view.Drill.Grid is { } all ? $"All {all.ShotsEach}" : "Made it")
                 </button>
             </div>
         }
@@ -290,17 +290,18 @@ else
     private async Task LoadAsync() => _view = (await Drills.GetAsync(_viewerId, SessionId)).Value;
 
     private bool IsSwitch => _view!.Drill.Kind == DrillKind.Switch;
+    private string TurnName => DrillText.Unit(_view!.Drill) is var unit ? $"{char.ToUpperInvariant(unit[0])}{unit[1..]}" : "";
     private bool InRacks => DrillText.ScoresRacks(_view!.Drill);
 
     /// <summary>What each rack came to, with a dash for the ones still to come.</summary>
     private RenderFragment RackScores =>
-        @<ol class="nn-shoot__steps" style="--nn-steps: @_view!.Session.PlannedShots" aria-label="Points a rack">
+        @<ol class="nn-shoot__steps" style="--nn-steps: @_view!.Session.PlannedShots" aria-label="Points each @DrillText.Unit(_view.Drill)">
             @for (var i = 0; i < _view.Session.PlannedShots; i++)
             {
                 var shot = _view.Session.Shots.ElementAtOrDefault(i);
                 var here = i == _view.Session.Shots.Count && _view.Session.Status == SessionStatus.InProgress;
                 <li class="@(here ? "nn-shoot__step nn-shoot__step--here" : "nn-shoot__step")" aria-current="@(here ? "step" : null)"
-                    aria-label="@($"Rack {i + 1}{(shot is null ? "" : $", {DrillScorer.RackPoints(shot)} points")}")">
+                    aria-label="@($"{TurnName} {i + 1}{(shot is null ? "" : $", {DrillScorer.RackPoints(shot)} points")}")">
                     @(shot is null ? "–" : DrillScorer.RackPoints(shot))
                 </li>
             }
