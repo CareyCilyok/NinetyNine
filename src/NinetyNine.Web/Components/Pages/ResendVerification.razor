@@ -24,9 +24,8 @@
         @if (!CanResend)
         {
             <div class="alert alert-info" role="status">
-                @(AuthOptions.Value.RequireEmailVerification
-                    ? "This site can't send email yet, so a verification link isn't available. Ask the person who invited you for help."
-                    : "This site doesn't ask you to verify your email. You can sign in as soon as you have an account.")
+                This site can't send email yet, so a verification link isn't available.
+                @(AuthOptions.Value.RequireEmailVerification ? "Ask the person who invited you for help." : "You can sign in without one.")
             </div>
         }
 
@@ -73,7 +72,12 @@
     private bool _isSubmitting;
     private bool _submitted;
 
-    private bool CanResend => AuthOptions.Value.RequireEmailVerification && AuthOptions.Value.CanSendEmail;
+    /// <summary>
+    /// Wherever email can be sent, whether or not sign-in needs a verified address:
+    /// otherwise nobody could verify before that is switched on, and switching it on
+    /// would lock everybody out.
+    /// </summary>
+    private bool CanResend => AuthOptions.Value.CanSendEmail;
 
     private async Task HandleSubmitAsync()
     {

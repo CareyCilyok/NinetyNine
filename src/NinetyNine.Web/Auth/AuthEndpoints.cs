@@ -194,7 +194,7 @@ public static class AuthEndpoints
 
     private static readonly string[] EmailPaths =
     [
-        "/register", "/forgot-password", "/resend-verification",
+        "/register", "/forgot-password", "/resend-verification", "/settings/email", "/admin",
         "/api/auth/register", "/api/auth/forgot-password", "/api/auth/resend-verification",
     ];
 

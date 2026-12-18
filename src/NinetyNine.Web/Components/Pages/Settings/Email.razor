@@ -6,6 +6,8 @@
 @inject IPlayerRepository PlayerRepository
 @inject IHttpContextAccessor HttpContextAccessor
 @inject IOptions<AuthOptions> AuthOptions
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
 
 @*
     Email settings: whether the address is verified, and whether notifications
@@ -51,10 +53,18 @@
             }
             else if (!_player.EmailVerified)
             {
-                <p>
-                    Email is only sent to an address you have confirmed is yours.
-                    <a href="/resend-verification">Send me a verification link</a>.
-                </p>
+                <p>Email is only sent to an address you have confirmed is yours.</p>
+                @if (_linkMessage is not null)
+                {
+                    <div class="alert alert-info" role="status">@_linkMessage</div>
+                }
+                else
+                {
+                    <form method="post" @formname="send-link" @onsubmit="SendLinkAsync" class="mb-3">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-outline-primary">Send me a verification link</button>
+                    </form>
+                }
             }
 
             <EditForm Model="_model" method="post" OnSubmit="HandleSubmitAsync" FormName="email-settings">
@@ -83,6 +93,22 @@
 
     private Player? _player;
     private bool _saved;
+    private string? _linkMessage;
+
+    private async Task SendLinkAsync()
+    {
+        if (_player is null || _player.EmailVerified) return;
+
+        if (!EmailAddresses.CanReceive(_player.EmailAddress))
+        {
+            _linkMessage = "Your address cannot receive mail. Ask the site's owner to correct it.";
+            return;
+        }
+
+        await AuthService.ResendVerificationAsync(
+            _player.EmailAddress, new Uri(Navigation.BaseUri).GetLeftPart(UriPartial.Authority));
+        _linkMessage = "A link is on its way to your address. It is good for a day. If it has not come in a few minutes, look in your spam folder.";
+    }
 
     protected override async Task OnInitializedAsync()
     {

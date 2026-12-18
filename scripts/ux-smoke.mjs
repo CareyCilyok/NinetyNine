@@ -1488,6 +1488,8 @@ async function adminChecks(page) {
 
 /** What somebody sees who has not signed in. Plain requests, so there is no cookie to forget about. */
 async function signedOutChecks(page) {
+  const resend = await (await fetch(`${BASE}/resend-verification`)).text();
+  check("signed out: a verification link can be asked for whether or not one is required", /id="email"/.test(resend));
   const board = await (await fetch(`${BASE}/stats`)).text();
   const player = board.match(/players\/([0-9a-f-]{36})/)?.[1];
   const profile = await (await fetch(`${BASE}/players/${player}`)).text();
