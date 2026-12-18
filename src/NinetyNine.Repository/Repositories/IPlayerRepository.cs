@@ -16,6 +16,9 @@ public interface IPlayerRepository
 
     /// <summary>Look up a player by their current password reset token. Returns null if not found.</summary>
     /// <remarks>Caller is responsible for expiry checks.</remarks>
+    /// <summary>The player waiting to change to a new address with this token, or null.</summary>
+    Task<Player?> GetByPendingEmailTokenAsync(string token, CancellationToken ct = default);
+
     Task<Player?> GetByPasswordResetTokenAsync(string token, CancellationToken ct = default);
 
     /// <summary>True if a player with the given email already exists (case-insensitive).</summary>

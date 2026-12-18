@@ -489,6 +489,7 @@ async function main() {
   await communityChecks(cdp);
   await signedOutChecks(cdp);
   await adminChecks(cdp);
+  await emailChecks(cdp);
   await raceChecks(cdp);
   await countChecks(cdp);
   await aheadChecks(cdp);
@@ -1465,6 +1466,23 @@ async function formChecks(page) {
   await submit("#invite-display-name", "nobody_by_this_name");
   check("community: inviting answers instead of failing", await says(/no player|not found|No such/i),
         (await page.eval(`document.body.innerText`)).slice(0, 120));
+}
+
+/** The Email page: its forms post from a real browser, which a direct request cannot show (DEF-039). */
+async function emailChecks(page) {
+  const alert = () => page.eval(`[...document.querySelectorAll('main .alert, .nn-auth-card .alert')].map(a => a.textContent.trim()).join(' | ')`);
+  await page.goto(`${BASE}/settings/email`);
+  await page.eval(`document.querySelector('#email-notify').form.querySelector('button[type=submit]').click()`);
+  check("email: the notification switch saves", await page.waitFor(async () => /Saved/.test(await alert()), 8000), await alert());
+
+  await page.goto(`${BASE}/settings/email`);
+  await page.eval(`(() => {
+    const set = (q, v) => { const e = document.querySelector(q); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('#new-email', 'somebody.new@players.winnerbreaks.com'); set('#email-password', 'not-my-password');
+    document.querySelector('#new-email').form.querySelector('button[type=submit]').click();
+  })()`);
+  check("email: changing the address needs the password", await page.waitFor(async () => /password isn.t right/.test(await alert()), 8000), await alert());
+  check("email: and nothing is waiting after a refusal", !/Waiting for you/.test(await page.eval(`document.querySelector('main').innerText`)));
 }
 
 /** The administrators' page: for carey here, and a missing page for anybody else. */

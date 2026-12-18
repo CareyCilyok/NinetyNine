@@ -63,6 +63,19 @@ public class Player
     public DateTime? EmailVerificationTokenExpiresAt { get; set; }
 
     /// <summary>
+    /// An address the player has asked to change to. It replaces
+    /// <see cref="EmailAddress"/> only when the link sent to it is used, so an
+    /// address is never the player's until they have shown they receive mail there.
+    /// </summary>
+    public string? PendingEmailAddress { get; set; }
+
+    /// <summary>The token in the link sent to <see cref="PendingEmailAddress"/>.</summary>
+    public string? PendingEmailToken { get; set; }
+
+    /// <summary>UTC expiry time for <see cref="PendingEmailToken"/>.</summary>
+    public DateTime? PendingEmailTokenExpiresAt { get; set; }
+
+    /// <summary>
     /// A 32-byte, URL-safe base64 token issued when the player requests a password reset.
     /// Null until a reset is requested, and cleared once the reset completes.
     /// </summary>

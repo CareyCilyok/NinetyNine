@@ -67,10 +67,48 @@
                 }
             }
 
+            @* An EditForm that posts gets its antiforgery token from Blazor. A second,
+               explicit one makes every post a 400 (DEF-003, DEF-039). *@
+            <h2 class="h5 mt-4">Change my address</h2>
+            @if (_changeMessage is not null)
+            {
+                <div class="alert @(_changeFailed ? "alert-warning" : "alert-info")" role="status">@_changeMessage</div>
+            }
+            else if (_player.PendingEmailAddress is { Length: > 0 } pending && _player.PendingEmailTokenExpiresAt > DateTime.UtcNow)
+            {
+                <p>
+                    Waiting for you to use the link sent to <strong>@pending</strong>.
+                    Your address changes when you do.
+                </p>
+            }
+            @if (!AuthOptions.Value.CanSendEmail)
+            {
+                <p class="text-muted">An address can be changed here once this site can send email.</p>
+            }
+            else if (_changeMessage is null || _changeFailed)
+            {
+                <EditForm Model="_change" method="post" OnSubmit="ChangeAsync" FormName="change-email" class="mb-4">
+                    <div class="mb-2">
+                        <label class="form-label" for="new-email">New address</label>
+                        <InputText id="new-email" type="email" class="form-control" @bind-Value="_change.NewEmail"
+                                   autocomplete="email" required maxlength="254" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="email-password">Your password</label>
+                        <InputText id="email-password" type="password" class="form-control" @bind-Value="_change.Password"
+                                   autocomplete="current-password" required />
+                    </div>
+                    <p class="text-muted small">
+                        A link goes to the new address. Nothing changes until you use it.
+                    </p>
+                    <button type="submit" class="btn btn-outline-primary">Send the link</button>
+                </EditForm>
+            }
+
+            <h2 class="h5 mt-4">Notifications</h2>
             <EditForm Model="_model" method="post" OnSubmit="HandleSubmitAsync" FormName="email-settings">
-                <AntiforgeryToken />
                 <div class="form-check mb-3">
-                    <InputCheckbox id="email-notify" class="form-check-input" @bind-Value="_model!.Notify" />
+                    <InputCheckbox id="email-notify" class="form-check-input" @bind-Value="_model.Notify" />
                     <label class="form-check-label" for="email-notify">
                         Also email me about friend requests, invitations and replies to my feedback
                     </label>
@@ -88,8 +126,31 @@
 </div>
 
 @code {
+    // More than one form on the page: a post sets the models of the forms that
+    // were not sent to null, so neither may stay null (DEF-035).
     [SupplyParameterFromForm(FormName = "email-settings")]
-    private EmailModel? _model { get; set; }
+    private EmailModel _model { get; set => field = value ?? new(); } = new();
+
+    [SupplyParameterFromForm(FormName = "change-email")]
+    private ChangeModel _change { get; set => field = value ?? new(); } = new();
+
+    private string? _changeMessage;
+    private bool _changeFailed;
+
+    private async Task ChangeAsync()
+    {
+        if (_player is null) return;
+
+        var result = await AuthService.RequestEmailChangeAsync(
+            _player.PlayerId, _change.NewEmail, _change.Password,
+            new Uri(Navigation.BaseUri).GetLeftPart(UriPartial.Authority));
+
+        _changeFailed = !result.Success;
+        _changeMessage = result.Success
+            ? "If that address can be used, a link is on its way to it. Your address changes when you use the link, which is good for a day."
+            : result.ErrorMessage;
+        _change = new();
+    }
 
     private Player? _player;
     private bool _saved;
@@ -112,10 +173,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // An unticked checkbox posts no field at all, and a form that posts no
-        // field for the model binds the model to null. Never leave it null.
-        _model ??= new EmailModel();
-
         var claim = HttpContextAccessor.HttpContext?.User?.FindFirst(ClaimNames.PlayerId)?.Value;
         if (!Guid.TryParse(claim, out var playerId)) return;
 
@@ -123,14 +180,14 @@
 
         // On a GET, show the stored choice. On a POST the form supplied it.
         if (_player is not null && HttpContextAccessor.HttpContext?.Request.Method != "POST")
-            _model!.Notify = _player.EmailNotificationsEnabled;
+            _model.Notify = _player.EmailNotificationsEnabled;
     }
 
     private async Task HandleSubmitAsync()
     {
         if (_player is null) return;
 
-        _player.EmailNotificationsEnabled = _model!.Notify;
+        _player.EmailNotificationsEnabled = _model.Notify;
         await PlayerRepository.UpdateAsync(_player);
         _saved = true;
     }
@@ -138,5 +195,11 @@
     private sealed class EmailModel
     {
         public bool Notify { get; set; }
+    }
+
+    private sealed class ChangeModel
+    {
+        public string NewEmail { get; set; } = "";
+        public string Password { get; set; } = "";
     }
 }

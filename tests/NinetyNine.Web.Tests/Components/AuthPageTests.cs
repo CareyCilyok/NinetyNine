@@ -39,6 +39,10 @@ public class AuthPageTests : BunitContext
         public Queue<AuthResult> ResetResponses { get; } = new();
         public Queue<AuthResult> ResendResponses { get; } = new();
 
+        public Task<AuthResult> RequestEmailChangeAsync(
+            Guid playerId, string newEmail, string currentPassword, string verifyUrlBase, CancellationToken ct = default)
+            => Task.FromResult(AuthResult.Ok());
+
         public Task<AuthResult<Player>> RegisterAsync(
             string email, string displayName, string password, string confirmPassword,
             string verifyUrlBase, CancellationToken ct = default)
@@ -85,6 +89,8 @@ public class AuthPageTests : BunitContext
         public Task<Player?> GetByEmailVerificationTokenAsync(string token, CancellationToken ct = default)
             => Task.FromResult<Player?>(null);
         public Task<Player?> GetByPasswordResetTokenAsync(string token, CancellationToken ct = default)
+            => Task.FromResult<Player?>(null);
+        public Task<Player?> GetByPendingEmailTokenAsync(string token, CancellationToken ct = default)
             => Task.FromResult<Player?>(null);
         public Task<bool> EmailExistsAsync(string email, CancellationToken ct = default)
             => Task.FromResult(false);

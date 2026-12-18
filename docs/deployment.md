@@ -496,6 +496,11 @@ password and history are not touched, and they can sign in with either capitaliz
 docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --edit-player george --display-name George --clear-fargo
 ```
 
+`--email <address>` gives the account a new address, stored as **not verified**, and cancels links sent to the
+old one. It is for an account whose address cannot receive mail: once sign-in requires a verified address,
+that player can neither verify it nor sign in to change it. They then ask for a link from the sign-in page.
+The address is never printed. Anybody else changes their own at Menu → Email.
+
 ### Email
 
 **On in production since 2026-12-17**, through Resend, from `noreply@winnerbreaks.com`.
@@ -595,7 +600,8 @@ gh variable set ADMINS --body "<id>"                                            
 Off unless the repository variable `AUTH_REQUIRE_EMAIL_VERIFICATION` is `true`. **Look before turning it
 on:** `--inventory` ends its accounts with "IF EMAIL VERIFICATION WERE REQUIRED TO SIGN IN", naming who
 would be locked out, and `/admin` shows the same. A player who is locked out asks for a link from the
-sign-in page. One whose address cannot receive mail cannot: correct the address first.
+sign-in page. One whose address cannot receive mail cannot, but is not locked out if the seeder marked it verified:
+they change it themselves at Menu → Email ("Change my address"), which verifies the new one.
 
 ```bash
 gh variable set AUTH_REQUIRE_EMAIL_VERIFICATION --body true    # then deploy

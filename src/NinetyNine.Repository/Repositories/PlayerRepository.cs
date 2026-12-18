@@ -33,6 +33,14 @@ public sealed class PlayerRepository(INinetyNineDbContext context, ILogger<Playe
     /// </summary>
     /// <param name="token">The email verification token to look up.</param>
     /// <param name="ct">Optional cancellation token.</param>
+    public async Task<Player?> GetByPendingEmailTokenAsync(string token, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return null;
+
+        var filter = Builders<Player>.Filter.Eq(p => p.PendingEmailToken, token);
+        return await _collection.Find(filter).FirstOrDefaultAsync(ct);
+    }
+
     public async Task<Player?> GetByEmailVerificationTokenAsync(string token, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(token)) return null;

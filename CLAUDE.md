@@ -747,7 +747,7 @@ backlog entry are still current.
 
 ### Open defects
 
-[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-038. Open: **DEF-011** (BL0008, suppressed
+[docs/defects.md](docs/defects.md) tracks DEF-001 … DEF-039. Open: **DEF-011** (BL0008, suppressed
 via `NoWarn`), **DEF-030** (race-to / best-of matches cannot be
 played on one device; the formats are hidden). The UX review backlog is in
 `docs/design/ux-review-2026-12/00-ux-improvement-plan.md` ("Second pass"). DEF-020 (indexes created on
@@ -764,6 +764,12 @@ copies off (`Player.EmailNotificationsEnabled`, Menu → Email). `NotificationSe
 holds the emailed types with the email's whole subject and body: the email never carries the in-app message, which can contain names players chose. Recipient
 addresses are never logged. It is configuration only (`SMTP_*` and `EMAIL_FROM` on the GitHub `production`
 environment): see "Email" in `docs/deployment.md`.
+
+**Changing an email address** (`/settings/email`, `IAuthService.RequestEmailChangeAsync`): the player gives the new address
+and their password, and a link goes to the new address. `Player.EmailAddress` changes only when that link is used, and is
+then verified; until then the new one waits in `Player.PendingEmailAddress`. The old address, if it was verified, is told.
+An address somebody else has gets the same answer and no email. Nothing else may write `EmailAddress` on a live account.
+A posting `EditForm` must not contain `<AntiforgeryToken />`: Blazor adds one, and two make every post a 400 (DEF-039).
 
 **Outgoing mail is guarded** (`GuardedEmailSender`, `AuthEndpoints.EmailLimitFor`, `AuthService.LinkBase`): a limit
 per visitor and per link, a daily ceiling that keeps room for password resets, and nothing to addresses that

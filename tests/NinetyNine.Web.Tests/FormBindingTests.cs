@@ -34,4 +34,22 @@ public class FormBindingTests
         properties.Select(m => m.Groups["property"].Value.Trim()).Should().OnlyContain(
             p => p.Contains("set => field = value ?? new();"));
     }
+
+    /// <summary>
+    /// Blazor gives a posting EditForm its antiforgery token. A second, explicit
+    /// one makes the browser send two, and every post is refused with a 400
+    /// (DEF-003, and again in DEF-039). A plain form element still needs its own.
+    /// </summary>
+    [Fact]
+    public void AnEditForm_NeverCarriesASecondAntiforgeryToken()
+    {
+        var doubled = Directory.GetFiles(ComponentsRoot(), "*.razor", SearchOption.AllDirectories)
+            .Where(f => Regex.Matches(
+                    Regex.Replace(File.ReadAllText(f), @"@\*.*?\*@", "", RegexOptions.Singleline),
+                    @"<EditForm\b.*?</EditForm>", RegexOptions.Singleline)
+                .Any(form => form.Value.Contains("<AntiforgeryToken")))
+            .Select(f => Path.GetRelativePath(ComponentsRoot(), f));
+
+        doubled.Should().BeEmpty();
+    }
 }

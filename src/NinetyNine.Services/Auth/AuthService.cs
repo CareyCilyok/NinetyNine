@@ -282,6 +282,9 @@ public sealed partial class AuthService : IAuthService
             return AuthResult.Fail("Invalid or expired verification link.");
 
         var player = await _playerRepository.GetByEmailVerificationTokenAsync(token, ct);
+        if (player is null && await _playerRepository.GetByPendingEmailTokenAsync(token, ct) is { } changing)
+            return await ConfirmEmailChangeAsync(changing, ct);
+
         if (player is null)
         {
             _logger.LogWarning("Email verification failed: token not found.");
@@ -416,30 +419,8 @@ public sealed partial class AuthService : IAuthService
         if (player is null)
             return AuthResult.Fail("Account not found.");
 
-        // The same lockout as sign-in. Being signed in is not proof of knowing
-        // the password — a borrowed or stolen session could otherwise guess the
-        // current one here without limit.
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        if (player.LockedOutUntil.HasValue && player.LockedOutUntil > now)
-            return AuthResult.Fail(ChangeLockedOut);
-
-        var verify = _passwordHasher.VerifyHashedPassword(player, player.PasswordHash, currentPassword ?? "");
-        if (verify == PasswordVerificationResult.Failed)
-        {
-            player.FailedLoginAttempts++;
-            var locked = player.FailedLoginAttempts >= MaxFailedAttempts;
-            if (locked)
-            {
-                player.LockedOutUntil = now.Add(LockoutDuration);
-                player.FailedLoginAttempts = 0;
-            }
-            await _playerRepository.UpdateAsync(player, ct);
-
-            _logger.LogWarning(
-                "Password change refused for player {PlayerId}: current password wrong (locked: {Locked}).",
-                playerId, locked);
-            return AuthResult.Fail(locked ? ChangeLockedOut : "Your current password isn't right.");
-        }
+        if (await CheckCurrentPasswordAsync(player, currentPassword, "Password change", ct) is { } wrong)
+            return AuthResult.Fail(wrong);
 
         var errors = PasswordValidator.Validate(newPassword);
         if (errors.Count > 0)
@@ -453,6 +434,138 @@ public sealed partial class AuthService : IAuthService
 
         _logger.LogInformation("Player {PlayerId} changed their password.", playerId);
         await NotifyPasswordChangedAsync(player, ct);
+        return AuthResult.Ok();
+    }
+
+    /// <summary>
+    /// What to say when the current password is wrong or the account is locked,
+    /// or null when it is right. The same lockout as sign-in: being signed in is
+    /// not proof of knowing the password, and a borrowed or stolen session could
+    /// otherwise guess it here without limit.
+    /// </summary>
+    private async Task<string?> CheckCurrentPasswordAsync(Player player, string? password, string what, CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        if (player.LockedOutUntil.HasValue && player.LockedOutUntil > now)
+            return ChangeLockedOut;
+
+        var verify = _passwordHasher.VerifyHashedPassword(player, player.PasswordHash, password ?? "");
+        if (verify != PasswordVerificationResult.Failed) return null;
+
+        player.FailedLoginAttempts++;
+        var locked = player.FailedLoginAttempts >= MaxFailedAttempts;
+        if (locked)
+        {
+            player.LockedOutUntil = now.Add(LockoutDuration);
+            player.FailedLoginAttempts = 0;
+        }
+        await _playerRepository.UpdateAsync(player, ct);
+
+        _logger.LogWarning(
+            "{What} refused for player {PlayerId}: current password wrong (locked: {Locked}).",
+            what, player.PlayerId, locked);
+        return locked ? ChangeLockedOut : "Your current password isn't right.";
+    }
+
+    /// <inheritdoc />
+    public async Task<AuthResult> RequestEmailChangeAsync(
+        Guid playerId,
+        string newEmail,
+        string currentPassword,
+        string verifyUrlBase,
+        CancellationToken ct = default)
+    {
+        var player = await _playerRepository.GetByIdAsync(playerId, ct);
+        if (player is null || player.RetiredAt is not null)
+            return AuthResult.Fail("Account not found.");
+
+        if (!_options.CanSendEmail)
+            return AuthResult.Fail("This site cannot send email, so an address cannot be changed here.");
+
+        var address = newEmail?.Trim().ToLowerInvariant() ?? "";
+        if (address.Length > 254 || !EmailAddresses.CanReceive(address))
+            return AuthResult.Fail("Enter an email address that can receive mail.");
+
+        if (await CheckCurrentPasswordAsync(player, currentPassword, "Email change", ct) is { } wrong)
+            return AuthResult.Fail(wrong);
+
+        if (string.Equals(address, player.EmailAddress, StringComparison.OrdinalIgnoreCase))
+            return AuthResult.Fail("That is already your address.");
+
+        // Somebody else's address: say what is always said, and send nothing.
+        if (await _playerRepository.EmailExistsAsync(address, ct))
+        {
+            _logger.LogWarning("Email change for player {PlayerId} not started: the address is in use.", playerId);
+            return AuthResult.Ok();
+        }
+
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        player.PendingEmailAddress = address;
+        player.PendingEmailToken = TokenGenerator.Generate();
+        player.PendingEmailTokenExpiresAt = now.Add(VerificationTokenExpiry);
+        await _playerRepository.UpdateAsync(player, ct);
+
+        var url = $"{LinkBase(verifyUrlBase)}/verify-email?token={Uri.EscapeDataString(player.PendingEmailToken)}";
+        await TrySendEmailAsync(
+            () => _emailSender.SendNoticeAsync(
+                address, player.DisplayName,
+                "Confirm your new NinetyNine email address",
+                "Somebody asked to use this address for a NinetyNine account. If that was you, confirm it within a day " +
+                "and it replaces the address you have now. If it was not, there is nothing to do: nothing changes.",
+                url,
+                "Use this address",
+                ct),
+            "email change", player.PlayerId);
+
+        _logger.LogInformation("Player {PlayerId} asked to change their email address.", playerId);
+        return AuthResult.Ok();
+    }
+
+    /// <summary>Finishes a change of address from the link sent to the new one.</summary>
+    private async Task<AuthResult> ConfirmEmailChangeAsync(Player player, CancellationToken ct)
+    {
+        const string Refused = "Invalid or expired verification link.";
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        var address = player.PendingEmailAddress;
+
+        if (player.RetiredAt is not null || string.IsNullOrWhiteSpace(address)
+            || player.PendingEmailTokenExpiresAt is not { } until || until < now
+            || await _playerRepository.EmailExistsAsync(address, ct))
+        {
+            _logger.LogWarning("Email change failed for player {PlayerId}: the link is no longer good.", player.PlayerId);
+            return AuthResult.Fail(Refused);
+        }
+
+        var old = player.EmailAddress;
+        var tellOld = player.EmailVerified && EmailAddresses.CanReceive(old);
+
+        player.EmailAddress = address;
+        player.EmailVerified = true;
+        player.PendingEmailAddress = null;
+        player.PendingEmailToken = null;
+        player.PendingEmailTokenExpiresAt = null;
+        // Links sent to the old address stop working.
+        player.EmailVerificationToken = null;
+        player.EmailVerificationTokenExpiresAt = null;
+        player.PasswordResetToken = null;
+        player.PasswordResetTokenExpiresAt = null;
+        await _playerRepository.UpdateAsync(player, ct);
+
+        _logger.LogInformation("Player {PlayerId} changed their email address.", player.PlayerId);
+
+        // How the owner of the old address finds out, when it was not them.
+        if (tellOld)
+        {
+            await TrySendEmailAsync(
+                () => _emailSender.SendNoticeAsync(
+                    old, player.DisplayName,
+                    "Your NinetyNine email address was changed",
+                    "The email address on your NinetyNine account was just changed, so email from the site no longer comes here. " +
+                    "If that was you, there is nothing to do. If it was not, tell the site owner.",
+                    null, null, ct),
+                "email changed", player.PlayerId);
+        }
+
         return AuthResult.Ok();
     }
 

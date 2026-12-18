@@ -57,4 +57,37 @@ public class PlayerEditServiceTests(MongoFixture fixture)
         foreach (var bad in new[] { "Taken", "no spaces", "<b>" })
             (await editor.EditAsync(new PlayerEdit("Gina", bad, false), apply: true)).ErrorCode.Should().Be("NameNotAvailable");
     }
+
+    [Fact]
+    public async Task EditPlayer_SetsANewAddressAsNotVerified_AndNeverPrintsIt()
+    {
+        var svc = CreateService(out var ctx);
+        var repo = new PlayerRepository(ctx, NullLogger<PlayerRepository>.Instance);
+        var editor = new PlayerEditService(repo, svc);
+        var player = await svc.RegisterAsync("Gus", "Mock", "mock-sub-gus");
+        player.EmailAddress = "gus@example.local";
+        player.EmailVerified = true;
+        player.PasswordResetToken = "old-link";
+        player.PendingEmailAddress = "half-done@players.winnerbreaks.com";
+        await repo.UpdateAsync(player);
+        var other = await svc.RegisterAsync("Other", "Mock", "mock-sub-other");
+        other.EmailAddress = "taken@players.winnerbreaks.com";
+        await repo.UpdateAsync(other);
+
+        const string Fresh = "gus.real@players.winnerbreaks.com";
+        var dry = await editor.EditAsync(new PlayerEdit("Gus", null, false, $" {Fresh.ToUpperInvariant()} "), apply: false);
+        dry.Value.Should().ContainSingle().Which.Should().NotContain("@").And.Contain("not verified");
+        (await repo.GetByIdAsync(player.PlayerId))!.EmailAddress.Should().Be("gus@example.local", "a dry run changes nothing");
+
+        (await editor.EditAsync(new PlayerEdit("Gus", null, false, Fresh), apply: true)).Success.Should().BeTrue();
+        var after = (await repo.GetByIdAsync(player.PlayerId))!;
+        (after.EmailAddress, after.EmailVerified).Should().Be((Fresh, false));
+        (after.PasswordResetToken, after.PendingEmailAddress).Should().Be((null, null));
+
+        (await editor.EditAsync(new PlayerEdit("Gus", null, false, "taken@players.winnerbreaks.com"), apply: true))
+            .ErrorCode.Should().Be("EmailNotAvailable");
+        (await editor.EditAsync(new PlayerEdit("Gus", null, false, "gus@example.local"), apply: true))
+            .ErrorCode.Should().Be("EmailCannotReceive");
+        (await editor.EditAsync(new PlayerEdit("Gus", null, false, Fresh), apply: true)).Value.Should().BeEmpty("it is already that");
+    }
 }

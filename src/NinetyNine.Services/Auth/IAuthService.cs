@@ -113,6 +113,20 @@ public interface IAuthService
         CancellationToken ct = default);
 
     /// <summary>
+    /// Starts a change of email address: the current password must be right,
+    /// and a link goes to the new address. Nothing changes until that link is
+    /// used (through <see cref="VerifyEmailAsync"/>), and then the new address
+    /// is verified. Succeeds without sending when somebody else has the
+    /// address, so that this cannot be used to find out who has an account.
+    /// </summary>
+    Task<AuthResult> RequestEmailChangeAsync(
+        Guid playerId,
+        string newEmail,
+        string currentPassword,
+        string verifyUrlBase,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Changes a signed-in player's password. The current password must be
     /// supplied and correct; the new one must satisfy <see cref="PasswordValidator"/>
     /// and differ from the current one.

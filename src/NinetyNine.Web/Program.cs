@@ -244,6 +244,7 @@ if (resetIndex >= 0)
 // Corrects one account from the host. A dry run unless --apply is given:
 //
 //   docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --edit-player george --display-name George --clear-fargo
+//   ... --edit-player George --email <address>     a new address, stored as not verified, and never printed
 var editIndex = Array.IndexOf(args, "--edit-player");
 if (editIndex >= 0)
 {
@@ -256,7 +257,7 @@ if (editIndex >= 0)
     using var scope = app.Services.CreateScope();
     var applyEdit = args.Contains("--apply");
     var edited = await ActivatorUtilities.CreateInstance<NinetyNine.Services.Maintenance.PlayerEditService>(scope.ServiceProvider)
-        .EditAsync(new(After("--edit-player") ?? "", After("--display-name"), args.Contains("--clear-fargo")), applyEdit);
+        .EditAsync(new(After("--edit-player") ?? "", After("--display-name"), args.Contains("--clear-fargo"), After("--email")), applyEdit);
     if (!edited.Success)
     {
         Console.Error.WriteLine(edited.ErrorMessage);

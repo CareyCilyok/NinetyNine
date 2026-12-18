@@ -52,6 +52,106 @@ public class AuthServiceTests(MongoFixture fixture)
         return player;
     }
 
+    // ── Changing the email address ────────────────────────────────────────────
+
+    private static string RealAddress(string prefix) => $"{prefix}_{Guid.NewGuid():N}@players.winnerbreaks.com";
+
+    private static async Task<Player> RegisterAt(AuthService svc, IPlayerRepository repo, string address, bool verified = true)
+    {
+        var player = (await svc.RegisterAsync(address, UniqueName("Em"), ValidPassword, ValidPassword, VerifyBase)).Value!;
+        player.EmailVerified = verified;
+        await repo.UpdateAsync(player);
+        return player;
+    }
+
+    private static string TokenIn(string? link) => Uri.UnescapeDataString(link!.Split("token=")[1]);
+
+    [Fact]
+    public async Task ChangeEmail_NothingChangesUntilTheLinkIsUsed_ThenTheNewAddressIsVerified()
+    {
+        var (svc, repo, email) = CreateSut();
+        var (old, fresh) = (RealAddress("old"), RealAddress("new"));
+        var player = await RegisterAt(svc, repo, old);
+        email.Clear();
+
+        (await svc.RequestEmailChangeAsync(player.PlayerId, fresh, "not-the-password", VerifyBase)).Success.Should().BeFalse();
+        email.SentEmails.Should().BeEmpty();
+        (await repo.GetByIdAsync(player.PlayerId))!.PendingEmailAddress.Should().BeNull();
+
+        (await svc.RequestEmailChangeAsync(player.PlayerId, $"  {fresh.ToUpperInvariant()} ", ValidPassword, VerifyBase))
+            .Success.Should().BeTrue();
+        var asked = (await repo.GetByIdAsync(player.PlayerId))!;
+        asked.EmailAddress.Should().Be(old, "the link has not been used");
+        asked.PendingEmailAddress.Should().Be(fresh);
+        var link = email.Notices.Should().ContainSingle().Which;
+        link.To.Should().Be(fresh);
+        link.Link.Should().StartWith($"{VerifyBase}/verify-email?token=");
+        (await svc.LoginAsync(old, ValidPassword)).Success.Should().BeTrue();
+        email.Clear();
+
+        (await svc.VerifyEmailAsync(TokenIn(link.Link))).Success.Should().BeTrue();
+        var changed = (await repo.GetByIdAsync(player.PlayerId))!;
+        (changed.EmailAddress, changed.EmailVerified).Should().Be((fresh, true));
+        (changed.PendingEmailAddress, changed.PendingEmailToken, changed.PendingEmailTokenExpiresAt).Should().Be((null, null, null));
+        (await svc.LoginAsync(fresh, ValidPassword)).Success.Should().BeTrue();
+        (await svc.LoginAsync(old, ValidPassword)).Success.Should().BeFalse();
+        email.Notices.Should().ContainSingle("the old address is told, in case it was not its owner")
+            .Which.To.Should().Be(old);
+
+        (await svc.VerifyEmailAsync(TokenIn(link.Link))).Success.Should().BeFalse("a link works once");
+    }
+
+    [Fact]
+    public async Task ChangeEmail_ToSomebodyElsesAddress_SaysTheSameAndSendsNothing()
+    {
+        var (svc, repo, email) = CreateSut();
+        var theirs = RealAddress("theirs");
+        await RegisterAt(svc, repo, theirs);
+        var player = await RegisterAt(svc, repo, RealAddress("mine"));
+        email.Clear();
+
+        (await svc.RequestEmailChangeAsync(player.PlayerId, theirs, ValidPassword, VerifyBase)).Success.Should().BeTrue();
+
+        email.SentEmails.Should().BeEmpty();
+        (await repo.GetByIdAsync(player.PlayerId))!.PendingEmailAddress.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ChangeEmail_RefusesAnAddressThatCannotReceive_AndTheOneAlreadyHeld()
+    {
+        var (svc, repo, _) = CreateSut();
+        var mine = RealAddress("mine");
+        var player = await RegisterAt(svc, repo, mine);
+
+        foreach (var bad in new[] { "", "not an address", "someone@example.local", "someone@example.com", mine })
+            (await svc.RequestEmailChangeAsync(player.PlayerId, bad, ValidPassword, VerifyBase)).Success.Should().BeFalse(bad);
+    }
+
+    [Fact]
+    public async Task ChangeEmail_ALinkThatRanOut_OrAnAddressTakenSince_ChangesNothing()
+    {
+        var (svc, repo, email) = CreateSut();
+        var old = RealAddress("old");
+
+        var late = await RegisterAt(svc, repo, old, verified: false);
+        email.Clear();
+        await svc.RequestEmailChangeAsync(late.PlayerId, RealAddress("new"), ValidPassword, VerifyBase);
+        var stored = (await repo.GetByIdAsync(late.PlayerId))!;
+        stored.PendingEmailTokenExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        await repo.UpdateAsync(stored);
+        (await svc.VerifyEmailAsync(TokenIn(email.Notices.Single().Link))).Success.Should().BeFalse();
+        (await repo.GetByIdAsync(late.PlayerId))!.EmailAddress.Should().Be(old);
+
+        var wanted = RealAddress("wanted");
+        var slow = await RegisterAt(svc, repo, RealAddress("slow"));
+        email.Clear();
+        await svc.RequestEmailChangeAsync(slow.PlayerId, wanted, ValidPassword, VerifyBase);
+        var token = TokenIn(email.Notices.Single().Link);
+        await RegisterAt(svc, repo, wanted);
+        (await svc.VerifyEmailAsync(token)).Success.Should().BeFalse("somebody registered with it first");
+        (await repo.GetByIdAsync(slow.PlayerId))!.EmailAddress.Should().NotBe(wanted);
+    }
+
     [Fact]
     public async Task ChangePassword_CorrectCurrent_SwapsThePasswordAndStampsIt()
     {

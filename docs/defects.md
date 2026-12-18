@@ -1213,3 +1213,19 @@ for a community that anybody can join.
 | An owner could be outside their own community, as with Global | Joining makes them its owner there |
 
 `ux-smoke.mjs` takes a community from its creation to its deletion with two players.
+
+---
+
+## DEF-039 — Nothing on the Email page could be saved
+
+**Discovered:** 2026-12-17, while adding a form to the page · **Status:** Fixed 2026-12-17 ·
+**Severity:** Medium. The switch for email copies of notifications never saved from a browser.
+
+**Symptom.** Pressing Save on `/settings/email` answered 400, "A valid antiforgery token was not provided".
+
+**Cause.** DEF-003 again. The page's `EditForm` had an explicit `<AntiforgeryToken />` as well as the one Blazor adds
+to a posting `EditForm`, so the browser sent two. A direct post with one token worked, which is why nothing noticed.
+
+**Fix.** The explicit token is gone from the page's `EditForm`s. `FormBindingTests.AnEditForm_NeverCarriesASecondAntiforgeryToken`
+fails for any `EditForm` with one, and `ux-smoke.mjs` now saves the switch in a browser.
+
