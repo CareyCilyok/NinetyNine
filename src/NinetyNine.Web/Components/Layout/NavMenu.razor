@@ -22,6 +22,7 @@
     OnNavigate is an optional parent callback — MainLayout uses it to
     close the mobile drawer after a link is activated.
 *@
+@inject NinetyNine.Services.Admin.IAdminService Admin
 
 <ul class="nn-nav" role="list">
     <li class="nn-nav__item">
@@ -214,6 +215,21 @@
             <span class="nn-nav__label">About</span>
         </NavLink>
     </li>
+    @if (_isAdmin)
+    {
+        <li class="nn-nav__item">
+            <NavLink class="nn-nav__link"
+                     href="admin"
+                     Match="NavLinkMatch.Prefix"
+                     @onclick="HandleNavigate">
+                <img src="icons/phosphor/regular/gear.svg"
+                     alt=""
+                     role="presentation"
+                     class="nn-nav__icon" />
+                <span class="nn-nav__label">Admin</span>
+            </NavLink>
+        </li>
+    }
 </ul>
 
 @code {
@@ -234,6 +250,18 @@
 
     [CascadingParameter(Name = "UnreadNotificationCount")]
     public long UnreadNotificationCount { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    private bool _isAdmin;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationStateTask is null) return;
+        var user = (await AuthenticationStateTask).User;
+        _isAdmin = Guid.TryParse(user.FindFirst(ClaimNames.PlayerId)?.Value, out var id) && Admin.IsAdmin(id);
+    }
 
     private async Task HandleNavigate()
     {

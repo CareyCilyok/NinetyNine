@@ -1,0 +1,142 @@
+@page "/admin"
+@attribute [Authorize]
+@using Microsoft.Extensions.Options
+@using NinetyNine.Services.Admin
+@using NinetyNine.Services.Auth
+@inject IAdminService Admin
+@inject IHttpContextAccessor HttpContextAccessor
+@inject IOptions<AuthOptions> AuthOptions
+@inject NavigationManager Navigation
+
+@*
+    The administrators' page: every account and whether its email is verified.
+    IAdminService decides who may see it. Anybody else gets the same answer as
+    for a page that does not exist. It shows no address and no password, and
+    it is a static page with a plain form post, so it needs no circuit.
+*@
+
+@if (_accounts is null)
+{
+    <PageTitle>Not Found</PageTitle>
+    <h1>404 &mdash; Page not found</h1>
+    <p>The page you requested does not exist. <a href="/">Return home</a>.</p>
+}
+else
+{
+    <PageTitle>Admin &mdash; NinetyNine</PageTitle>
+
+    <div class="nn-page nn-admin">
+        <h1>Admin</h1>
+
+        <p class="nn-admin__summary">
+            @_accounts.Count accounts: @Count(EmailState.Verified) verified,
+            @Count(EmailState.NotVerified) not verified,
+            @(Count(EmailState.VerifiedNowhere) + Count(EmailState.Unreachable)) at an address that cannot receive mail.
+            Signing in @(AuthOptions.Value.RequireEmailVerification ? "requires" : "does not require") a verified address.
+        </p>
+
+        @if (_message is not null)
+        {
+            <div class="alert @(_failed ? "alert-warning" : "alert-success")" role="status">@_message</div>
+        }
+
+        <form method="post" @formname="send-link" @onsubmit="SendAsync">
+            <AntiforgeryToken />
+            <div class="nn-admin__scroll">
+                <table class="nn-admin__table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Player</th>
+                            <th scope="col">Joined</th>
+                            <th scope="col">Last signed in</th>
+                            <th scope="col">Email</th>
+                            <th scope="col"><span class="visually-hidden">Action</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var account in _accounts)
+                        {
+                            <tr>
+                                <th scope="row">
+                                    <a href="/players/@account.PlayerId">@account.DisplayName</a>
+                                    @if (account.IsAdmin)
+                                    {
+                                        <span class="badge text-bg-secondary">admin</span>
+                                    }
+                                </th>
+                                <td>@Day(account.CreatedAt)</td>
+                                <td>@(account.LastLoginAt is { } last ? Day(last) : "never")</td>
+                                <td>@EmailText(account.Email)</td>
+                                <td>
+                                    @if (account.Email == EmailState.NotVerified && AuthOptions.Value.CanSendEmail)
+                                    {
+                                        <button type="submit" name="PlayerId" value="@account.PlayerId"
+                                                class="btn btn-sm btn-outline-primary">
+                                            Send link<span class="visually-hidden"> to @account.DisplayName</span>
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </form>
+
+        <p class="nn-admin__note">
+            Dates are UTC. Email addresses and passwords are not shown here. A link is sent at most once a minute.
+        </p>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromForm(FormName = "send-link")]
+    private Guid? PlayerId { get; set; }
+
+    private IReadOnlyList<AdminAccount>? _accounts;
+    private Guid _callerId;
+    private string? _message;
+    private bool _failed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var context = HttpContextAccessor.HttpContext;
+        Guid.TryParse(context?.User.FindFirst(ClaimNames.PlayerId)?.Value, out _callerId);
+
+        var result = await Admin.ListAccountsAsync(_callerId);
+        _accounts = result.Value;
+        if (_accounts is null && context is { Response.HasStarted: false })
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+    }
+
+    private async Task SendAsync()
+    {
+        if (_accounts is null || PlayerId is not { } playerId) return;
+
+        var name = _accounts.FirstOrDefault(a => a.PlayerId == playerId)?.DisplayName ?? "that player";
+        var result = await Admin.SendVerificationLinkAsync(
+            _callerId, playerId, new Uri(Navigation.BaseUri).GetLeftPart(UriPartial.Authority));
+
+        _failed = !result.Success;
+        _message = result.ErrorCode switch
+        {
+            null => $"A verification link is on its way to {name}, unless one was sent in the last minute.",
+            "AlreadyVerified" => $"{name} is already verified.",
+            "CannotReceive" => $"{name} has no address a link can reach.",
+            _ => "That did not work.",
+        };
+    }
+
+    private int Count(EmailState state) => _accounts!.Count(a => a.Email == state);
+
+    private static string Day(DateTime when) => when.ToString("yyyy-MM-dd");
+
+    private static string EmailText(EmailState state) => state switch
+    {
+        EmailState.Verified => "Verified",
+        EmailState.NotVerified => "Not verified",
+        EmailState.VerifiedNowhere => "Marked verified, but cannot receive mail",
+        EmailState.Unreachable => "Not verified, and cannot receive mail",
+        _ => "Account deleted",
+    };
+}

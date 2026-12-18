@@ -1,5 +1,7 @@
 @page "/menu"
 @attribute [Authorize]
+@inject NinetyNine.Services.Admin.IAdminService Admin
+@inject IHttpContextAccessor HttpContextAccessor
 
 @*
     Menu — every destination on one static page. This is where the phone tab
@@ -37,6 +39,10 @@
         <li><a href="/settings/email">Email</a></li>
         <li><a href="/settings/activity">Settings</a></li>
         <li><a href="/feedback">Feedback</a></li>
+        @if (_isAdmin)
+        {
+            <li><a href="/admin">Admin</a></li>
+        }
         <li><a href="/how-to-play">How to play</a></li>
         <li><a href="/about">About</a></li>
         <li><a href="/credits">Sources and credits</a></li>
@@ -53,3 +59,11 @@
     @* The tab bar hides the footer on a phone, so the count is here too. *@
     <p class="nn-menu__count"><UserCount /></p>
 </div>
+
+@code {
+    private bool _isAdmin;
+
+    protected override void OnInitialized() =>
+        _isAdmin = Guid.TryParse(HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value, out var id)
+                   && Admin.IsAdmin(id);
+}

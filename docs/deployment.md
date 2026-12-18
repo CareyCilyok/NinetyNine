@@ -577,6 +577,30 @@ profile before email reaches them.
 
 The recipient's address is not written to the logs.
 
+### Administrators and the accounts page (`/admin`)
+
+An administrator sees every account at `/admin`: display name, when it joined, the last sign-in and
+whether its email is verified, with a button that sends an unverified player a new link. It shows no
+address and no password. Anybody else gets "page not found".
+
+Administrators are player ids in the repository variable `ADMINS`, comma-separated. No page grants it.
+
+```bash
+docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-whoami <name>   # prints the id
+gh variable set ADMINS --body "<id>"                                               # then deploy
+```
+
+### Requiring a verified email to sign in
+
+Off unless the repository variable `AUTH_REQUIRE_EMAIL_VERIFICATION` is `true`. **Look before turning it
+on:** `--inventory` ends its accounts with "IF EMAIL VERIFICATION WERE REQUIRED TO SIGN IN", naming who
+would be locked out, and `/admin` shows the same. A player who is locked out asks for a link from the
+sign-in page. One whose address cannot receive mail cannot: correct the address first.
+
+```bash
+gh variable set AUTH_REQUIRE_EMAIL_VERIFICATION --body true    # then deploy
+```
+
 ### Feedback (`--feedback-*`)
 
 Players flag things from the scoring screen's menu or the Feedback page. Whoever is listed as a

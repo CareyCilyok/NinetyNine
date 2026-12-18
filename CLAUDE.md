@@ -462,6 +462,15 @@ with it; a `#place` after it is fine. Owner commands run in another process: wha
   `IVenueService.NameForViewerAsync`, never `GetAsync(...).Name`: it names a private venue only to whoever added it and
   to the players who were there. Your own lists of your own games may name it.
 
+### Administrators (`/admin`)
+
+`IAdminService` decides who is one: player ids in configuration (`Admin:PlayerIds`, or the repository variable
+`ADMINS`), never granted by a page. `Admin:DevAdminDisplayNames` is honored in Development only (`carey` there). Every
+method takes the caller and returns `AdminNotFound` to anybody else, and the page then answers 404, the same as a page
+that does not exist. `AdminAccount` carries no address, password or token, so the page cannot show one: keep it that way.
+`EmailAddresses.StateOf` is the one place that says whether an account's email is verified and can receive mail;
+`--inventory` uses it too. A new admin page calls `IAdminService` and shows the 404 itself.
+
 ### Account deletion
 
 Seven days after a player asks, `HousekeepingService` (hourly, and at every start) erases them through

@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<Maintenance.SiteMaintenanceService>();
         services.AddScoped<Maintenance.SitePruneService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<Admin.IAdminService, Admin.AdminService>();
 
         // Friends + Communities (Sprint 1+) — plan docs/plans/friends-communities-v1.md
         services.AddScoped<IFriendService, FriendService>();

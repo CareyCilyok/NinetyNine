@@ -1,3 +1,4 @@
+using NinetyNine.Services.Auth;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;

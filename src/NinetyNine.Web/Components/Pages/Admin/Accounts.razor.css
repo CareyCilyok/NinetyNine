@@ -1,0 +1,30 @@
+.nn-admin__summary,
+.nn-admin__note {
+    color: var(--nn-text-muted, inherit);
+}
+
+.nn-admin__scroll {
+    overflow-x: auto;
+}
+
+.nn-admin__table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.nn-admin__table th,
+.nn-admin__table td {
+    padding: 0.5rem 0.75rem 0.5rem 0;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--nn-border, rgba(128, 128, 128, 0.3));
+    white-space: nowrap;
+}
+
+.nn-admin__table thead th {
+    font-weight: 600;
+}
+
+.nn-admin__table tbody th {
+    font-weight: 500;
+}

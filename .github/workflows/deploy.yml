@@ -210,6 +210,10 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # Not a secret: the player ids that triage feedback (a repository variable).
           FEEDBACK_TRIAGERS: ${{ vars.FEEDBACK_TRIAGERS }}
+          # Not a secret: the player ids that may open /admin (a repository variable).
+          ADMINS: ${{ vars.ADMINS }}
+          # "true" makes sign-in need a verified address. Unset, it does not.
+          AUTH_REQUIRE_EMAIL_VERIFICATION: ${{ vars.AUTH_REQUIRE_EMAIL_VERIFICATION }}
           # Outgoing email, through Resend. Without SMTP_HOST the site sends
           # nothing and says so.
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
@@ -232,6 +236,7 @@ jobs:
             printf 'GOOGLE_CLIENT_ID=%s\n'        "$GOOGLE_CLIENT_ID"
             printf 'GOOGLE_CLIENT_SECRET=%s\n'    "$GOOGLE_CLIENT_SECRET"
             printf 'FEEDBACK_TRIAGERS=%s\n'       "$FEEDBACK_TRIAGERS"
+            printf 'ADMINS=%s\n'                  "$ADMINS"
             printf 'PUBLIC_URL=%s\n'              "$PUBLIC_URL"
             if [ -n "$CLOUDFLARE_TUNNEL_TOKEN" ]; then
               printf 'CLOUDFLARE_TUNNEL_TOKEN=%s\n' "$CLOUDFLARE_TUNNEL_TOKEN"
@@ -245,6 +250,7 @@ jobs:
             # In single quotes, so that compose takes a $ or a # in it as it is.
             [ -n "$SMTP_PASSWORD" ] && printf "SMTP_PASSWORD='%s'\n" "$SMTP_PASSWORD"
             [ -n "$EMAIL_FROM" ]    && printf 'EMAIL_FROM=%s\n'    "$EMAIL_FROM"
+            [ -n "$AUTH_REQUIRE_EMAIL_VERIFICATION" ] && printf 'AUTH_REQUIRE_EMAIL_VERIFICATION=%s\n' "$AUTH_REQUIRE_EMAIL_VERIFICATION"
             true
           } > .env.deploy
           test -s .env.deploy

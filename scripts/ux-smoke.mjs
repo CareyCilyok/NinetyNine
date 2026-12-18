@@ -488,6 +488,7 @@ async function main() {
   await notificationChecks(cdp);
   await communityChecks(cdp);
   await signedOutChecks(cdp);
+  await adminChecks(cdp);
   await raceChecks(cdp);
   await countChecks(cdp);
   await aheadChecks(cdp);
@@ -1464,6 +1465,25 @@ async function formChecks(page) {
   await submit("#invite-display-name", "nobody_by_this_name");
   check("community: inviting answers instead of failing", await says(/no player|not found|No such/i),
         (await page.eval(`document.body.innerText`)).slice(0, 120));
+}
+
+/** The administrators' page: for carey here, and a missing page for anybody else. */
+async function adminChecks(page) {
+  await page.goto(`${BASE}/admin`);
+  check("admin: an administrator sees the accounts and whether each email is verified",
+        await page.eval(`document.querySelector('h1')?.textContent === 'Admin' && document.querySelectorAll('.nn-admin__table tbody tr').length > 5 && /verified/i.test(document.querySelector('.nn-admin__table').innerText)`));
+  check("admin: no email address is on the page", await page.eval(`!document.querySelector('main').innerText.includes('@')`));
+  await page.goto(`${BASE}/menu`);
+  check("admin: the menu links to it", await page.eval(`!!document.querySelector('.nn-menu a[href="/admin"]')`));
+
+  const other = await secondBrowser();
+  await other.goto(`${BASE}/mock/signin-as?displayName=tom&returnUrl=/`);
+  await sleep(1000);
+  const answer = (path) => other.eval(`fetch('${path}').then(async r => r.status + ' ' + (await r.text()).length)`);
+  const [admin, missing] = [await answer("/admin"), await answer("/no-such-page")];
+  check("admin: anybody else gets what a page that is not there gets", admin === missing && admin.startsWith("404"), `${admin} | ${missing}`);
+  await other.goto(`${BASE}/menu`);
+  check("admin: and no link in their menu", await other.eval(`!!document.querySelector('.nn-menu') && !document.querySelector('a[href="/admin"], a[href="admin"]')`));
 }
 
 /** What somebody sees who has not signed in. Plain requests, so there is no cookie to forget about. */

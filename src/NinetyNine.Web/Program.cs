@@ -131,6 +131,9 @@ builder.Services.AddSingleton<ServicesIEmailSender>(sp =>
 // Triage authority is a list of player ids in configuration (Feedback:TriagerPlayerIds).
 builder.Services.Configure<NinetyNine.Services.Feedback.FeedbackOptions>(builder.Configuration.GetSection("Feedback"));
 builder.Services.PostConfigure<NinetyNine.Services.Feedback.FeedbackOptions>(o => o.MergeTriagers());
+// Administrators are a list of player ids too (Admin:PlayerIds, or Admin:Admins).
+builder.Services.Configure<NinetyNine.Services.Admin.AdminOptions>(builder.Configuration.GetSection("Admin"));
+builder.Services.PostConfigure<NinetyNine.Services.Admin.AdminOptions>(o => o.Merge());
 builder.Services.AddSingleton(new NinetyNine.Services.Feedback.BuildStamp(
     NinetyNine.Web.BuildInfo.Version, NinetyNine.Web.BuildInfo.Commit));
 
@@ -624,6 +627,30 @@ app.MapGet("/version", () => Results.Json(new
             catch (Exception ex)
             {
                 app.Logger.LogWarning(ex, "Could not resolve the development feedback triager {Name}", name);
+            }
+        }
+    }
+
+    // Administrators by display name, in Development only, for the same reason.
+    var adminOptions = app.Services.GetRequiredService<IOptions<NinetyNine.Services.Admin.AdminOptions>>().Value;
+    if (app.Environment.IsDevelopment() && adminOptions.DevAdminDisplayNames.Count > 0)
+    {
+        using var scope = app.Services.CreateScope();
+        var playerRepository = scope.ServiceProvider
+            .GetRequiredService<NinetyNine.Repository.Repositories.IPlayerRepository>();
+        foreach (var name in adminOptions.DevAdminDisplayNames)
+        {
+            try
+            {
+                if (await playerRepository.GetByDisplayNameAsync(name) is { } admin
+                    && !adminOptions.PlayerIds.Contains(admin.PlayerId))
+                {
+                    adminOptions.PlayerIds.Add(admin.PlayerId);
+                }
+            }
+            catch (Exception ex)
+            {
+                app.Logger.LogWarning(ex, "Could not resolve the development administrator {Name}", name);
             }
         }
     }

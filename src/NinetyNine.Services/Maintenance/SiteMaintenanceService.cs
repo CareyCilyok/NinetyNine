@@ -1,3 +1,4 @@
+using NinetyNine.Services.Auth;
 using System.Text;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -34,24 +35,6 @@ public sealed record AccountSummary(
     int VenuesCreated,
     EmailState Email = EmailState.Verified);
 
-/// <summary>Whether an account's address is known to be its owner's. Never the address itself.</summary>
-public enum EmailState
-{
-    /// <summary>Verified, at an address that can receive mail.</summary>
-    Verified,
-
-    /// <summary>Not verified, but a link can be sent: required verification locks them out until they use it.</summary>
-    NotVerified,
-
-    /// <summary>Marked verified by the seeder at an address nobody can have. Not locked out, and not reachable.</summary>
-    VerifiedNowhere,
-
-    /// <summary>Not verified and no link can reach them: required verification locks them out for good.</summary>
-    Unreachable,
-
-    /// <summary>The account was deleted: nobody signs in to it.</summary>
-    Deleted,
-}
 
 public sealed record GameSummary(
     Guid GameId,
@@ -143,13 +126,7 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
                     Matches: matches.Count(m => m.PlayerIds.Contains(p.PlayerId)),
                     Friends: friendships.Count(f => f.PlayerAId == p.PlayerId || f.PlayerBId == p.PlayerId),
                     VenuesCreated: venues.Count(v => v.CreatedByPlayerId == p.PlayerId),
-                    Email: p.RetiredAt is not null ? EmailState.Deleted : (p.EmailVerified, Auth.EmailAddresses.CanReceive(p.EmailAddress)) switch
-                    {
-                        (true, true) => EmailState.Verified,
-                        (false, true) => EmailState.NotVerified,
-                        (true, false) => EmailState.VerifiedNowhere,
-                        (false, false) => EmailState.Unreachable,
-                    });
+                    Email: EmailAddresses.StateOf(p));
             })
             .OrderBy(a => a.Kind)
             .ThenBy(a => a.DisplayName, StringComparer.OrdinalIgnoreCase)

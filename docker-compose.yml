@@ -66,6 +66,9 @@ services:
       # and set the GitHub repository variable FEEDBACK_TRIAGERS. Empty means
       # feedback is stored but nobody is notified.
       Feedback__Triagers: ${FEEDBACK_TRIAGERS:-}
+      # Who administers the site (the /admin page): player ids, comma-separated,
+      # from the GitHub repository variable ADMINS. Empty means nobody.
+      Admin__Admins: ${ADMINS:-}
 
     volumes:
       # Data Protection key ring (auth + antiforgery cookies). Without this the
