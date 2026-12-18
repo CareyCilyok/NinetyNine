@@ -34,11 +34,6 @@ internal sealed class GuardedEmailSender(
     /// </summary>
     internal const int TimesPerLink = 2;
 
-    // Reserved by RFC 2606 and RFC 6762: nobody can ever receive mail there. The
-    // seeded accounts have such addresses.
-    private static readonly string[] NowhereDomains =
-        ["example.com", "example.net", "example.org", "example", "test", "invalid", "localhost", "local"];
-
     private readonly Lock _lock = new();
     private DateOnly _day;
     private int _sent;
@@ -95,11 +90,5 @@ internal sealed class GuardedEmailSender(
         return send();
     }
 
-    internal static bool CanReceive(string address)
-    {
-        if (!MailAddress.TryCreate(address, out var parsed)) return false;
-        var host = parsed.Host.TrimEnd('.');
-        return host.Contains('.') && !NowhereDomains.Any(d =>
-            host.Equals(d, StringComparison.OrdinalIgnoreCase) || host.EndsWith($".{d}", StringComparison.OrdinalIgnoreCase));
-    }
+    internal static bool CanReceive(string address) => NinetyNine.Services.Auth.EmailAddresses.CanReceive(address);
 }

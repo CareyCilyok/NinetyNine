@@ -31,7 +31,27 @@ public sealed record AccountSummary(
     int DemoGames,
     int Matches,
     int Friends,
-    int VenuesCreated);
+    int VenuesCreated,
+    EmailState Email = EmailState.Verified);
+
+/// <summary>Whether an account's address is known to be its owner's. Never the address itself.</summary>
+public enum EmailState
+{
+    /// <summary>Verified, at an address that can receive mail.</summary>
+    Verified,
+
+    /// <summary>Not verified, but a link can be sent: required verification locks them out until they use it.</summary>
+    NotVerified,
+
+    /// <summary>Marked verified by the seeder at an address nobody can have. Not locked out, and not reachable.</summary>
+    VerifiedNowhere,
+
+    /// <summary>Not verified and no link can reach them: required verification locks them out for good.</summary>
+    Unreachable,
+
+    /// <summary>The account was deleted: nobody signs in to it.</summary>
+    Deleted,
+}
 
 public sealed record GameSummary(
     Guid GameId,
@@ -122,7 +142,14 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
                     DemoGames: mine.Count(IsDemoGame),
                     Matches: matches.Count(m => m.PlayerIds.Contains(p.PlayerId)),
                     Friends: friendships.Count(f => f.PlayerAId == p.PlayerId || f.PlayerBId == p.PlayerId),
-                    VenuesCreated: venues.Count(v => v.CreatedByPlayerId == p.PlayerId));
+                    VenuesCreated: venues.Count(v => v.CreatedByPlayerId == p.PlayerId),
+                    Email: p.RetiredAt is not null ? EmailState.Deleted : (p.EmailVerified, Auth.EmailAddresses.CanReceive(p.EmailAddress)) switch
+                    {
+                        (true, true) => EmailState.Verified,
+                        (false, true) => EmailState.NotVerified,
+                        (true, false) => EmailState.VerifiedNowhere,
+                        (false, false) => EmailState.Unreachable,
+                    });
             })
             .OrderBy(a => a.Kind)
             .ThenBy(a => a.DisplayName, StringComparer.OrdinalIgnoreCase)
@@ -319,6 +346,15 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
         or System.Globalization.UnicodeCategory.OtherNotAssigned);
 
     /// <summary>Plain-text rendering of an inventory, for a terminal.</summary>
+    private static string EmailText(EmailState state) => state switch
+    {
+        EmailState.Verified => "verified",
+        EmailState.NotVerified => "NOT verified",
+        EmailState.VerifiedNowhere => "verified, cannot receive",
+        EmailState.Deleted => "account deleted",
+        _ => "NOT verified, cannot receive",
+    };
+
     public static string Render(SiteInventory inv)
     {
         // Sanitise every database-sourced string once, up front.
@@ -360,10 +396,26 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
                 continue;
             }
 
-            sb.AppendLine($"  {"name",-22} {"created",-10} {"last in",-10} {"done",4} {"open",4} {"demo",4} {"match",5} {"frnds",5} {"venues",6} pw-changed");
+            sb.AppendLine($"  {"name",-22} {"created",-10} {"last in",-10} {"done",4} {"open",4} {"demo",4} {"match",5} {"frnds",5} {"venues",6} {"pw-changed",-10} email");
             foreach (var a in group)
-                sb.AppendLine($"  {a.DisplayName,-22} {D(a.CreatedAt),-10} {D(a.LastLoginAt),-10} {a.GamesCompleted,4} {a.GamesInProgress,4} {a.DemoGames,4} {a.Matches,5} {a.Friends,5} {a.VenuesCreated,6} {(a.PasswordChanged ? "yes" : "no")}");
+                sb.AppendLine($"  {a.DisplayName,-22} {D(a.CreatedAt),-10} {D(a.LastLoginAt),-10} {a.GamesCompleted,4} {a.GamesInProgress,4} {a.DemoGames,4} {a.Matches,5} {a.Friends,5} {a.VenuesCreated,6} {(a.PasswordChanged ? "yes" : "no"),-10} {EmailText(a.Email)}");
         }
+
+        // What turning on Auth:RequireEmailVerification would do. Names only: never an address.
+        var real = inv.Accounts.Where(a => a.Kind != AccountKind.Mock).ToList();
+        sb.AppendLine();
+        sb.AppendLine("IF EMAIL VERIFICATION WERE REQUIRED TO SIGN IN");
+        foreach (var (state, says) in new[]
+                 {
+                     (EmailState.NotVerified, "locked out until they use the link (they can ask for another)"),
+                     (EmailState.Unreachable, "locked out, and no link can reach their address"),
+                     (EmailState.VerifiedNowhere, "not locked out, but the address is not theirs and cannot receive mail"),
+                 })
+        {
+            var names = real.Where(a => a.Email == state).Select(a => a.DisplayName).ToList();
+            sb.AppendLine($"  {names.Count,3} {says}{(names.Count == 0 ? "" : ": " + string.Join(", ", names))}");
+        }
+        sb.AppendLine($"  {real.Count(a => a.Email == EmailState.Verified),3} verified at an address that can receive mail");
 
         sb.AppendLine();
         sb.AppendLine($"GAMES OF NON-MOCK PLAYERS ({inv.GamesOfRealPlayers.Count})");

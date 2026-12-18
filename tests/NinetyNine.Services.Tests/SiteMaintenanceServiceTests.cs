@@ -75,6 +75,43 @@ public class SiteMaintenanceServiceTests(MongoFixture fixture)
     }
 
     [Fact]
+    public async Task Inventory_SaysWhoRequiredVerificationWouldLockOut_WithoutShowingAnAddress()
+    {
+        var ctx = fixture.CreateDbContext();
+        Player With(string name, string address, bool verified, bool retired = false)
+        {
+            var p = NewPlayer(name);
+            p.EmailAddress = address;
+            p.EmailVerified = verified;
+            p.RetiredAt = retired ? DateTime.UtcNow : null;
+            return p;
+        }
+        await ctx.Players.InsertManyAsync(
+        [
+            With("sure", "sure@winnerbreaks.com", true),
+            With("waiting", "waiting@winnerbreaks.com", false),
+            With("seeded", "seeded@example.local", true),
+            With("stuck", "stuck@example.local", false),
+            With("gone", "", false, retired: true),
+        ]);
+
+        var inv = await new SiteMaintenanceService(ctx).GetInventoryAsync();
+
+        inv.Accounts.ToDictionary(a => a.DisplayName, a => a.Email).Should().BeEquivalentTo(new Dictionary<string, EmailState>
+        {
+            ["sure"] = EmailState.Verified,
+            ["waiting"] = EmailState.NotVerified,
+            ["seeded"] = EmailState.VerifiedNowhere,
+            ["stuck"] = EmailState.Unreachable,
+            ["gone"] = EmailState.Deleted,
+        });
+        var text = SiteMaintenanceService.Render(inv);
+        text.Should().Contain("1 locked out until they use the link (they can ask for another): waiting")
+            .And.Contain("1 locked out, and no link can reach their address: stuck")
+            .And.NotContain("@");
+    }
+
+    [Fact]
     public async Task Inventory_CountsAccountsAndListsOnlyNonMockGames_WithoutChangingAnything()
     {
         var ctx = fixture.CreateDbContext();
