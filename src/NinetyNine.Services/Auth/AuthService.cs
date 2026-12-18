@@ -492,20 +492,39 @@ public sealed partial class AuthService : IAuthService
         if (string.Equals(address, player.EmailAddress, StringComparison.OrdinalIgnoreCase))
             return AuthResult.Fail("That is already your address.");
 
-        // Somebody else's address: say what is always said, and send nothing.
-        if (await _playerRepository.EmailExistsAsync(address, ct))
+        // Somebody else's address looks the same from outside, on the page too: it
+        // is stored as waiting, but with no token, so no link exists that could confirm it.
+        var taken = await _playerRepository.EmailExistsAsync(address, ct);
+
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+        player.PendingEmailAddress = address;
+        player.PendingEmailToken = taken ? null : TokenGenerator.Generate();
+        player.PendingEmailTokenExpiresAt = now.Add(VerificationTokenExpiry);
+        await _playerRepository.UpdateAsync(player, ct);
+
+        // The address they have now hears of it either way. Changing the password cancels the change.
+        if (player.EmailVerified && EmailAddresses.CanReceive(player.EmailAddress))
+        {
+            await TrySendEmailAsync(
+                () => _emailSender.SendNoticeAsync(
+                    player.EmailAddress, player.DisplayName,
+                    "A change to your NinetyNine email address was asked for",
+                    "Somebody who knows your password asked to change the email address on your NinetyNine account. " +
+                    "If that was you, use the link sent to the new address. If it was not, change your password now: " +
+                    "that cancels the change.",
+                    _options.PublicUrl is { Length: > 0 } root ? root.TrimEnd('/') + "/settings/password" : null,
+                    "Change my password",
+                    ct),
+                "email change asked", player.PlayerId);
+        }
+
+        if (taken)
         {
             _logger.LogWarning("Email change for player {PlayerId} not started: the address is in use.", playerId);
             return AuthResult.Ok();
         }
 
-        var now = _timeProvider.GetUtcNow().UtcDateTime;
-        player.PendingEmailAddress = address;
-        player.PendingEmailToken = TokenGenerator.Generate();
-        player.PendingEmailTokenExpiresAt = now.Add(VerificationTokenExpiry);
-        await _playerRepository.UpdateAsync(player, ct);
-
-        var url = $"{LinkBase(verifyUrlBase)}/verify-email?token={Uri.EscapeDataString(player.PendingEmailToken)}";
+        var url = $"{LinkBase(verifyUrlBase)}/verify-email?token={Uri.EscapeDataString(player.PendingEmailToken!)}";
         await TrySendEmailAsync(
             () => _emailSender.SendNoticeAsync(
                 address, player.DisplayName,
@@ -594,6 +613,10 @@ public sealed partial class AuthService : IAuthService
         player.PasswordChangedAt = _timeProvider.GetUtcNow().UtcDateTime;
         player.PasswordResetToken = null;
         player.PasswordResetTokenExpiresAt = null;
+        // A change of address asked for with the old password does not outlive it.
+        player.PendingEmailAddress = null;
+        player.PendingEmailToken = null;
+        player.PendingEmailTokenExpiresAt = null;
         player.FailedLoginAttempts = 0;
         player.LockedOutUntil = null;
     }

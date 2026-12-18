@@ -768,7 +768,8 @@ environment): see "Email" in `docs/deployment.md`.
 **Changing an email address** (`/settings/email`, `IAuthService.RequestEmailChangeAsync`): the player gives the new address
 and their password, and a link goes to the new address. `Player.EmailAddress` changes only when that link is used, and is
 then verified; until then the new one waits in `Player.PendingEmailAddress`. The old address, if it was verified, is told.
-An address somebody else has gets the same answer and no email. Nothing else may write `EmailAddress` on a live account.
+An address somebody else has gets the same answer and no link, and is stored as waiting with no token, so the page looks
+the same too. A password change or reset cancels a change that is waiting. Nothing else may write `EmailAddress` on a live account.
 A posting `EditForm` must not contain `<AntiforgeryToken />`: Blazor adds one, and two make every post a 400 (DEF-039).
 
 **Outgoing mail is guarded** (`GuardedEmailSender`, `AuthEndpoints.EmailLimitFor`, `AuthService.LinkBase`): a limit

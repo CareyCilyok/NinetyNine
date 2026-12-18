@@ -83,8 +83,8 @@ public class AuthServiceTests(MongoFixture fixture)
         var asked = (await repo.GetByIdAsync(player.PlayerId))!;
         asked.EmailAddress.Should().Be(old, "the link has not been used");
         asked.PendingEmailAddress.Should().Be(fresh);
-        var link = email.Notices.Should().ContainSingle().Which;
-        link.To.Should().Be(fresh);
+        var link = email.Notices.Single(n => n.To == fresh);
+        email.Notices.Should().Contain(n => n.To == old, "the address they have now hears that a change was asked for");
         link.Link.Should().StartWith($"{VerifyBase}/verify-email?token=");
         (await svc.LoginAsync(old, ValidPassword)).Success.Should().BeTrue();
         email.Clear();
@@ -112,8 +112,26 @@ public class AuthServiceTests(MongoFixture fixture)
 
         (await svc.RequestEmailChangeAsync(player.PlayerId, theirs, ValidPassword, VerifyBase)).Success.Should().BeTrue();
 
-        email.SentEmails.Should().BeEmpty();
-        (await repo.GetByIdAsync(player.PlayerId))!.PendingEmailAddress.Should().BeNull();
+        email.SentEmails.Should().NotContain(e => e.To == theirs);
+        var stored = (await repo.GetByIdAsync(player.PlayerId))!;
+        stored.PendingEmailAddress.Should().Be(theirs, "the page shows the same as for a free address");
+        stored.PendingEmailToken.Should().BeNull("so no link can ever confirm it");
+    }
+
+    [Fact]
+    public async Task ChangeEmail_IsCancelledByAPasswordChange()
+    {
+        var (svc, repo, email) = CreateSut();
+        var old = RealAddress("old");
+        var player = await RegisterAt(svc, repo, old);
+        email.Clear();
+        await svc.RequestEmailChangeAsync(player.PlayerId, RealAddress("new"), ValidPassword, VerifyBase);
+        var token = TokenIn(email.Notices.Single(n => n.To != old).Link);
+
+        (await svc.ChangePasswordAsync(player.PlayerId, ValidPassword, NewPassword)).Success.Should().BeTrue();
+
+        (await svc.VerifyEmailAsync(token)).Success.Should().BeFalse("whoever asked knew only the old password");
+        (await repo.GetByIdAsync(player.PlayerId))!.EmailAddress.Should().Be(old);
     }
 
     [Fact]
@@ -146,7 +164,7 @@ public class AuthServiceTests(MongoFixture fixture)
         var slow = await RegisterAt(svc, repo, RealAddress("slow"));
         email.Clear();
         await svc.RequestEmailChangeAsync(slow.PlayerId, wanted, ValidPassword, VerifyBase);
-        var token = TokenIn(email.Notices.Single().Link);
+        var token = TokenIn(email.Notices.Single(n => n.To == wanted).Link);
         await RegisterAt(svc, repo, wanted);
         (await svc.VerifyEmailAsync(token)).Success.Should().BeFalse("somebody registered with it first");
         (await repo.GetByIdAsync(slow.PlayerId))!.EmailAddress.Should().NotBe(wanted);
