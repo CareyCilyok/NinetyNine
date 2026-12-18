@@ -694,7 +694,7 @@ Sports and "Carey's Home Table"), the five friends' accounts, and 17 venues. The
 lives only on the local Development stack. Backups from before the prune are on the VM under
 `/opt/ninetynine/backups/`.
 
-Last tag is **v0.12.0**. Everything below has shipped. Deferred work — including the 2026-12-12 triage — is in the
+Last tag is **v1.0.0**. Everything below has shipped. Deferred work — including the 2026-12-12 triage — is in the
 [v2 roadmap backlog](docs/plans/v2-roadmap.md#deferred--unscheduled-backlog).
 
 | Area | Shipped in | Notes |
@@ -712,6 +712,7 @@ Last tag is **v0.12.0**. Everything below has shipped. Deferred work — includi
 | v0.10 scoring/navigation remediation, SkiaSharp avatars, Established/Provisional ratings | v0.10.0 | Browser smoke + screenshot scripts; DEF-013/014 fixed |
 | Scoring screen rebuilt for phone and laptop, match play on the same screen, change password, Beta seed mode and owner commands | v0.11.0 | `docs/design/ux-review-2026-12/`; production holds real data since 2026-12-13 |
 | Tests gate the deploy, builds report their commit, feedback mechanism (flag a problem, triage, snapshot, pictures, work orders, fixed-in-version) | v0.12.0 | `docs/design/feedback-mechanism/`, `docs/feedback-work-orders.md` |
+| Races for every other game, the ghost, handicaps and ahead sets; drills and exams; sweating; breaks; community boards and results; email; account deletion; How to play and credits | v1.0.0 | `docs/design/practice-games/`, `docs/design/communities/` |
 
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
