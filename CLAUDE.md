@@ -777,18 +777,17 @@ per visitor and per link, a daily ceiling that keeps room for password resets, a
 cannot exist. Links use `Auth:PublicUrl`, never the request's own address when that is set. A new page that makes
 the site send email must be added to `AuthEndpoints.EmailPaths`. Never log an email address.
 
-**Verification is still not required to sign in.** The closed beta runs with
-`Auth:RequireEmailVerification=false` (set in `docker-compose.yml`), so self-registered
-accounts sign in unverified. Turning it on locks out every player who has not verified: check who
-that is first. Players reset a forgotten password by email or change it at `/settings/password`;
+**A verified email is required to sign in on the live site since 2026-12-17** (the repository variable
+`AUTH_REQUIRE_EMAIL_VERIFICATION=true`; unset, `docker-compose.yml` leaves it off). An unverified player asks for a
+link from the sign-in page, and can ask before it is required too. Before changing it, read who it locks out:
+`--inventory` and `/admin` both say. Players reset a forgotten password by email or change it at `/settings/password`;
 one whose address cannot receive mail gets a temporary one from the owner:
 `docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --reset-password <name-or-email>`.
 The seeder stops re-asserting the dev password on a seeded tester once
 `Player.PasswordChangedAt` is set. Sign-in cookies carry a `pwd_stamp` claim
 (`Auth/PasswordStamp.cs`); a password change ends every other session. Anything that signs a
 player in must go through `AuthEndpoints.SignInPlayerAsync` (or add the claim) or the cookie is
-rejected once that player has changed their password. Before a public launch:
-set `AUTH_REQUIRE_EMAIL_VERIFICATION=true`. **DEF-015** — the seeded
+rejected once that player has changed their password. **DEF-015** — the seeded
 accounts use the public dev password — is an accepted risk, narrowed on 2026-12-13: production
 now runs `Seed:Mode=Beta`, and since 2026-12-15 `IDataSeeder.BetaTesterDisplayNames` is **empty**: friends
 register themselves. Never put a name in that list that somebody may have registered: the seeder
