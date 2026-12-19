@@ -305,12 +305,35 @@ else
                 {
                     <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo</button>
                 }
+                @if (state.Phase == RackPhase.Break && _foul is null)
+                {
+                    @* The same break step as the 99 screens (feedback 003): the balls tapped are
+                       the balls made on the break, then Scratch, if it was one, and Break. *@
+                    <button type="button"
+                            class="@(_scratchCalled ? "nn-play__secondary nn-play__scratch nn-play__scratch--on" : "nn-play__secondary nn-play__scratch")"
+                            aria-pressed="@(_scratchCalled ? "true" : "false")"
+                            aria-label="Scratch on the break"
+                            data-nn-key="s"
+                            disabled="@_busy"
+                            @onclick="() => _scratchCalled = !_scratchCalled">
+                        <span>Scratch</span>
+                        <span class="nn-play__scratch-effect">on the break</span>
+                    </button>
+                }
                 @if (state.Phase != RackPhase.Choosing && _foul is null)
                 {
                     var main = Main(state);
                     <button type="button" class="btn btn-primary nn-play__finish" data-nn-key="enter"
                             disabled="@_busy" @onclick="main.Do">
-                        @main.Label
+                        @if (state.Phase == RackPhase.Break)
+                        {
+                            <span>Break</span>
+                            <span class="nn-play__delta">@main.Label</span>
+                        }
+                        else
+                        {
+                            @main.Label
+                        }
                     </button>
                 }
             </div>
@@ -338,6 +361,9 @@ else
 
     /// <summary>Balls tapped but not recorded yet, in the order they were tapped.</summary>
     private readonly List<int> _picked = [];
+
+    /// <summary>Scratch, said before Break is pressed.</summary>
+    private bool _scratchCalled;
 
     /// <summary>A foul waiting to hear whether the tapped balls fell on it.</summary>
     private FoulKind? _foul;
@@ -413,12 +439,14 @@ else
 
     private RaceAction Main(RackState state)
     {
+        // The button says Break; this is what it records.
         if (state.Phase == RackPhase.Break)
         {
-            if (AgainstGhost)
-                return new("Ran out", () => RecordAsync(BreakShot(BreakOutcome.Legal, [.. _picked]), RanOut()));
+            if (_scratchCalled)
+                return new(_picked.Count == 0 ? "scratch" : $"{RaceText.Balls(_picked)} down, scratch",
+                    () => RecordAsync(BreakShot(BreakOutcome.Scratch, [.. _picked])));
             return new(
-                _picked.Count == 0 ? "Broke dry" : $"Broke: {RaceText.Balls(_picked)} down{Worth(_picked)}{AndTheRack(state)}",
+                _picked.Count == 0 ? "dry" : $"{RaceText.Balls(_picked)} down{Worth(_picked)}{AndTheRack(state)}",
                 () => RecordAsync(BreakShot(BreakOutcome.Legal, [.. _picked])));
         }
 
@@ -440,15 +468,17 @@ else
     {
         int[] picked = [.. _picked];
 
+        // Scratch and Break are in the bottom bar, as on the 99 screens. What is left
+        // here is what a break can be besides: running out, or a foul that is not a scratch.
         if (state.Phase == RackPhase.Break)
         {
+            if (_scratchCalled) yield break;
             if (AgainstGhost)
             {
+                yield return new("Ran out", () => RecordAsync(BreakShot(BreakOutcome.Legal, picked), RanOut()));
                 yield return new("Missed", () => RecordAsync(BreakShot(BreakOutcome.Legal, picked), Missed()));
-                yield return new("Just the break", () => RecordAsync(BreakShot(BreakOutcome.Legal, picked)));
+                yield break;
             }
-            yield return new("Scratched", () => RecordAsync(BreakShot(BreakOutcome.Scratch, picked)));
-            if (AgainstGhost) yield break;
             yield return new("Fouled", () => RecordAsync(BreakShot(BreakOutcome.Foul, picked)));
             if (picked.Length == 0)
                 yield return new("Illegal break", () => RecordAsync(BreakShot(BreakOutcome.Illegal)));
@@ -531,6 +561,7 @@ else
         }
 
         _foul = null;
+        _scratchCalled = false;
         Done();
     }
 
@@ -545,6 +576,7 @@ else
         else await ExplainAsync(result.ErrorCode, result.ErrorMessage);
         _picked.Clear();
         _foul = null;
+        _scratchCalled = false;
         Done();
     }
 

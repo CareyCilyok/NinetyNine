@@ -45,10 +45,12 @@ public sealed record RuleSet(
 
     private static readonly IReadOnlyDictionary<GameDiscipline, RuleSet> All = new[]
     {
-        // WPA section 4. There is no three-foul rule in 8-ball.
+        // WPA section 4. There is no three-foul rule in 8-ball. The 8 on a legal break
+        // wins, as rooms and leagues play it (owner, 2026-12-18); the WPA's choice to
+        // spot it or break again is the option.
         new RuleSet(GameDiscipline.EightBall, 15, true, SessionScoring.RacksWon, null, AllowsGhost: true)
         {
-            DefaultOptions = new SessionOptions { ThreeFouls = false },
+            DefaultOptions = new SessionOptions { ThreeFouls = false, EightOnBreak = EightOnBreak.Wins },
         },
 
         // WPA section 5.

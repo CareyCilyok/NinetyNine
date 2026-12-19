@@ -264,7 +264,9 @@
     private bool _hardGhost;
     private bool _earlyTen;
     private bool _theyBreak;
-    private bool _winnerBreaks;
+    // Winner breaks unless the players say otherwise (owner, 2026-12-18). It is the
+    // site's name, and how most rooms play. The WPA's alternate break is one tap away.
+    private bool _winnerBreaks = true;
     private bool _starting;
     private string? _error;
 

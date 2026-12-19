@@ -250,6 +250,9 @@ Rules for working on it:
 
 - The race screen works nothing out: it sends events and shows what `RackState` says. A new control
   needs the engine to support it first. It names the rack and version on every press.
+- **The break is the same step as on the 99 screens** (feedback 003): the balls tapped are the balls made on it, and the
+  bottom bar is Undo, **Scratch** and **Break**. Fouled, Illegal break and, against the ghost, Ran out and Missed sit
+  above it. One Pocket, banks and straight pool keep their own entry (`CountEntry`, `RunEntry`).
 - **`Rack.Events` is the record.** Turns, `SeatScores`, winner and end reason are a summary that only
   `RackEngine` writes. Change a rack through `RackEngine.Record`, `Undo` or `Replace`.
 - **Owed balls** (One Pocket, banks) have two separate options, owner decision 2026-12-15:
@@ -275,6 +278,12 @@ Rules for working on it:
   `SessionView.Runs` is the one place runs are added up. `TableEvent.Stopped` ends a game early and keeps its
   score; only this game has it, because elsewhere a half-played rack is thrown away. Played alone
   (`OpponentKind.None`) it is practice for a high run, and friends can sweat it. `RunEntry.razor` is the entry.
+- **Races start on winner breaks** (owner, 2026-12-18: the site is winnerbreaks.com). The start screen ticks it;
+  alternating is the choice, as the WPA plays it. `SessionOptions.WinnerBreaks` itself stays false by default, because
+  options are stored with each session and old ones must replay as played. The ghost and points games ignore it.
+- **Defaults follow room play, not the rule books** (owner, 2026-12-18). 8-ball: the 8 on a legal break wins
+  (`RuleSet` default `EightOnBreak.Wins`). The 9 on the break wins; ball in hand is behind the line only after a foul on
+  the break. A rule-book version is an option, never the default, unless the owner says so.
 - An event never says who shot: the engine derives it. Never trust a seat sent by a client.
 - A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.
 - Where published rules differ, add a `SessionOptions` value and store it with the session. Don't

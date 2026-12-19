@@ -534,7 +534,7 @@ async function raceChecks(page) {
   const press = async (label) => {
     await sleep(800); // past the double-tap guard
     return page.eval(`(() => {
-      const b = [...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === ${JSON.stringify(label)});
+      const b = [...document.querySelectorAll('.nn-race button')].find(x => x.innerText.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(label)});
       if (!b) return false;
       b.click();
       return true;
@@ -594,7 +594,15 @@ async function raceChecks(page) {
 
   // A person: the table changes hands, and the 9 wins.
   check("race: a friend can be picked", await start(FRIEND));
-  await press("Broke dry");
+  check("race: the break is Undo, Scratch and Break, as in 99",
+        await page.eval(`!!document.querySelector('.nn-play__commit .nn-play__scratch') && /^Break\\s+dry$/.test(document.querySelector('.nn-play__finish').innerText.trim())`));
+  await tapBall(4);
+  await page.eval(`document.querySelector('.nn-play__scratch').click()`);
+  check("race: calling a scratch makes Break record one",
+        await until(/^Break\s+4 down, scratch$/, ".nn-play__finish") && !(await page.eval(`document.querySelectorAll('.nn-race__row button').length`)));
+  await page.eval(`document.querySelector('.nn-play__scratch').click()`);
+  await tapBall(4);
+  await press("Break dry");
   check("race: a dry break hands the table over", await until(new RegExp(`${FRIEND} at the table`), ".nn-play__notice"), await text(".nn-play__notice"));
   await press("Pushed out");
   check("race: a push-out lets the other player decide", await until(/decides/, ".nn-play__notice"), await text(".nn-play__notice"));
@@ -629,7 +637,7 @@ async function raceChecks(page) {
   await sleep(1200);
   check("10-ball: the rule in play is named", /A called 10 wins any time/.test(await text(".nn-play")));
   await tapBall(2); await until(/2 down/, ".nn-play__finish");
-  await press("Broke: 2 down");
+  await press("Break 2 down");
   await until(/at the table/, ".nn-play__notice");
   await sleep(800);
   await tapBall(10); await sleep(250); await tapBall(1);
@@ -653,7 +661,7 @@ async function countChecks(page) {
   const press = async (label) => {
     await sleep(800);
     return page.eval(`(() => {
-      const b = [...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === ${JSON.stringify(label)});
+      const b = [...document.querySelectorAll('.nn-race button')].find(x => x.innerText.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(label)});
       b?.click();
       return !!b;
     })()`);
@@ -793,7 +801,7 @@ async function aheadChecks(page) {
   check("ahead set: the menu closes after that", await page.eval(`!document.querySelector('.nn-play__more').open`));
   await sleep(900);
   await page.eval(`document.querySelectorAll('.nn-race__ball')[0].click()`);
-  await click(".nn-race", "/^Broke/");
+  await click(".nn-race", "/^Break\\s/");
   await sleep(900);
   await page.eval(`document.querySelectorAll('.nn-race__ball')[5].click()`);
   await click(".nn-race", "/^Made 6/");
@@ -848,7 +856,7 @@ async function rotationChecks(page) {
   await sees(/Rack 1/i, 15000);
 
   await tap(12);
-  await click(".nn-race", "/^Broke: 12 down \\(\\+2\\)$/");
+  await click(".nn-race", "/^Break\\s+12 down \\(\\+2\\)$/");
   check("american rotation: the breaker has ball in hand, and the 12 counts two",
         await sees(/carey at the table, ball in hand, on the 1/) && await scores("2/50 0/50"), await body());
 
@@ -924,7 +932,7 @@ async function sixtyOneChecks(page) {
   await click(".nn-race", "/^Rack again, carey breaks$/");
   await sees(/carey to break/);
   await tap(15);
-  await click(".nn-race", "/^Broke: 15 down \\(\\+15\\)$/");
+  await click(".nn-race", "/^Break\\s+15 down \\(\\+15\\)$/");
   check("rotation: a ball is worth its number", await scores("15 0") && await sees(/carey at the table, on the 1/), await body());
   await tap(14);
   await click(".nn-race", "/^Scratched$/");
@@ -941,10 +949,10 @@ async function sixtyOneChecks(page) {
     `[...document.querySelectorAll('.nn-race__name')].every(n => n.scrollWidth <= n.clientWidth)`));
   await click(".nn-race", "/and the rack$/");
   check("rotation: reaching 61 wins the rack, and the points start again",
-        await sees(/Rack 2/i) && await scores("0 0") && await sees(/of 61 · 1 rack/) && await sees(/of 50 · 0 racks/) && await sees(new RegExp(`${FRIEND} to break`)), await body());
-  await click(".nn-race", "/^Broke dry$/");
-  await sees(/carey at the table/);
-  await click(".nn-race", "/^Missed$/");
+        await sees(/Rack 2/i) && await scores("0 0") && await sees(/of 61 · 1 rack/) && await sees(/of 50 · 0 racks/), await body());
+  check("races start on winner breaks: the winner of a rack breaks the next", await sees(/carey to break/), await body());
+  await click(".nn-race", "/^Break\\s+dry$/");
+  await sees(new RegExp(`${FRIEND} at the table`));
   await click(".nn-race", "/^Ran out in order to 50$/");
   check("rotation: running out goes to that player's own target", await sees(/Rack 3/i) && /1 rack[^]*1 rack/.test(await body()), await body());
   await page.eval(`document.querySelector('.nn-play__more').open = true`);
@@ -1410,7 +1418,7 @@ async function raceSweatChecks(shooter) {
     () => friend.eval(`${pattern}.test(document.querySelector('main')?.innerText ?? '')`), ms);
   const press = async (label) => {
     await sleep(800);
-    await shooter.eval(`[...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === ${JSON.stringify(label)}).click()`);
+    await shooter.eval(`[...document.querySelectorAll('.nn-race button')].find(x => x.innerText.replace(/\\s+/g, ' ').trim() === ${JSON.stringify(label)}).click()`);
   };
 
   await shooter.goto(`${BASE}/play`);
@@ -1429,7 +1437,7 @@ async function raceSweatChecks(shooter) {
   await shooter.eval(`document.querySelectorAll('.nn-race__ball')[3].click()`);
   await sleep(700);
   check("sweat a race: a tapped ball is not shown until it is recorded", await sees(/to break/, 300));
-  await press("Just the break");
+  await press("Break 4 down");
   check("sweat a race: the balls still up arrive by themselves",
         await friend.waitFor(() => friend.eval(`document.querySelectorAll('.nn-sweat-race__balls li').length === 8`), 8000));
   await press("Ran out");

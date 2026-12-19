@@ -53,8 +53,7 @@ public class GameGuidesTests
     [Fact]
     public void EightBall_AsWritten()
     {
-        Play(GameDiscipline.EightBall, Break(BreakOutcome.Legal, 8)).Choices
-            .Should().BeEquivalentTo([TableChoice.SpotAndPlay, TableChoice.RebreakSelf]);
+        Play(GameDiscipline.EightBall, Break(BreakOutcome.Legal, 8)).WinningSeat.Should().Be(0, "the 8 on a legal break wins");
         Play(GameDiscipline.EightBall, Break(BreakOutcome.Legal, 1)).Groups.Should().OnlyContain(g => g == null);
         Play(GameDiscipline.EightBall, Break(BreakOutcome.Illegal)).Choices.Should().HaveCount(3);
         Play(GameDiscipline.EightBall, Break(BreakOutcome.Scratch)).BallInHand.Should().Be(BallInHand.BehindHeadString);

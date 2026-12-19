@@ -106,7 +106,7 @@ public static class GameGuides
                 [
                     "Rack 15 balls with the 8 in the middle, and a solid and a stripe in the back corners.",
                     "Make a ball and you keep shooting. The table is still open: what fell doesn't decide who has what.",
-                    "The 8 on a legal break doesn't win. You choose: spot it and play on, or break again.",
+                    "The 8 on a legal break wins the rack.",
                     "If nothing drops and fewer than four object balls reach a rail, it's an illegal break. The other player takes the table as it is, breaks again, or makes you break again.",
                     "A foul on the break gives the other player ball in hand behind the line, or the table as it is.",
                 ]),
@@ -129,7 +129,11 @@ public static class GameGuides
                 ]),
             ])
         {
-            OfficialRules = [Wpa, Csi("After a foul on the break, ball in hand is anywhere. An illegal break is always racked again.")],
+            OfficialRules =
+            [
+                Wpa with { Note = "The 8 on a legal break doesn't win: the breaker spots it and plays on, or breaks again." },
+                Csi("After a foul on the break, ball in hand is anywhere. An illegal break is always racked again."),
+            ],
         },
 
         new("9-ball", "9-ball", [GameDiscipline.NineBall],
@@ -376,7 +380,7 @@ public static class GameGuides
                 new("The break",
                 [
                     "You break every rack. What you make stays down.",
-                    "In 9-ball, the 9 on the break wins. In 8-ball, the 8 on the break is spotted or you break again.",
+                    "In 9-ball, the 9 on the break wins. In 8-ball, so does the 8.",
                     "After a scratch on the break you still get ball in hand.",
                 ]),
                 new("The harder ghost",
@@ -396,7 +400,7 @@ public static class GameGuides
                 ]),
                 new("Who breaks",
                 [
-                    "The break alternates, unless you choose winner breaks or give somebody the breaks.",
+                    "Winner breaks, unless you choose to alternate the break or give somebody the breaks.",
                 ]),
                 new("Evening it up",
                 [

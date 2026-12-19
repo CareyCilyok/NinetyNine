@@ -218,9 +218,14 @@ public class RackEngineTests
     }
 
     [Fact]
-    public void EightBall_EightOnTheBreak_IsTheBreakersChoice_UnlessItWins()
+    public void EightBall_EightOnTheBreak_WinsByDefault_OrIsTheBreakersChoiceByTheWpa()
     {
-        var setup = Setup(GameDiscipline.EightBall);
+        RuleSet.For(GameDiscipline.EightBall).DefaultOptions.EightOnBreak.Should().Be(EightOnBreak.Wins, "owner, 2026-12-18");
+        Won(Play(Setup(GameDiscipline.EightBall), BreakShot(BreakOutcome.Legal, 8)), 0, RackEndReason.WinningBall);
+
+        // WPA 4.7: the breaker spots it and plays on, or breaks again.
+        var setup = Setup(GameDiscipline.EightBall,
+            RuleSet.For(GameDiscipline.EightBall).DefaultOptions with { EightOnBreak = EightOnBreak.BreakerChooses });
 
         var spotted = Play(setup, BreakShot(BreakOutcome.Legal, 8, 5), Chose(TableChoice.SpotAndPlay));
         spotted.SeatToAct.Should().Be(0);
@@ -232,9 +237,6 @@ public class RackEngineTests
         again.SeatToAct.Should().Be(0);
         again.BallsOnTable.Should().HaveCount(15);
         again.Turns[0].BallsPocketed.Should().BeEmpty("that break no longer counts");
-
-        Won(Play(Setup(GameDiscipline.EightBall, new SessionOptions { EightOnBreak = EightOnBreak.Wins }),
-            BreakShot(BreakOutcome.Legal, 8)), 0, RackEndReason.WinningBall);
     }
 
     [Fact]

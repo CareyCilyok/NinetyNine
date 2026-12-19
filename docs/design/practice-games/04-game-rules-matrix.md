@@ -83,6 +83,10 @@ Not researched; these are the owner's rules as recorded in `CLAUDE.md` and the
   the break, not by what fell on the break.
 - **Who breaks next [read §1.3]:** alternate breaks in rack-scored disciplines. Winner-breaks is
   common elsewhere [not verified for any specific league]; make it a per-match option.
+  **The app starts every race on winner breaks** (owner, 2026-12-18); alternating is the option.
+- **App defaults that are not the WPA's** (owner, 2026-12-18: rooms rarely play the WPA way): winner breaks; in
+  8-ball the 8 on a legal break wins. Unchanged because they already match rooms: the 9 on the break wins, and
+  ball in hand is behind the line only after a foul on the break, anywhere after any other.
 - **League divergence [not verified]:** APA, BCAPL/CSI, VNEA and bar rules differ on 8 on the
   break (win vs. spot), slop vs. called, ball in hand anywhere vs. behind the line, and
   scratch-on-the-8. Default to WPA; expose break-8 outcome, call-shot and ball-in-hand
