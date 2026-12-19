@@ -184,8 +184,8 @@ public static class FeedbackReport
         // The marker is random, but never let quoted text contain it.
         foreach (var line in text.Replace(marker, "[marker]", StringComparison.OrdinalIgnoreCase).Split('\n'))
         {
-            foreach (var chunk in line.Chunk(100))
-                sb.Append("  | ").AppendLine(SiteMaintenanceService.Safe(new string(chunk)));
+            foreach (var chunk in Lines(line))
+                sb.Append("  | ").AppendLine(chunk);
         }
     }
 
@@ -209,10 +209,27 @@ public static class FeedbackReport
     {
         foreach (var line in text.Split('\n'))
         {
-            foreach (var chunk in line.Chunk(100))
-            {
-                sb.Append("    | ").AppendLine(SiteMaintenanceService.Safe(new string(chunk)));
-            }
+            foreach (var chunk in Lines(line))
+                sb.Append("    | ").AppendLine(chunk);
         }
+    }
+
+    /// <summary>
+    /// A player's line, made safe and broken at a space near 100 characters. Every word
+    /// is kept: the cap <see cref="SiteMaintenanceService.Safe"/> puts on a name must
+    /// never shorten what a player wrote (DEF-040).
+    /// </summary>
+    internal static IEnumerable<string> Lines(string line)
+    {
+        var safe = SiteMaintenanceService.Safe(line, int.MaxValue);
+        while (safe.Length > 100)
+        {
+            var at = safe.LastIndexOf(' ', 100);
+            if (at < 60) at = 100;
+            if (char.IsHighSurrogate(safe[at - 1])) at--;
+            yield return safe[..at].TrimEnd();
+            safe = safe[at..].TrimStart();
+        }
+        yield return safe;
     }
 }

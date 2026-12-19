@@ -1229,3 +1229,16 @@ to a posting `EditForm`, so the browser sent two. A direct post with one token w
 **Fix.** The explicit token is gone from the page's `EditForm`s. `FormBindingTests.AnEditForm_NeverCarriesASecondAntiforgeryToken`
 fails for any `EditForm` with one, and `ux-smoke.mjs` now saves the switch in a browser.
 
+---
+
+## DEF-040 — The owner's feedback report dropped most of what a player wrote
+
+**Discovered:** 2026-12-18, reading feedback 003 · **Status:** Fixed 2026-12-18 · **Severity:** Medium. The owner
+and any coding session given a work order read 57 characters of every 100 a player typed, with "..." where the rest was.
+
+**Cause.** `FeedbackReport` broke a player's text into 100-character lines and passed each through
+`SiteMaintenanceService.Safe`, which also shortens anything longer than 60 to fit a column of names.
+
+**Fix.** `Safe` takes the length as a parameter; a player's words are made safe uncut and broken at a space
+(`FeedbackReport.Lines`). The page at `/feedback/{n}` was never affected.
+

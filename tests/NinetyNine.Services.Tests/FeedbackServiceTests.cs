@@ -862,4 +862,17 @@ public class FeedbackServiceTests(MongoFixture fixture)
             new Dictionary<Guid, string> { [w.Friend.PlayerId] = "friend" });
         list.Should().Contain("001  Accepted").And.Contain("friend").And.Contain("line one");
     }
+
+    [Fact]
+    public void APlayersWords_AreShownWhole_HoweverLong()
+    {
+        var words = string.Join(" ", Enumerable.Range(1, 120).Select(i => $"word{i}"));
+
+        var lines = FeedbackReport.Lines(words + "\u001b[2J \U0001F3B1").ToList();
+
+        string.Join(" ", lines).Should().Contain(words, "no word is dropped");
+        lines.Should().OnlyContain(l => l.Length <= 100).And.NotContain(l => l.Contains("..."));
+        lines.Should().NotContain(l => l.Contains('\u001b'));
+        lines.Last().Should().EndWith("\U0001F3B1");
+    }
 }

@@ -276,8 +276,10 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
     /// Makes a stored string safe to print: venue and community names are
     /// typed by users, and a control character (an ANSI escape, a newline)
     /// in one could rewrite the terminal or forge a line of this report.
+    /// Longer than <paramref name="max"/> text elements, it is cut short with "...":
+    /// right for a name in a column, wrong for a player's words (DEF-040).
     /// </summary>
-    public static string Safe(string? value)
+    public static string Safe(string? value, int max = 60)
     {
         if (string.IsNullOrEmpty(value)) return "";
 
@@ -291,7 +293,7 @@ public sealed class SiteMaintenanceService(INinetyNineDbContext db)
         var count = 0;
         while (elements.MoveNext())
         {
-            if (count == 57 && new System.Globalization.StringInfo(value).LengthInTextElements > 60)
+            if (count == max - 3 && new System.Globalization.StringInfo(value).LengthInTextElements > max)
             {
                 sb.Append("...");
                 break;
