@@ -168,7 +168,7 @@ public static class RaceText
                 ["Kicks count", "Combos count", "Can shoot them straight in"],
             _ => [],
         };
-        return [.. own, "Ball in hand once a rack", "Rack your own", "No jump cues"];
+        return [.. own, "Ball in hand once a game", "Rack your own", "No jump cues"];
     }
 
     /// <summary>The usual length. American Rotation is usually played to 50 or 100 points, straight pool to 100.</summary>

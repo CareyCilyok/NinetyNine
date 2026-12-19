@@ -41,7 +41,7 @@ public static class Credits
             + "and the 9-ball counts 2.",
             [
                 new("Play \"99\": Rules of the Game, with scoresheets", "Pool & Billiard Magazine (poolmag.com), 2010",
-                    null, "The game, its nine racks, rotation order, and the scoresheet the app replaces"),
+                    null, "The game, its nine frames, rotation order, and the scoresheet the app replaces"),
             ]),
 
         new("rules", "Rules of the other games",

@@ -557,7 +557,7 @@ async function raceChecks(page) {
       await sleep(600);
     }
     await page.eval(`document.querySelector('.nn-start-race__go').click()`);
-    const open = await until(/Rack 1/, ".nn-play__frame", 15000);
+    const open = await until(/Game 1/, ".nn-play__frame", 15000);
     await sleep(1200);
     return open;
   };
@@ -570,10 +570,10 @@ async function raceChecks(page) {
 
   await press("Ran out");
   check("race: one tap wins a rack from the ghost, and the next is racked",
-        (await scoreIs("1-0")) && await until(/Rack 2/, ".nn-play__frame"), await score());
+        (await scoreIs("1-0")) && await until(/Game 2/, ".nn-play__frame"), await score());
   await page.eval(`[...document.querySelectorAll('.nn-race button')].find(x => x.innerText.trim() === 'Ran out').click()`);
   await sleep(700);
-  check("race: a bounced tap does not win the next one too", /Rack 2/.test(await text(".nn-play__frame")) && (await score()) === "1-0", await score());
+  check("race: a bounced tap does not win the next one too", /Game 2/.test(await text(".nn-play__frame")) && (await score()) === "1-0", await score());
 
   await press("Undo"); await press("Undo");
   await sleep(600);
@@ -589,7 +589,7 @@ async function raceChecks(page) {
     await page.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => ${pattern}.test(b.textContent)).click()`);
     await sleep(600);
   };
-  const remove = async () => { await menu(/Delete race/); await menu(/Yes, delete/); await page.waitFor(() => page.eval(`location.pathname === '/play'`), 10000); };
+  const remove = async () => { await menu(/Delete set/); await menu(/Yes, delete/); await page.waitFor(() => page.eval(`location.pathname === '/play'`), 10000); };
   await remove();
 
   // A person: the table changes hands, and the 9 wins.
@@ -615,6 +615,27 @@ async function raceChecks(page) {
   check("race: the 9 off a combination wins the rack for the shooter", await scoreIs("0-1"), await score());
   await remove();
 
+  // Just the score: who won each rack, and nothing else.
+  await page.goto(`${BASE}/play`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await page.eval(`(() => { const s = document.querySelector('#race-opponent'); s.value = [...s.options].find(o => o.text === ${JSON.stringify(FRIEND)}).value; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(600);
+  await page.eval(`document.querySelector('#race-just-score').click()`);
+  await sleep(600);
+  await page.eval(`document.querySelector('.nn-start-race__go').click()`);
+  await until(/Game 1/, ".nn-play__frame", 15000);
+  await sleep(1200);
+  check("just the score: the screen asks only who won",
+        await page.eval(`document.querySelectorAll('.nn-race__winner').length === 2 && !document.querySelector('.nn-race__ball')`));
+  await page.eval(`[...document.querySelectorAll('.nn-race__winner')].find(b => b.innerText.trim() === ${JSON.stringify(FRIEND)}).click()`);
+  check("just the score: one tap gives the rack to that player, and the next is racked",
+        (await scoreIs("0-1")) && await until(/Game 2/, ".nn-play__frame"), await score());
+  check("just the score: the winner breaks the next", await until(new RegExp(`${FRIEND} to break`), ".nn-play__notice"), await text(".nn-play__notice"));
+  await press("Undo");
+  check("just the score: Undo takes it back", await scoreIs("0-0"), await score());
+  await remove();
+
   // 10-ball by the CSI rule: a called 10 wins early, and one that only fell along does not.
   await page.goto(`${BASE}/play`);
   await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
@@ -633,7 +654,7 @@ async function raceChecks(page) {
   await page.eval(`document.querySelector('#race-early-ten').click()`);
   await sleep(600);
   await page.eval(`document.querySelector('.nn-start-race__go').click()`);
-  await until(/Rack 1/, ".nn-play__frame", 15000);
+  await until(/Game 1/, ".nn-play__frame", 15000);
   await sleep(1200);
   check("10-ball: the rule in play is named", /A called 10 wins any time/.test(await text(".nn-play")));
   await tapBall(2); await until(/2 down/, ".nn-play__finish");
@@ -641,14 +662,14 @@ async function raceChecks(page) {
   await until(/at the table/, ".nn-play__notice");
   await sleep(800);
   await tapBall(10); await sleep(250); await tapBall(1);
-  await until(/and the rack/, ".nn-play__finish");
+  await until(/and the game/, ".nn-play__finish");
   check("10-ball: nothing is offered after a 10 that wins", !/then missed|then safe/.test(await text(".nn-race")));
   await press("The 10 wasn't called");
   await sleep(900);
   check("10-ball: one that was not called is spotted", (await score()) === "0-0"
         && await page.eval(`[...document.querySelectorAll('.nn-race__ball')].length > 0 && !document.querySelectorAll('.nn-race__ball')[9]?.disabled`), await score());
-  await tapBall(10); await until(/Made 10, and the rack/, ".nn-play__finish");
-  await press("Made 10, and the rack");
+  await tapBall(10); await until(/Made 10, and the game/, ".nn-play__finish");
+  await press("Made 10, and the game");
   check("10-ball: one that was called wins the rack", await scoreIs("1-0"), await score());
   await remove();
 }
@@ -682,7 +703,7 @@ async function countChecks(page) {
     await choose("#race-opponent", FRIEND);
     if (owed) await choose("#race-owed", owed);
     await page.eval(`document.querySelector('.nn-start-race__go').click()`);
-    await sees(/Rack 1/i, 15000);
+    await sees(/Game 1/i, 15000);
     await sleep(1000);
   };
   const plus = async (n, times = 1) => {
@@ -694,7 +715,7 @@ async function countChecks(page) {
   const remove = async () => {
     await page.eval(`document.querySelector('.nn-play__more').open = true`);
     await sleep(300);
-    for (const label of [/Delete race/, /Yes, delete/]) {
+    for (const label of [/Delete set/, /Yes, delete/]) {
       await page.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => ${label}.test(b.textContent)).click()`);
       await sleep(600);
     }
@@ -744,7 +765,7 @@ async function countChecks(page) {
   check("one pocket, five loses: four owed is still alive", await sees(/owes 4 of 5/), await body());
   await press("Safety");
   await press("Fouled");
-  check("one pocket, five loses: the fifth owed ball loses the rack", await sees(/Rack 2/i, 10000), await body());
+  check("one pocket, five loses: the fifth owed ball loses the rack", await sees(/Game 2/i, 10000), await body());
   await remove();
 
   await start("9-Ball Banks");
@@ -752,7 +773,7 @@ async function countChecks(page) {
   await press("Broke dry");
   await sees(new RegExp(`${FRIEND} at the table`));
   await press("Ran out");
-  check("banks: running out wins the rack", await sees(/Rack 2/i), await body());
+  check("banks: running out wins the rack", await sees(/Game 2/i), await body());
   await remove();
 }
 
@@ -778,7 +799,7 @@ async function aheadChecks(page) {
   await set("#race-opponent", FRIEND);
   await set("#race-format", "An ahead set");
   check("ahead set: it says how long one takes",
-        /about 25 racks/.test(await page.eval(`document.querySelector('#race-length').innerText`)));
+        /about 25 games/.test(await page.eval(`document.querySelector('#race-length').innerText`)));
   await page.eval(`document.querySelector('#race-handicap').click()`);
   await sleep(500);
   await set("#race-wire", "3");
@@ -796,7 +817,7 @@ async function aheadChecks(page) {
           return r('.nn-race__standing').bottom <= r('.nn-race__entry').top && r('.nn-race__handicap').bottom <= r('.nn-race__entry').top
             && r('.nn-play__commit').bottom <= innerHeight + 1; })()`));
 
-  await click(".nn-play__menu", "/carey wins this rack/");
+  await click(".nn-play__menu", "/carey wins this game/");
   check("ahead set: a rack can be given to a player", await sees(new RegExp(`${FRIEND} 2 up`)), await body());
   check("ahead set: the menu closes after that", await page.eval(`!document.querySelector('.nn-play__more').open`));
   await sleep(900);
@@ -814,9 +835,9 @@ async function aheadChecks(page) {
   await click(".nn-race__note-actions", "/Save/");
   check("ahead set: notes can be changed, and stay plain text", await sees(/Last one <b>buys<\/b>/), await body());
 
-  await click(".nn-play__menu", `/${FRIEND} wins this rack/`);
+  await click(".nn-play__menu", `/${FRIEND} wins this game/`);
   check("ahead set: it says when a player needs one", await sees(new RegExp(`${FRIEND} 4 up · ${FRIEND} needs one`)), await body());
-  await click(".nn-play__menu", `/${FRIEND} wins this rack/`);
+  await click(".nn-play__menu", `/${FRIEND} wins this game/`);
   check("ahead set: it ends at the lead", await sees(new RegExp(`${FRIEND} won 5 ahead, 1–6`)), await body());
 }
 
@@ -881,9 +902,11 @@ async function rotationChecks(page) {
 
   await click(".nn-play__menu", "/carey wins the game/");
   check("american rotation: giving it up gives up the game", await sees(/carey won 5–15/), await body());
-  await page.goto(`${BASE}/races`);
+  await page.goto(`${BASE}/sets`);
   check("american rotation: results show points a rack, not racks won",
         await page.waitFor(() => page.eval(`/American Rotation[^]*of 20 points/.test(document.querySelector('main').innerText)`), 8000));
+  await page.goto(`${BASE}/races`);
+  check("sets: the old address still opens My sets", await page.waitFor(() => page.eval(`document.querySelector('h1')?.textContent === 'My sets'`), 8000));
 }
 
 /** Rotation (61): a race of racks, each won by points. */
@@ -925,7 +948,7 @@ async function sixtyOneChecks(page) {
   await page.eval(`(() => { const s = document.querySelector('#race-rack-theirs'); s.value = '50'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await sleep(500);
   await page.eval(`document.querySelector('.nn-start-race__go').click()`);
-  await sees(/Rack 1/i, 15000);
+  await sees(/Game 1/i, 15000);
   await click(".nn-race", "/^Illegal break$/");
   check("rotation: after an illegal break the other player chooses",
         await sees(/Rack again and break/) && await sees(/Rack again, carey breaks/), await body());
@@ -943,20 +966,20 @@ async function sixtyOneChecks(page) {
         && await page.eval(`!document.querySelectorAll('.nn-race__ball')[13].disabled`), await body());
   await tap(14, 13, 12, 7);
   check("rotation: it says when the balls tapped win the rack",
-        await page.eval(`/Made 14, 13, 12, 7 \\(\\+46\\), and the rack/.test(document.querySelector('.nn-play__commit').innerText)`));
+        await page.eval(`/Made 14, 13, 12, 7 \\(\\+46\\), and the game/.test(document.querySelector('.nn-play__commit').innerText)`));
   check("rotation: the buttons fit the phone with balls tapped", await fits());
   check("rotation: the score leaves room for the names", await page.eval(
     `[...document.querySelectorAll('.nn-race__name')].every(n => n.scrollWidth <= n.clientWidth)`));
-  await click(".nn-race", "/and the rack$/");
+  await click(".nn-race", "/and the game$/");
   check("rotation: reaching 61 wins the rack, and the points start again",
-        await sees(/Rack 2/i) && await scores("0 0") && await sees(/of 61 · 1 rack/) && await sees(/of 50 · 0 racks/), await body());
+        await sees(/Game 2/i) && await scores("0 0") && await sees(/of 61 · 1 game/) && await sees(/of 50 · 0 games/), await body());
   check("races start on winner breaks: the winner of a rack breaks the next", await sees(/carey to break/), await body());
   await click(".nn-race", "/^Break\\s+dry$/");
   await sees(new RegExp(`${FRIEND} at the table`));
   await click(".nn-race", "/^Ran out in order to 50$/");
-  check("rotation: running out goes to that player's own target", await sees(/Rack 3/i) && /1 rack[^]*1 rack/.test(await body()), await body());
+  check("rotation: running out goes to that player's own target", await sees(/Game 3/i) && /1 game[^]*1 game/.test(await body()), await body());
   await page.eval(`document.querySelector('.nn-play__more').open = true`);
-  await click(".nn-play__menu", "/^Stop here, keep the racks$/");
+  await click(".nn-play__menu", "/^Stop here, keep the games$/");
   check("rotation: the racks are kept", await page.waitFor(
     () => page.eval(`/Rotation \\(61\\)/.test(document.querySelector('[aria-labelledby=nn-races-results]')?.innerText ?? '')`), 10000));
 }
@@ -1037,7 +1060,7 @@ async function straightPoolChecks(page) {
 
   await page.eval(`document.querySelector('.nn-play__more').open = true`);
   await click(".nn-play__menu", "/^Stop here, keep the score$/");
-  await page.waitFor(() => page.eval(`location.pathname === '/races'`), 10000);
+  await page.waitFor(() => page.eval(`location.pathname === '/sets'`), 10000);
   check("straight pool: stopping keeps the game", await page.waitFor(
     () => page.eval(`/11–5/.test(document.querySelector('.nn-races__list li')?.innerText)`), 8000));
   await page.eval(`document.querySelector('.nn-races__list li a').click()`);
@@ -1425,11 +1448,11 @@ async function raceSweatChecks(shooter) {
   await shooter.waitFor(() => shooter.eval(`!!document.querySelector('.nn-start-race__go') && !!window.Blazor`), 20000);
   await sleep(1500);
   await shooter.eval(`document.querySelector('.nn-start-race__go').click()`);
-  await shooter.waitFor(() => shooter.eval(`location.pathname.startsWith('/race/')`), 15000);
+  await shooter.waitFor(() => shooter.eval(`location.pathname.startsWith('/set/')`), 15000);
   const id = (await shooter.eval("location.pathname")).split("/")[2];
   check("sweat a race: it appears on a friend's home page by itself",
-        await friend.waitFor(() => friend.eval(`!!document.querySelector('a[href="sweat/race/${id}"]')`), 12000));
-  await friend.eval(`document.querySelector('a[href="sweat/race/${id}"]').click()`);
+        await friend.waitFor(() => friend.eval(`!!document.querySelector('a[href="sweat/set/${id}"]')`), 12000));
+  await friend.eval(`document.querySelector('a[href="sweat/set/${id}"]').click()`);
   check("sweat a race: the rail sees who is up", await sees(/to break/));
   check("sweat a race: the shooter sees 1 on the rail",
         await shooter.waitFor(() => shooter.eval(`/1 on the rail/.test(document.querySelector('.nn-play__top').innerText)`), 8000));
@@ -1445,7 +1468,7 @@ async function raceSweatChecks(shooter) {
 
   await shooter.eval(`document.querySelector('.nn-play__more').open = true`);
   await sleep(300);
-  for (const label of [/Delete race/, /Yes, delete/]) {
+  for (const label of [/Delete set/, /Yes, delete/]) {
     await shooter.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => ${label}.test(b.textContent)).click()`);
     await sleep(600);
   }

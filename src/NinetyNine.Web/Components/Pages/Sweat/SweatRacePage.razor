@@ -1,3 +1,4 @@
+@page "/sweat/set/{SessionId:guid}"
 @page "/sweat/race/{SessionId:guid}"
 @attribute [Authorize]
 @rendermode InteractiveServer
@@ -17,7 +18,7 @@
         <p>
             @(_wasLive
                 ? "That one's off the table."
-                : "You can sweat a friend's race while it's being played, if they allow it.")
+                : "You can sweat a friend's set while it's being played, if they allow it.")
         </p>
         <a class="btn btn-primary" href="">See who&rsquo;s on the table</a>
     }
@@ -29,7 +30,7 @@
         var inRuns = RaceText.IsRuns(view.Part.Discipline);
         <h1 aria-live="polite" aria-atomic="true">@RaceText.AtTheTable(view, _race.Names)</h1>
         <p class="nn-sweat-race__meta">
-            <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active && !inRuns ? $" · rack {active.RackNumber}" : "")</span>
+            <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active && !inRuns ? $" · {(toPoints ? "rack" : "game")} {active.RackNumber}" : "")</span>
             @if (counts) { <span>@RaceText.OwedRule(view.Session.Options)</span> }
             @if (RaceText.UnusualRule(view.Session.Options) is { } unusual) { <span>@unusual</span> }
             <RailCount TableId="_race.Id" />
@@ -95,7 +96,7 @@
 
         @if (!inRuns && _race.View.Racks.Where(r => r.IsComplete).ToList() is { Count: > 0 } done)
         {
-            <h2>Racks so far</h2>
+            <h2>@(toPoints ? "Racks" : "Games") so far</h2>
             <ol class="nn-sweat-race__racks-done">
                 @foreach (var rack in done)
                 {

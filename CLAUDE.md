@@ -240,11 +240,17 @@ Every game other than 99 is scored by one engine. Design: `docs/design/practice-
 | `Rack` as an ordered list of `TableEvent`s, `RackEngine`, `RuleSet` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61), American Rotation, and the ghost |
 | `racks` and `play_sessions` collections, repositories, indexes | done |
 | `IPlaySessionService`, account deletion and `--prune` for sessions | done |
-| Race screen (phase 2): `Pages/Races/Race.razor`, `StartRace.razor` on `/play`, `/races` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61) and American Rotation, against a friend, a guest or (where it makes sense) the ghost |
+| Set screen (phase 2): `Pages/Races/Race.razor` at `/set/{id}`, `StartRace.razor` on `/play`, `/sets` | done: 8-, 9-, 10-ball, One Pocket, 9-Ball Banks, full-rack banks, straight pool, rotation (61) and American Rotation, against a friend, a guest or (where it makes sense) the ghost |
 | Mock races for the Development seed: `SeedData/MockRaces.cs` | done: every game, with a ghost race, an ahead set, a spot, practice and an unfinished one |
 | Shot drills: `Pages/Drills/`, `IDrillService`, `DrillCatalog` | done: five ladders, wagon wheel, five targets, the player's own shot, the runout ladder, random to rotation, 10-ball by balls, Equal Offense, line of balls, rail cuts, draw and follow grids |
 | Exams: `Pages/Exams/`, `ExamCatalog` | done: the fundamentals exam; totals only for the ones that need BU's diagrams |
 | The engine's rules | **not yet checked by someone who plays each game** |
+
+**Words players see** (owner, 2026-12-18; `docs/design/wording/00-game-set-match.md`): one game of pool is a **game**
+and a series of them is a **set**; "Race to 5" stays, as players say it. "Rack" stays where it means the balls ("rack
+again", "rack your own", full-rack banks), in American Rotation and straight pool, where a rack has no winner, and in
+drills. 99 keeps its own words: game, frame, match. Code names (`Rack`, `PlaySession`, `RaceText`, `Race.razor`) are
+unchanged. The old addresses `/races`, `/race/{id}`, `/sweat/race/{id}` and `/how-to-play/races` still work.
 
 Rules for working on it:
 
@@ -266,7 +272,7 @@ Rules for working on it:
   Everything else goes in `PlaySession.HandicapNote`: plain text, 300 characters, never scored, readable
   by the rail. A rack decided by a note is recorded as `Conceded` from the menu ("tom wins this rack").
 - **American Rotation is played to points** (`SessionScoring.Points`): its racks have no winner, a
-  concession gives up the whole game, and `/races` shows average points a rack. Show
+  concession gives up the whole game, and `/sets` shows average points a rack. Show
   `SessionView.Totals`, never `Score.Scores`, which leaves out the rack being played. Balls on a missed
   call or a safety sit in `RackState.PointsWaiting` until somebody takes the next shot.
 - **Rotation (61)** is a race of racks, each won at 61 points (`RaceText.HasRackTarget`, shared with One Pocket
@@ -284,6 +290,9 @@ Rules for working on it:
 - **Defaults follow room play, not the rule books** (owner, 2026-12-18). 8-ball: the 8 on a legal break wins
   (`RuleSet` default `EightOnBreak.Wins`), and with that rule the 8 with a scratch on the break loses. The 9 on the break wins; ball in hand is behind the line only after a foul on
   the break. A rule-book version is an option, never the default, unless the owner says so.
+- **Just the score** (`SessionOptions.JustTheScore`, owner, 2026-12-18): any race of racks against somebody can record
+  only who won each rack. The race screen then shows one button per player, recorded as the loser's concession, and
+  Undo. Nothing about balls, breaks or fouls is kept, so those racks are absent from the break stats. Not for points games.
 - An event never says who shot: the engine derives it. Never trust a seat sent by a client.
 - A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.
 - Where published rules differ, add a `SessionOptions` value and store it with the session. Don't
@@ -436,7 +445,7 @@ per game, table size and ghost or not. Nobody else can see them.
 - One Pocket and straight pool are left out: their break is a safety.
 - Under 20 breaks show a count ("7 of 12"), not a percentage. Never show a professional rate as a goal.
 
-### Sweating a game (`/sweat/{gameId}`, `/sweat/race/{sessionId}`)
+### Sweating a game (`/sweat/{gameId}`, `/sweat/set/{sessionId}`)
 
 Friends watch a game while it is being played. Use pool-room words: the button is **Sweat**, the live
 list is **On the table**, the people watching are **on the rail**. Never "spectate", "live stream" or

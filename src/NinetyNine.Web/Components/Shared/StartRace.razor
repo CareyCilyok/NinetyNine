@@ -54,7 +54,7 @@
         <label class="nn-start__field">
             <span class="form-label">Play</span>
             <select class="form-select" id="race-format" @bind="_format" @bind:after="SetLengths">
-                <option value="@SessionFormat.Race">A race</option>
+                <option value="@SessionFormat.Race">A set</option>
                 <option value="@SessionFormat.Ahead">An ahead set</option>
             </select>
         </label>
@@ -115,7 +115,7 @@
     @* A tab of its own, so that what has been filled in is still here. *@
     <p class="form-text nn-start-race__rules">
         <a href="@GameGuides.UrlFor(_game)" target="_blank">How to play @RaceText.Game(_game)</a>
-        &middot; <a href="/how-to-play/races" target="_blank">Races and handicaps</a>
+        &middot; <a href="/how-to-play/sets" target="_blank">Sets and handicaps</a>
         @if (_opponent == "ghost")
         {
             <text>&middot; <a href="/how-to-play/the-ghost" target="_blank">The ghost</a></text>
@@ -176,7 +176,7 @@
                     {
                         <label class="nn-start__check">
                             <input type="checkbox" id="race-breaks" @bind="_theBreaks" />
-                            <span>And the breaks <small>(they go with the weight, every rack)</small></span>
+                            <span>And the breaks <small>(they go with the weight, every game)</small></span>
                         </label>
                     }
                 }
@@ -193,12 +193,19 @@
                     }
                 </div>
                 <p class="form-text">
-                    The app doesn&rsquo;t score the notes. If one decides @(ToPoints ? "the game" : "a rack"), use &ldquo;@(ToPoints ? "wins the game" : "wins this rack")&rdquo; in
-                    the race&rsquo;s menu. Friends who sweat the race can read them.
+                    The app doesn&rsquo;t score the notes. If one decides @(ToPoints ? "the game" : "a game"), use &ldquo;@(ToPoints ? "wins the game" : "wins this game")&rdquo; in
+                    the set&rsquo;s menu. Friends who sweat the set can read them.
                 </p>
             </fieldset>
         }
-        @if (OffersEarlyTen)
+        @if (!Alone && !ToPoints)
+        {
+            <label class="nn-start__check">
+                <input type="checkbox" id="race-just-score" @bind="_justTheScore" />
+                <span>Just the score <small>(who won each game, nothing else)</small></span>
+            </label>
+        }
+        @if (OffersEarlyTen && !_justTheScore)
         {
             <label class="nn-start__check">
                 <input type="checkbox" id="race-early-ten" @bind="_earlyTen" />
@@ -234,9 +241,9 @@
     }
 
     <button type="button" class="btn btn-primary nn-start__go nn-start-race__go" disabled="@_starting" @onclick="StartAsync">
-        @(Alone ? "Start practice" : Ahead ? "Start ahead set" : InRuns ? "Start game" : "Start race")
+        @(Alone ? "Start practice" : Ahead ? "Start ahead set" : InRuns ? "Start game" : "Start set")
     </button>
-    <p class="form-text"><a href="/races">All my races</a></p>
+    <p class="form-text"><a href="/sets">All my sets</a></p>
 </section>
 
 @code {
@@ -263,6 +270,7 @@
     private OwedBalls _owed;
     private bool _hardGhost;
     private bool _earlyTen;
+    private bool _justTheScore;
     private bool _theyBreak;
     // Winner breaks unless the players say otherwise (owner, 2026-12-18). It is the
     // site's name, and how most rooms play. The WPA's alternate break is one tap away.
@@ -301,7 +309,7 @@
         var weight = _handicap && _opponent != "ghost" ? _wire ?? 0 : 0;
         var mine = _mine - (_weightIsMine ? weight : -weight);
         var theirs = (_handicap ? _theirs : _mine) + (_weightIsMine ? weight : -weight);
-        return mine * theirs is > 1 and var racks && mine > 0 ? $"Evenly matched, that's about {racks} racks." : null;
+        return mine * theirs is > 1 and var racks && mine > 0 ? $"Evenly matched, that's about {racks} games." : null;
     }
 
     private SeatHandicap? Weight(bool mine)
@@ -361,7 +369,8 @@
                 WinnerBreaks = !ghost && !ToPoints && _winnerBreaks,
                 NoBallInHandAfterBreak = ghost && _hardGhost,
                 GhostWinsOnBreakScratch = ghost && _hardGhost,
-                EarlyTenWins = OffersEarlyTen && _earlyTen,
+                EarlyTenWins = OffersEarlyTen && _earlyTen && !_justTheScore,
+                JustTheScore = !Alone && !ToPoints && _justTheScore,
                 OwedBallsCancel = RaceText.CountsBalls(_game) && _owed is (OwedBalls.Cancel or OwedBalls.Both),
                 OwedBallsLose = RaceText.CountsBalls(_game) && _owed is (OwedBalls.FiveLoses or OwedBalls.Both) ? OwedLimit : null,
             },
@@ -369,7 +378,7 @@
 
         if (result.Success)
         {
-            Navigation.NavigateTo($"/race/{result.Value!.Session.SessionId}");
+            Navigation.NavigateTo($"/set/{result.Value!.Session.SessionId}");
             return;
         }
         _error = result.ErrorMessage;

@@ -208,3 +208,38 @@
 .nn-race__runs td {
     font-family: var(--nn-font-mono);
 }
+
+/* Just the score: a big button for each player, nothing else. */
+.nn-race__winners {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--nn-space-3);
+}
+
+.nn-race__ask {
+    margin: 0;
+    font-size: var(--nn-text-lg);
+    font-weight: 700;
+    color: var(--nn-text-primary);
+}
+
+.nn-race__winner {
+    min-height: 6rem;
+    padding: 0 var(--nn-space-4);
+    font: inherit;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--nn-text-primary);
+    background-color: var(--nn-bg-tertiary);
+    border: 1.5px solid var(--nn-border-strong);
+    border-radius: var(--nn-radius-md);
+    cursor: pointer;
+}
+
+.nn-race__winner:disabled { opacity: 0.5; cursor: default; }
+
+.nn-race__winner:focus-visible {
+    outline: 2px solid var(--nn-accent-teal);
+    outline-offset: 2px;
+}

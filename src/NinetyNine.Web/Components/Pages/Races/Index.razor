@@ -1,3 +1,4 @@
+@page "/sets"
 @page "/races"
 @attribute [Authorize]
 @using NinetyNine.Web.Services
@@ -5,18 +6,18 @@
 @inject IPlayerRepository PlayerRepository
 @inject IHttpContextAccessor HttpContextAccessor
 
-<PageTitle>My races &mdash; NinetyNine</PageTitle>
+<PageTitle>My sets &mdash; NinetyNine</PageTitle>
 
 <div class="nn-page nn-races">
     <header class="nn-races__top">
-        <h1>My races</h1>
+        <h1>My sets</h1>
         <a class="btn btn-primary" href="/play">Play</a>
     </header>
     <p><a href="/stats/breaks">How I break</a></p>
 
     @if (_races.Count == 0)
     {
-        <p>No races yet. Start one from the Play page, against a friend or the ghost.</p>
+        <p>No sets yet. Start one from the Play page, against a friend or the ghost.</p>
     }
     else
     {
@@ -29,7 +30,7 @@
                         <thead>
                             <tr>
                                 <th scope="col">Game</th>
-                                <th scope="col">Racks</th>
+                                <th scope="col">Games</th>
                                 <th scope="col">Won</th>
                                 <th scope="col">Run out</th>
                             </tr>
@@ -51,7 +52,7 @@
                     </table>
                 </div>
                 <p class="nn-races__hint">
-                    Tables of different sizes are never mixed. A run-out is a rack won in your first turn.
+                    Tables of different sizes are never mixed. A run-out is a game won in your first turn.
                     American Rotation racks have no winner, so they show your average points.
                 </p>
             </section>
@@ -97,7 +98,7 @@
                 @foreach (var race in _races)
                 {
                     <li>
-                        <a href="/race/@race.Session.SessionId">
+                        <a href="/set/@race.Session.SessionId">
                             <AvatarStack Players="RaceText.People(race.Session, _names)" SizePx="28" />
                             <span class="nn-races__who">@string.Join(" v ", race.Session.Seats.Select(s => RaceText.Name(s, _names)))</span>
                             <span class="nn-races__score">@(RaceText.IsPractice(race.Session) ? race.Runs[0].High : RaceText.Score(race.Totals))</span>

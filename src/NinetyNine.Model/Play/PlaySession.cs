@@ -192,7 +192,7 @@ public sealed class PlaySession
             if (Seats.Count != 2 || Seats.Any(s => s.Target is null))
                 return new("BadTarget", "An ahead set needs two sides and how many ahead wins it.");
             if (Parts.Any(p => RuleSet.Find(p.Discipline)?.Scoring == SessionScoring.Points))
-                return new("BadFormat", "An ahead set is counted in racks, and this game is played to points.");
+                return new("BadFormat", "An ahead set is counted in games, and this one is played to points.");
         }
         if (Enumerable.Range(0, Seats.Count).Any(i => HasWon(i, [.. Seats.Select(s => s.StartingScore)])))
             return new("BadTarget", "A side cannot start with the set already won.");

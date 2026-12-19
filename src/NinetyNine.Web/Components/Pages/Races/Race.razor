@@ -1,3 +1,4 @@
+@page "/set/{SessionId:guid}"
 @page "/race/{SessionId:guid}"
 @attribute [Authorize]
 @rendermode InteractiveServer
@@ -20,16 +21,16 @@
     The layout is the one every scoring screen shares (wwwroot/css/play.css).
 *@
 
-<PageTitle>@(_view is null ? "Race" : RaceText.Game(_view.Part.Discipline)) &mdash; NinetyNine</PageTitle>
+<PageTitle>@(_view is null ? "Set" : RaceText.Game(_view.Part.Discipline)) &mdash; NinetyNine</PageTitle>
 
 @if (_loading)
 {
-    <div class="nn-page nn-play-state" aria-live="polite" aria-busy="true">Loading race&hellip;</div>
+    <div class="nn-page nn-play-state" aria-live="polite" aria-busy="true">Loading set&hellip;</div>
 }
 else if (_view is null)
 {
     <div class="nn-page nn-play-state">
-        <h1 class="nn-play-state__title">Race not found</h1>
+        <h1 class="nn-play-state__title">Set not found</h1>
         <a href="/play" class="btn btn-outline-secondary">Back to Play</a>
     </div>
 }
@@ -42,8 +43,8 @@ else
             <div class="nn-play__where">
                 <h1 class="nn-play__frame">
                     @(over
-                        ? Alone ? "Practice over" : InRuns ? "Game over" : _view.Session.Format == SessionFormat.Ahead ? "Set over" : "Race over"
-                        : InRuns ? $"Inning {Inning}" : $"Rack {_view.ActiveRack!.RackNumber}")
+                        ? Alone ? "Practice over" : InRuns ? "Game over" : "Set over"
+                        : InRuns ? $"Inning {Inning}" : $"{OneUp} {_view.ActiveRack!.RackNumber}")
                 </h1>
                 <p class="nn-play__meta">
                     @* Short, so that what the game is to always fits. *@
@@ -59,9 +60,9 @@ else
 
             @* Keyed so that it closes once something in it has been pressed. *@
             <details class="nn-play__more" @key="(_view.ActiveRack?.RackId, _view.ActiveRack?.Version, _menuKey)">
-                <summary aria-label="Race options">&#8943;</summary>
+                <summary aria-label="Set options">&#8943;</summary>
                 <div class="nn-play__menu">
-                    <a href="/races">All my races</a>
+                    <a href="/sets">All my sets</a>
                     <a href="@GameGuides.UrlFor(_view.Part.Discipline)" target="_blank">How to play</a>
                     <SweatSwitch PlayerId="_viewerId" />
                     @if (!over)
@@ -69,10 +70,10 @@ else
                         @for (var i = 0; i < _view.Session.Seats.Count && !Alone; i++)
                         {
                             var winner = i;
-                            <button type="button" @onclick="() => RecordAsync(Conceded(Other(winner)))">@NameOf(winner) wins @(ToPoints ? "the game" : "this rack")</button>
+                            <button type="button" @onclick="() => RecordAsync(Conceded(Other(winner)))">@NameOf(winner) wins @(ToPoints ? "the game" : "this game")</button>
                         }
                         <button type="button" @onclick="EditNote">@(_view.Session.HandicapNote is null ? "Add handicap notes" : "Change handicap notes")</button>
-                        <button type="button" @onclick="FinishAsync">@(Alone ? "Finish practice" : InRuns ? "Stop here, keep the score" : ToPoints ? "Stop here, keep the finished racks" : "Stop here, keep the racks")</button>
+                        <button type="button" @onclick="FinishAsync">@(Alone ? "Finish practice" : InRuns ? "Stop here, keep the score" : ToPoints ? "Stop here, keep the finished racks" : "Stop here, keep the games")</button>
                         @if (CountsBalls || (InRuns && !Alone))
                         {
                             @* Scores and owed balls carry over; the lag says who breaks. *@
@@ -131,7 +132,7 @@ else
                         }
                         @if (ToPoints && !InRuns && !over)
                         {
-                            <span class="nn-race__group">@_view.State!.Scores[seat] this rack</span>
+                            <span class="nn-race__group">@_view.State!.Scores[seat] this @One</span>
                         }
                         @if (!over && RaceText.Group(_view.State, seat) is { } group)
                         {
@@ -219,7 +220,7 @@ else
                 }
                 <div class="nn-play__summary-actions">
                     <button type="button" class="btn btn-primary nn-play__finish" disabled="@_busy" @onclick="RematchAsync">Same again</button>
-                    <a href="/races" class="btn btn-outline-secondary">All my races</a>
+                    <a href="/sets" class="btn btn-outline-secondary">All my sets</a>
                 </div>
                 @if (_view.CanUndo)
                 {
@@ -230,7 +231,28 @@ else
         else
         {
             var state = _view.State!;
-            if (InRuns && state.Phase != RackPhase.Choosing)
+            if (JustTheScore)
+            {
+                @* Just the score: who won the rack, and nothing else to enter. *@
+                <section class="nn-play__entry nn-race__entry nn-race__winners" aria-label="Who won this game">
+                    <p class="nn-race__ask">Who won game @_view.ActiveRack!.RackNumber?</p>
+                    @for (var i = 0; i < _view.Session.Seats.Count; i++)
+                    {
+                        var winner = i;
+                        <button type="button" class="nn-race__winner" disabled="@_busy"
+                                @onclick="() => RecordAsync(Conceded(Other(winner)))">
+                            @NameOf(winner)
+                        </button>
+                    }
+                </section>
+                <div class="nn-play__commit">
+                    @if (_view.CanUndo)
+                    {
+                        <button type="button" class="nn-play__secondary" disabled="@_busy" @onclick="UndoAsync">Undo</button>
+                    }
+                </div>
+            }
+            else if (InRuns && state.Phase != RackPhase.Choosing)
             {
                 <RunEntry @key="(state.SeatToAct, _view.ActiveRack!.Version)"
                           State="state" Needs="_view.Session.Seats[state.SeatToAct].Target - _view.Totals[state.SeatToAct]"
@@ -245,7 +267,7 @@ else
             }
             else
             {
-            <section class="nn-play__entry nn-race__entry" aria-label="Score this rack">
+            <section class="nn-play__entry nn-race__entry" aria-label="@($"Score this {One}")">
                 @if (state.Phase == RackPhase.Choosing)
                 {
                     <div class="nn-race__choices">
@@ -378,7 +400,17 @@ else
     private bool HasRackTarget => RaceText.HasRackTarget(_view!.Part.Discipline);
     private bool ToPoints => RaceText.PlaysToPoints(_view!.Part.Discipline);
     private bool InRuns => RaceText.IsRuns(_view!.Part.Discipline);
-    private string Thing => Alone ? "practice" : InRuns ? "game" : "race";
+
+    /// <summary>Only the winner of each rack is recorded. Never for a game played to points.</summary>
+    private bool JustTheScore => _view!.Session.Options.JustTheScore && !ToPoints && !Alone;
+    private string Thing => Alone ? "practice" : InRuns ? "game" : "set";
+
+    /// <summary>
+    /// One game of a set is a "game" (owner, 2026-12-18). In a game played to points
+    /// a rack has no winner and "the game" is the whole thing, so there it stays a rack.
+    /// </summary>
+    private string One => ToPoints ? "rack" : "game";
+    private string OneUp => ToPoints ? "Rack" : "Game";
 
     /// <summary>Which visit to the table this is for whoever is up.</summary>
     private int Inning => _view!.Runs[_view.State!.SeatToAct] is var runs
@@ -519,9 +551,9 @@ else
 
     /// <summary>Rotation to 61: the balls tapped may be enough to win.</summary>
     private string AndTheRack(RackState state) =>
-        TenMayWin && state.Phase != RackPhase.Break ? ", and the rack" :
+        TenMayWin && state.Phase != RackPhase.Break ? $", and the {One}" :
         NumbersToATarget && state.Scores[state.SeatToAct] + RaceText.Worth(_view!.Part.Discipline, _picked)
-            >= RaceText.RackTarget(_view, state.SeatToAct) ? ", and the rack" : "";
+            >= RaceText.RackTarget(_view, state.SeatToAct) ? $", and the {One}" : "";
 
     private bool NumbersToATarget => HasRackTarget && Rules.NumbersMatter;
 
@@ -592,7 +624,7 @@ else
         {
             await LoadAsync();
             _picked.Clear();
-            _error = "Someone else has scored since. This is the race as it stands now.";
+            _error = "Someone else has scored since. This is the set as it stands now.";
             return;
         }
         _error = message;
@@ -601,7 +633,7 @@ else
     private async Task FinishAsync()
     {
         var result = await Sessions.FinishAsync(_viewerId, SessionId);
-        if (result.Success) Navigation.NavigateTo("/races");
+        if (result.Success) Navigation.NavigateTo("/sets");
         else _error = result.ErrorMessage;
     }
 
@@ -641,14 +673,14 @@ else
             OpponentRackTarget = them?.RackTarget,
             OpponentBreaksFirst = me == _view.Part.FirstBreakingSeat,
         });
-        if (result.Success) Navigation.NavigateTo($"/race/{result.Value!.Session.SessionId}", forceLoad: true);
+        if (result.Success) Navigation.NavigateTo($"/set/{result.Value!.Session.SessionId}", forceLoad: true);
         else _error = result.ErrorMessage;
         _busy = false;
     }
 
     // ── Words ────────────────────────────────────────────────────────────────
 
-    private static string Racks(int n) => n == 1 ? "1 rack" : $"{n} racks";
+    private string Racks(int n) => n == 1 ? $"1 {One}" : $"{n} {One}s";
 
     private string Status()
     {

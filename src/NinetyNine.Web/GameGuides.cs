@@ -35,7 +35,8 @@ public sealed record GameGuide(
 /// </summary>
 public static class GameGuides
 {
-    public static GameGuide? Find(string? slug) => Guides.FirstOrDefault(g => g.Slug == slug);
+    public static GameGuide? Find(string? slug) =>
+        Guides.FirstOrDefault(g => g.Slug == (slug == "races" ? "sets" : slug));   // the old address still works
 
     /// <summary>The address of a game's guide.</summary>
     public static string UrlFor(GameDiscipline game) =>
@@ -62,12 +63,12 @@ public static class GameGuides
     private static RuleLink Csi(string? note = null) =>
         new("CueSports International, used by the BCA Pool League and the USA Pool League", "https://www.playcsipool.com/bcapl-rules.html", note);
 
-    private static readonly GuideSection RaceLength = new("Winning", ["Each rack won counts one. The first to the number you agreed wins the race."]);
+    private static readonly GuideSection RaceLength = new("Winning", ["Each game won counts one. The first to the number you agreed wins the set."]);
 
     public static IReadOnlyList<GameGuide> Guides { get; } =
     [
         new("99", "Ninety-Nine", [GameDiscipline.Standard99, GameDiscipline.Efren99],
-            "Nine racks of nine balls, one turn each. Run as many as you can; a perfect game is 99.",
+            "Nine frames of nine balls, one turn each. Run as many as you can; a perfect game is 99.",
             [
                 new("The idea",
                 [
@@ -106,7 +107,7 @@ public static class GameGuides
                 [
                     "Rack 15 balls with the 8 in the middle, and a solid and a stripe in the back corners.",
                     "Make a ball and you keep shooting. The table is still open: what fell doesn't decide who has what.",
-                    "The 8 on a legal break wins the rack. The 8 with a scratch on the break loses it.",
+                    "The 8 on a legal break wins the game. The 8 with a scratch on the break loses it.",
                     "If nothing drops and fewer than four object balls reach a rail, it's an illegal break. The other player takes the table as it is, breaks again, or makes you break again.",
                     "A foul on the break gives the other player ball in hand behind the line, or the table as it is.",
                 ]),
@@ -123,8 +124,8 @@ public static class GameGuides
                 ]),
                 new("Winning",
                 [
-                    "Clear your group, then make the 8 in the pocket you called. That wins the rack.",
-                    "You lose the rack if you make the 8 too early, in the wrong pocket, or on a foul.",
+                    "Clear your group, then make the 8 in the pocket you called. That wins the game.",
+                    "You lose the game if you make the 8 too early, in the wrong pocket, or on a foul.",
                     RaceLength.Points[0],
                 ]),
             ])
@@ -137,12 +138,12 @@ public static class GameGuides
         },
 
         new("9-ball", "9-ball", [GameDiscipline.NineBall],
-            "Hit the lowest ball first. Whoever legally makes the 9 wins the rack.",
+            "Hit the lowest ball first. Whoever legally makes the 9 wins the game.",
             [
                 new("The break",
                 [
                     "Rack nine balls in a diamond, the 1 in front and the 9 in the middle. Hit the 1 first.",
-                    "Make a ball and you keep shooting. Make the 9 on a legal break and you win the rack.",
+                    "Make a ball and you keep shooting. Make the 9 on a legal break and you win the game.",
                     "If nothing drops and fewer than four object balls reach a rail, it's a foul, with ball in hand for the other player.",
                     "If nothing drops and fewer than three balls come up past the line, the break is illegal. The other player shoots from there or makes you shoot.",
                 ]),
@@ -154,12 +155,12 @@ public static class GameGuides
                 new("At the table",
                 [
                     "Hit the lowest ball on the table first. Nothing has to be called: any ball that drops on a legal shot counts and you keep shooting.",
-                    "That includes the 9. A combination that drops it wins the rack with balls still up.",
+                    "That includes the 9. A combination that drops it wins the game with balls still up.",
                 ]),
                 new("Fouls",
                 [
                     "A foul gives the other player ball in hand anywhere. Balls made on it stay down, except the 9, which is spotted.",
-                    "Three fouls in a row lose the rack. Tell a player who is on two: the app counts the third either way.",
+                    "Three fouls in a row lose the game. Tell a player who is on two: the app counts the third either way.",
                 ]),
                 RaceLength,
             ])
@@ -186,11 +187,11 @@ public static class GameGuides
                 new("Fouls",
                 [
                     "A foul gives the other player ball in hand anywhere.",
-                    "Three fouls in a row lose the rack. Tell a player who is on two: the app counts the third either way.",
+                    "Three fouls in a row lose the game. Tell a player who is on two: the app counts the third either way.",
                 ]),
                 new("Winning",
                 [
-                    "Make the 10 when it is the only ball left. That wins the rack.",
+                    "Make the 10 when it is the only ball left. That wins the game.",
                     "You can choose the other common rule when you start: a called 10 wins at any time after the break.",
                     RaceLength.Points[0],
                 ]),
@@ -200,12 +201,12 @@ public static class GameGuides
         },
 
         new("one-pocket", "One Pocket", [GameDiscipline.OnePocket],
-            $"You each own one corner pocket. The first to make {Target(GameDiscipline.OnePocket)} balls in their own wins the rack.",
+            $"You each own one corner pocket. The first to make {Target(GameDiscipline.OnePocket)} balls in their own wins the game.",
             [
                 new("The idea",
                 [
                     "Rack 15 balls in any order. The breaker picks one of the two corner pockets at the rack end. The other player gets the other.",
-                    $"Any ball counts one. {Target(GameDiscipline.OnePocket)} in your own pocket wins the rack.",
+                    $"Any ball counts one. {Target(GameDiscipline.OnePocket)} in your own pocket wins the game.",
                     "Nothing has to be called, and you can hit any ball first.",
                 ]),
                 new("At the table",
@@ -221,7 +222,7 @@ public static class GameGuides
                     "A foul costs you one ball: one you have made comes back up. If you have none, you owe one, and the next ball you make pays it.",
                     "Balls you make in your own pocket on a foul come back up. If you scratch, so do any you put in theirs.",
                     "After a scratch the other player has ball in hand behind the line. After any other foul they shoot from where the cue ball is.",
-                    "Three fouls in a row lose the rack.",
+                    "Three fouls in a row lose the game.",
                     "You can owe any number of balls. If you'd rather not, choose another rule for owed balls when you start: they cancel when you both owe, owing 5 loses, or both.",
                 ]),
                 new("Winning",
@@ -240,7 +241,7 @@ public static class GameGuides
                 new("The idea",
                 [
                     "Every ball has to go off at least one rail before it drops.",
-                    $"9-Ball Banks is played with nine balls, and {Target(GameDiscipline.NineBallBanks)} wins the rack. Full-rack banks uses all {RuleSet.For(GameDiscipline.BankPool).BallsRacked}, and {Target(GameDiscipline.BankPool)} wins it.",
+                    $"9-Ball Banks is played with nine balls, and {Target(GameDiscipline.NineBallBanks)} wins the game. Full-rack banks uses all {RuleSet.For(GameDiscipline.BankPool).BallsRacked}, and {Target(GameDiscipline.BankPool)} wins it.",
                     "The numbers on the balls don't matter.",
                 ]),
                 new("The break",
@@ -257,7 +258,7 @@ public static class GameGuides
                 [
                     "A foul costs you one ball, and if you have none you owe one, as in One Pocket.",
                     "After a scratch the other player has ball in hand behind the line. After any other foul they shoot from where the cue ball is.",
-                    "Three fouls in a row lose the rack. The rules for owed balls can be changed when you start.",
+                    "Three fouls in a row lose the game. The rules for owed balls can be changed when you start.",
                 ]),
                 RaceLength,
             ])
@@ -266,7 +267,7 @@ public static class GameGuides
             [
                 Wpa,
                 new("Derby City Classic, 9-Ball Banks", "https://www.derbycityclassic.com/pages/rules",
-                    "Owing 5 loses the rack, and what you both owe cancels. You can choose both when you start."),
+                    "Owing 5 loses the game, and what you both owe cancels. You can choose both when you start."),
             ],
         },
 
@@ -301,12 +302,12 @@ public static class GameGuides
         },
 
         new("rotation", "Rotation (61)", [GameDiscipline.Rotation],
-            $"Every ball is worth its number. {Target(GameDiscipline.Rotation)} of the {RuleSet.For(GameDiscipline.Rotation).RackValue} points wins the rack.",
+            $"Every ball is worth its number. {Target(GameDiscipline.Rotation)} of the {RuleSet.For(GameDiscipline.Rotation).RackValue} points wins the game.",
             [
                 new("The idea",
                 [
                     $"Rack all {RuleSet.For(GameDiscipline.Rotation).BallsRacked} balls, the 1 in front. The 15 is worth 15 points and the 1 is worth 1.",
-                    $"{Target(GameDiscipline.Rotation)} points wins the rack, so it often ends with balls still up.",
+                    $"{Target(GameDiscipline.Rotation)} points wins the game, so it often ends with balls still up.",
                 ]),
                 new("At the table",
                 [
@@ -322,12 +323,12 @@ public static class GameGuides
                 [
                     "A foul costs no points. Balls made on it come back up.",
                     "The other player takes the next shot or makes you take it. After a scratch, whoever shoots has ball in hand behind the line.",
-                    "Three fouls in a row lose the rack.",
-                    "A safety that only sends one ball to its nearest rail is allowed twice a rack. The app doesn't count these: record a third one as a foul.",
+                    "Three fouls in a row lose the game.",
+                    "A safety that only sends one ball to its nearest rail is allowed twice a game. The app doesn't count these: record a third one as a foul.",
                 ]),
                 new("Winning",
                 [
-                    "If the table is cleared with both of you one point short, whoever made the last ball wins the rack.",
+                    "If the table is cleared with both of you one point short, whoever made the last ball wins the game.",
                     RaceLength.Points[0],
                 ]),
             ])
@@ -379,22 +380,23 @@ public static class GameGuides
                 ]),
                 new("The break",
                 [
-                    "You break every rack. What you make stays down.",
+                    "You break every game. What you make stays down.",
                     "In 9-ball, the 9 on the break wins. In 8-ball, so does the 8.",
                     "After a scratch on the break you still get ball in hand.",
                 ]),
                 new("The harder ghost",
                 [
-                    "Tick it when you start. There is no ball in hand after the break, and a scratch or foul on the break loses the rack.",
+                    "Tick it when you start. There is no ball in hand after the break, and a scratch or foul on the break loses the game.",
                 ]),
             ]),
 
-        new("races", "Races, ahead sets and handicaps", [],
+        new("sets", "Sets, ahead sets and handicaps", [],
             "How long to play, and how to even up a game.",
             [
                 new("How long",
                 [
-                    "A race: the first to win that many racks.",
+                    "A set: the first to win that many games. Players call it a race: a race to 7.",
+                    "Just the score: tick it when you start, and the app asks only who won each game.",
                     "An ahead set: play until somebody leads by that many. It can take a while.",
                     "Straight pool and American Rotation go to a number of points instead.",
                 ]),
@@ -404,17 +406,17 @@ public static class GameGuides
                 ]),
                 new("Evening it up",
                 [
-                    "Different races: one of you needs 7, the other 5.",
-                    "Games on the wire: somebody starts with racks already won.",
-                    "The breaks: somebody breaks every rack.",
+                    "Different races: one of you needs 7 games, the other 5.",
+                    "Games on the wire: somebody starts with games already won.",
+                    "The breaks: somebody breaks every game.",
                     "A spot, in 9-ball and 10-ball: an extra ball that wins for the weaker player. \"The 8\" means the 8 wins for them too. \"The 6 out\" means the 6 and every ball above it. \"The last 3\" means any ball wins once three are left.",
                     "In 9-ball a spot ball wins any way it drops on a legal shot. In 10-ball your called ball has to go too. If the other player makes it, or it goes on a foul, it stays down and nobody wins with it.",
-                    "Anything else goes in the notes. The app doesn't score those, so if one decides a rack, use \"wins this rack\" in the race's menu.",
+                    "Anything else goes in the notes. The app doesn't score those, so if one decides a game, use \"wins this game\" in the set's menu.",
                 ]),
                 new("Stopping early",
                 [
-                    "Give up a rack from the menu: pick who wins it.",
-                    "A race you stop keeps the racks played, but nobody has won it.",
+                    "Give up a game from the menu: pick who wins it.",
+                    "A set you stop keeps the games played, but nobody has won it.",
                 ]),
             ]),
     ];

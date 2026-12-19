@@ -25,7 +25,7 @@ public class BreakTextTests
     public void WhatFollowed_IsSaidForTheGame_AndOnlyWithEnoughOnBothSides()
     {
         BreakText.After(Record(GameDiscipline.NineBall, 30, 20, null, new(20, 0.6), new(10, 0.3)))
-            .Should().Be("After making a ball you won 60% of the racks. After other breaks, 30%.");
+            .Should().Be("After making a ball you won 60% of the games. After other breaks, 30%.");
         BreakText.After(Record(GameDiscipline.Standard99, 30, 20, null, new(20, 0.5), new(10, 0.4)))
             .Should().Be("After making a ball you ran 50% of the balls left. After other breaks, 40%.");
         BreakText.After(Record(GameDiscipline.NineBall, 30, 26, null, new(26, 0.6), new(4, 0))).Should().BeNull();

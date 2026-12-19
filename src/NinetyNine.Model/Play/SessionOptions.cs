@@ -20,6 +20,12 @@ public sealed record SessionOptions
     /// <summary>The winner of a rack breaks the next. Otherwise the break alternates.</summary>
     public bool WinnerBreaks { get; init; }
 
+    /// <summary>
+    /// Only who won each rack is recorded: no balls, breaks or fouls (owner, 2026-12-18).
+    /// Each rack is a concession by the loser. Not for games played to points.
+    /// </summary>
+    public bool JustTheScore { get; init; }
+
     /// <summary>Three fouls in a row carry the game's penalty.</summary>
     public bool ThreeFouls { get; init; } = true;
 

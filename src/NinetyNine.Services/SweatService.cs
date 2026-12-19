@@ -106,7 +106,7 @@ public sealed class SweatService(
     public async Task<ServiceResult<SweatRace>> GetRaceAsync(
         Guid viewerId, Guid sessionId, CancellationToken ct = default)
     {
-        var gone = ServiceResult<SweatRace>.Fail("NotOnTheTable", "That race isn't on the table.");
+        var gone = ServiceResult<SweatRace>.Fail("NotOnTheTable", "That set isn't on the table.");
         if (await sessions.GetByIdAsync(sessionId, ct) is not { } session) return gone;
 
         List<Guid> playing = [.. session.PlayerIds];

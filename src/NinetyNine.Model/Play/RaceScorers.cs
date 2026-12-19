@@ -89,7 +89,7 @@ internal sealed class MoneyBallScorer(RackSetup setup) : RackScorer(setup)
             if (ball != MoneyBall && !spot) continue;
 
             if (i < e.Balls.Count - 1)
-                throw Refuse("AfterTheWin", $"The {ball} ends the rack, so nothing can follow it.");
+                throw Refuse("AfterTheWin", $"The {ball} ends the game, so nothing can follow it.");
             ShooterWins(e, TurnEndReason.RackCleared,
                 ball == MoneyBall && !early ? RackEndReason.WinningBall : RackEndReason.SpotBall);
             return;
@@ -248,7 +248,7 @@ internal sealed class EightBallScorer(RackSetup setup) : RackScorer(setup)
 
                 AddToTurn(Eight, 0);
                 if (i < e.Balls.Count - 1)
-                    throw Refuse("AfterTheWin", "The 8 ends the rack, so nothing can follow it.");
+                    throw Refuse("AfterTheWin", "The 8 ends the game, so nothing can follow it.");
                 ShooterWins(e, TurnEndReason.RackCleared, RackEndReason.WinningBall);
                 return;
             }

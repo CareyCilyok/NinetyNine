@@ -26,7 +26,7 @@ public static class BreakText
         var (made, other) = (Percent(r.AfterMade.Rate), Percent(r.AfterOther.Rate));
         return RuleSet.Find(r.Game) is null
             ? $"After making a ball you ran {made} of the balls left. After other breaks, {other}."
-            : $"After making a ball you won {made} of the racks. After other breaks, {other}.";
+            : $"After making a ball you won {made} of the games. After other breaks, {other}.";
     }
 
     /// <summary>"Up from 52% over the 100 before", or null until there are that many.</summary>

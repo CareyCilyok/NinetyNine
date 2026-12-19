@@ -49,7 +49,7 @@ internal abstract class RackScorer
 
     public void Apply(TableEvent e)
     {
-        if (State.IsOver) throw Refuse("RackOver", "This rack is finished.");
+        if (State.IsOver) throw Refuse("RackOver", "This game is finished.");
         State.JustCancelled = 0;
 
         switch (e.Kind)
@@ -66,7 +66,7 @@ internal abstract class RackScorer
                 return;
             case TableEventKind.Stop:
                 // Elsewhere an unfinished rack has no score worth keeping.
-                if (!Rules.IsOneLongRack) throw Refuse("NotSupported", "Stop between racks in this game.");
+                if (!Rules.IsOneLongRack) throw Refuse("NotSupported", "Stop between games.");
                 EndTurn(TurnEndReason.Stopped, e, onlyIfOpen: true);
                 Finish(null, RackEndReason.Stopped);
                 return;
