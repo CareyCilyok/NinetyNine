@@ -419,8 +419,9 @@ recomputes running totals, on in-progress and completed games alike.
 `IBreakService` reads the caller's own breaks from 99 games and from races, and `BreakRecord` sums the last 100
 per game, table size and ghost or not. Nobody else can see them.
 
-- The break bar counts balls: each tap is one more, up to "3+" (stored as 3), then back to none.
-  **`Frame.BallsOnBreak` never changes the score.** `null` means nobody said; never show it as 0.
+- On the 99 screens the break is a step of its own (feedback 003): the balls tapped before **Break** are the balls made
+  on it, so the count is exact. Only editing a finished frame still has the break bar, which counts up to "3+" (stored
+  as 3). **`Frame.BallsOnBreak` never changes the score.** `null` means nobody said; never show it as 0.
 - Only frames recorded ball by ball count, because a bare number cannot tell a dry break from a scratch.
 - What followed a break leaves out the balls made on it. Otherwise a good break looks good by being good.
 - One Pocket and straight pool are left out: their break is a safety.
@@ -615,7 +616,11 @@ One layout for phone and laptop (UX review, `docs/design/ux-review-2026-12/`): t
 the running total, `ScoreStrip` (nine frames, always visible; a finished frame is a button
 that edits it), `FrameRack`, and a commit bar at the bottom. Nothing scrolls on a phone and
 no control moves between frames. From 1024px the rack is a fixed right-hand panel and the
-keyboard works (`wwwroot/js/play-session.js`: 1-9, B, S, A, C, Enter via `data-nn-key`).
+keyboard works (`wwwroot/js/play-session.js`: 1-9, S, A, C, Enter via `data-nn-key`; B on the edit screen's break bar).
+**Every frame starts before the break** (feedback 003, owner's sketch): the rack and a bottom bar of Undo, **Scratch**
+and **Break**. The balls tapped then are the balls made on the break. **Break** (`FrameEntryBuffer.TakeBreak`) records
+them and the same button becomes **Finish**; the screen is then as before without the break row, and Clear goes back
+before the break. An Efren scratch ends the frame at Break. The saved entry says which side of the break it was on.
 The half-entered frame is mirrored to `localStorage` on every tap and restored on load,
 because a locked phone drops the circuit; `reconnect-ui.js` reloads on an expired circuit.
 `Matches/MatchPlay` (alternating-innings matches) is the same screen with a `MatchBoard` of every

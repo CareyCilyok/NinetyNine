@@ -565,3 +565,24 @@
         --nn-strip-score-size: var(--nn-text-lg);
     }
 }
+
+/* ── Before the break (feedback 003): Scratch beside the Break button ── */
+
+.nn-play__scratch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+}
+
+.nn-play__scratch-effect {
+    font-size: var(--nn-text-2xs);
+    font-weight: 500;
+    color: var(--nn-text-secondary);
+}
+
+.nn-play__scratch--on {
+    background-color: var(--nn-danger-bg);
+    border-color: var(--nn-danger);
+}

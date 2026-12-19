@@ -21,12 +21,14 @@
 
         top bar      frame number and the running total, always visible
         score strip  all nine frames; a finished frame is a button that edits it
-        rack         the break bar, scratch, nine balls, Clear / All nine
-        commit bar   Undo and Finish, at the bottom where the thumb is
+        rack         nine balls; after the break, Clear / All nine
+        commit bar   before the break: Undo, Scratch and Break (the balls tapped
+                     so far are the balls made on it, feedback 003); after it:
+                     Undo and Finish, at the bottom where the thumb is
 
     Nothing scrolls on a phone and no control moves between frames. At 1024px
     and wider the rack and commit bar become a fixed panel on the right and
-    the keyboard works (1-9, B, S, C, A, Enter — see wwwroot/js/play-session.js).
+    the keyboard works (1-9, S, C, A, Enter — see wwwroot/js/play-session.js).
 
     The half-entered frame is mirrored to localStorage on every tap, because a
     locked phone drops the Blazor circuit and the entry lives nowhere else.
@@ -203,7 +205,9 @@ else
         {
             @* ── Entry: the rack ─────────────────────────────────────── *@
             <section class="nn-play__entry" aria-label="@(editing ? $"Edit frame {_editFrame}" : $"Score frame {_game.CurrentFrameNumber}")">
-                <FrameRack BreakBonus="_breakBonus"
+                <FrameRack ShowBreak="editing"
+                           ShowActions="!BreakStep"
+                           BreakBonus="_breakBonus"
                            BallsOnBreak="_entry.BallsOnBreak"
                            BallsPocketed="_balls"
                            BreakScratch="_breakScratch"
@@ -240,6 +244,29 @@ else
                             Undo @(_game.CurrentFrameNumber - 1)
                         </button>
                     }
+                    @if (BreakStep)
+                    {
+                    <button type="button"
+                            class="@(_entry.ScratchCalled ? "nn-play__secondary nn-play__scratch nn-play__scratch--on" : "nn-play__secondary nn-play__scratch")"
+                            aria-pressed="@(_entry.ScratchCalled ? "true" : "false")"
+                            aria-label="@(IsEfren ? "Scratch on the break: the frame is over with no score" : "Scratch on the break: no bonus, the balls still count")"
+                            data-nn-key="s"
+                            disabled="@_committing"
+                            @onclick="HandleCallScratch">
+                        <span>Scratch</span>
+                        <span class="nn-play__scratch-effect">@(IsEfren ? "frame over" : "no bonus")</span>
+                    </button>
+                    <button type="button" class="btn btn-primary nn-play__finish"
+                            data-nn-key="enter"
+                            disabled="@_committing"
+                            aria-label="@($"Break: {BreakButtonText}")"
+                            @onclick="HandleBreak">
+                        <span>Break</span>
+                        <span class="nn-play__delta">@BreakButtonText</span>
+                    </button>
+                    }
+                    else
+                    {
                     <button type="button" class="btn btn-primary nn-play__finish"
                             data-nn-key="enter"
                             disabled="@(_committing || EntryProblem is not null)"
@@ -255,6 +282,7 @@ else
                             <span class="nn-play__delta">@(Entry.Points == 0 ? "no score" : $"+{Entry.Points}") &rarr; @(_game.RunningTotal + Entry.Points)</span>
                         }
                     </button>
+                    }
                 }
             </div>
         }
@@ -267,8 +295,8 @@ else
                 <div><dt>Started</dt><dd>@_game.WhenPlayed.ToLocalTime().ToString("MMM d, h:mm tt")</dd></div>
             </dl>
             <p class="nn-play__keys">
-                Keys: <kbd>1</kbd>&ndash;<kbd>9</kbd> balls &middot; <kbd>B</kbd> break &middot; <kbd>S</kbd> scratch &middot;
-                <kbd>A</kbd> all nine &middot; <kbd>C</kbd> clear &middot; <kbd>Enter</kbd> finish
+                Keys: <kbd>1</kbd>&ndash;<kbd>9</kbd> balls &middot; <kbd>S</kbd> scratch &middot;
+                <kbd>A</kbd> all nine &middot; <kbd>C</kbd> clear &middot; <kbd>Enter</kbd> break, then finish
             </p>
         </aside>
     </div>
@@ -297,7 +325,7 @@ else
     private int? _editFrame;
     private bool _editLegacy;          // the frame has no stored ball set
     private int _editOriginalScore;
-    private FrameEntry? _stashedEntry; // the live entry, parked while editing
+    private string? _stashedEntry;     // the live entry, parked while editing (FrameEntryBuffer.Serialize)
 
     // Guards against a double tap committing two frames: Blazor Server
     // round-trips the click, so a second tap can land mid-await.
@@ -390,10 +418,8 @@ else
         try
         {
             var saved = await JS.InvokeAsync<string?>("nnPlay.load", StorageKey);
-            if (TryParseEntry(saved, out var entry)
-                && (entry.BreakBonus || entry.BreakScratch || entry.BallsPocketed.Count > 0))
+            if (_entry.Restore(saved, onlyIfStarted: true))
             {
-                ApplyEntry(entry);
                 StateHasChanged();
             }
         }
@@ -599,7 +625,7 @@ else
 
         // Park the live entry the first time; switching between frames while
         // editing must not overwrite it.
-        _stashedEntry ??= Entry;
+        _stashedEntry ??= _entry.Serialize();
         DismissToast();
         _errorMessage = "";
 
@@ -614,7 +640,7 @@ else
     {
         _editFrame = null;
         _editLegacy = false;
-        if (_stashedEntry is not null) ApplyEntry(_stashedEntry); else ResetEntry();
+        if (!_entry.Restore(_stashedEntry)) ResetEntry();
         _stashedEntry = null;
     }
 
@@ -695,7 +721,36 @@ else
     private static FrameEntry? EntryOf(Frame frame) => FrameEntryBuffer.Of(frame);
     private void ApplyEntry(FrameEntry entry) => _entry.Apply(entry);
     private void ResetEntry() => _entry.Clear();
-    private static bool TryParseEntry(string? value, out FrameEntry entry) => FrameEntryBuffer.TryParse(value, out entry);
+
+    // ── The break, as a step of its own (feedback 003) ───────────────────────
+    // Before the break the rack takes the balls made on it, and the bottom bar
+    // has Scratch and Break. After it the screen is as it was, without the break row.
+
+    private bool BreakStep => _editFrame is null && _game is { IsInProgress: true } && !_entry.BreakDone;
+
+    private string BreakButtonText => _entry.BreakText(IsEfren);
+
+    private async Task HandleCallScratch()
+    {
+        _entry.CallScratch();
+        await PersistEntryAsync();
+    }
+
+    private async Task HandleBreak()
+    {
+        if (_game is null || _committing || CommitLocked || !BreakStep) return;
+
+        var frameOver = _entry.TakeBreak(IsEfren);
+        if (frameOver)
+        {
+            await HandleFinishFrame();
+            return;
+        }
+
+        // The same button finishes the frame next: a bounced tap must not do that too.
+        StartCommitCooldown();
+        await PersistEntryAsync();
+    }
 
     private async Task PersistEntryAsync()
     {

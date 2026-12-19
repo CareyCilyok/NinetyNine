@@ -49,6 +49,8 @@
     @* Break bar. Full width and first, because it is the one input tied to
        a specific moment — the break — and asking for it after the balls
        would invert the order of play. *@
+    @if (ShowBreak)
+    {
     <div class="nn-rack__break-row">
         <button type="button"
                 class="@BreakButtonClass"
@@ -88,6 +90,7 @@
             </button>
         }
     </div>
+    }
 
     @* The rack. Fixed 3x3, ascending left-to-right, top-to-bottom. *@
     <div class="nn-rack__balls" role="group" aria-label="Balls pocketed">
@@ -127,6 +130,8 @@
         }
     </div>
 
+    @if (ShowActions)
+    {
     <div class="nn-rack__actions">
         <button type="button"
                 class="nn-rack__action"
@@ -147,10 +152,17 @@
             @(RunIsBreakAndRun ? "Break & run" : "All nine")
         </button>
     </div>
+    }
 </div>
 
 @code {
     [Parameter] public bool BreakBonus { get; set; }
+
+    /// <summary>False when the host takes the break as a step of its own (feedback 003).</summary>
+    [Parameter] public bool ShowBreak { get; set; } = true;
+
+    /// <summary>False before the break, when the host's own buttons replace Clear and All nine.</summary>
+    [Parameter] public bool ShowActions { get; set; } = true;
     [Parameter] public int? BallsOnBreak { get; set; }
     [Parameter] public IReadOnlySet<int>? BallsPocketed { get; set; }
     [Parameter] public bool Disabled { get; set; }

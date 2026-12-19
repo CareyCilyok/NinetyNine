@@ -5,7 +5,7 @@
 //       localStorage. The entry otherwise lives only in the Blazor circuit,
 //       and a locked phone drops the circuit: without this, every ball tapped
 //       since the last "Finish" was lost with it.
-//   keyboard                    — 1-9, B, S, C, A, Enter drive the controls
+//   keyboard                    — 1-9, S, C, A, Enter drive the controls (B, on the edit screen's break bar)
 //       marked data-nn-key, so a laptop beside the table needs no mouse.
 //   wake lock                   — keeps the screen on while the scoring page is
 //       visible. Needs a secure context (HTTPS or localhost); silently

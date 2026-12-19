@@ -11,23 +11,73 @@ namespace NinetyNine.Web.Services;
 /// </summary>
 public sealed class FrameEntryBuffer
 {
-    /// <summary>The most the break bar counts to. It means this many or more.</summary>
+    /// <summary>The most the break bar (editing a finished frame) counts to. It means this many or more.</summary>
     public const int MostOnBreak = 3;
 
     private HashSet<int> _balls = new();
     private int? _onBreak;
 
     public bool BreakBonus { get; private set; }
+
+    /// <summary>
+    /// The break has been taken (feedback 003): the balls tapped before it are the
+    /// balls made on the break, so their number is known exactly. Until then the
+    /// screen asks only for those balls and whether it was a scratch.
+    /// </summary>
+    public bool BreakDone { get; private set; }
+
+    // Somebody said none went down on the break, scratch or not.
+    private bool _saidNone;
+
+    // A scratch called before the break is taken.
+    private bool _scratchCalled;
+
+    /// <summary>Scratch is showing: called before the break, or recorded with it.</summary>
+    public bool ScratchCalled => BreakDone ? BreakScratch : _scratchCalled;
+
+    /// <summary>Before the break: says it was, or was not, a scratch.</summary>
+    public void CallScratch() => _scratchCalled = !_scratchCalled;
+
+    /// <summary>What taking the break would record, for the Break button.</summary>
+    public string BreakText(bool isEfren) => (_balls.Count, _scratchCalled) switch
+    {
+        (_, true) when isEfren => "frame over · 0",
+        (0, true) => "scratch",
+        (var n, true) => $"{n} down, scratch · no bonus",
+        (0, _) => "dry",
+        (var n, _) => $"{n} down · +1",
+    };
     public bool BreakScratch { get; private set; }
     public IReadOnlySet<int> Balls => _balls;
 
     /// <summary>Balls made on the break. No bonus and no scratch is a dry break; otherwise null is "nobody said".</summary>
-    public int? BallsOnBreak => _onBreak ?? (BreakBonus || BreakScratch ? null : 0);
+    public int? BallsOnBreak => _onBreak ?? (_saidNone || !(BreakBonus || BreakScratch) ? 0 : null);
 
     /// <summary>The entry as it stands.</summary>
     public FrameEntry Entry => new(BreakBonus, _balls.ToArray(), BreakScratch, BallsOnBreak);
 
     public bool HasInput => BreakBonus || BreakScratch || _balls.Count > 0;
+
+    /// <summary>
+    /// Takes the break: every ball tapped so far went down on it. The bonus is 1
+    /// for any ball and no scratch. The balls stay tapped, because they still score.
+    /// </summary>
+    /// <returns><c>true</c> when it was an Efren scratch, which ends the frame at 0/0/0.</returns>
+    public bool TakeBreak(bool isEfren)
+    {
+        var scratch = _scratchCalled;
+        _scratchCalled = false;
+        var made = _balls.Count;
+        _onBreak = made > 0 ? made : null;
+        _saidNone = made == 0;
+        BreakScratch = scratch;
+        BreakBonus = made > 0 && !scratch;
+        BreakDone = true;
+        if (!(scratch && isEfren)) return false;
+
+        _balls = new();
+        return true;
+    }
 
     public void ToggleBall(int ball, bool isEfren)
     {
@@ -76,6 +126,9 @@ public sealed class FrameEntryBuffer
         _onBreak = null;
         BreakBonus = false;
         BreakScratch = false;
+        BreakDone = false;
+        _saidNone = false;
+        _scratchCalled = false;
     }
 
     /// <summary>
@@ -114,6 +167,19 @@ public sealed class FrameEntryBuffer
         BreakScratch = entry.BreakScratch;
         _onBreak = entry.BallsOnBreak > 0 ? entry.BallsOnBreak : null;
         _balls = new HashSet<int>(entry.BallsPocketed);
+        _saidNone = entry.BallsOnBreak == 0;
+        BreakDone = true;
+    }
+
+    /// <summary>Puts a restored entry back before its break, as it was saved.</summary>
+    private void BeforeTheBreak()
+    {
+        _scratchCalled = BreakScratch;
+        BreakDone = false;
+        BreakBonus = false;
+        BreakScratch = false;
+        _onBreak = null;
+        _saidNone = false;
     }
 
     /// <summary>
@@ -142,14 +208,37 @@ public sealed class FrameEntryBuffer
 
     // Storage form "b|s|1,4,9|2": break bonus, break scratch, balls, balls on
     // the break. The last part is missing in an entry saved before it existed.
+    // A fifth part says whether the break had been taken; an entry without one had.
+    // Before the break, the scratch part is the scratch called so far.
     public string Serialize() =>
-        $"{(BreakBonus ? 1 : 0)}|{(BreakScratch ? 1 : 0)}|{string.Join(',', _balls.Order())}|{_onBreak}";
+        $"{(BreakBonus ? 1 : 0)}|{(ScratchCalled ? 1 : 0)}|{string.Join(',', _balls.Order())}|{_onBreak}|{(BreakDone ? 1 : 0)}";
+
+    /// <summary>
+    /// Puts back an entry from <see cref="Serialize"/>, before or after its break as it
+    /// was. Nothing happens to a value that does not parse.
+    /// </summary>
+    /// <param name="onlyIfStarted">Leave a frame alone that had nothing in it yet.</param>
+    /// <returns><c>true</c> when the entry was put back.</returns>
+    public bool Restore(string? saved, bool onlyIfStarted = false)
+    {
+        if (!TryParse(saved, out var entry)) return false;
+
+        var parts = saved!.Split('|');
+        var afterBreak = parts is not [_, _, _, _, "0"];
+        var started = entry.BreakBonus || entry.BreakScratch || entry.BallsPocketed.Count > 0
+            || afterBreak && parts.Length == 5;
+        if (onlyIfStarted && !started) return false;
+
+        Apply(entry);
+        if (!afterBreak) BeforeTheBreak();
+        return true;
+    }
 
     public static bool TryParse(string? value, out FrameEntry entry)
     {
         entry = FrameEntry.Empty;
         var parts = value?.Split('|');
-        if (parts is not { Length: 3 or 4 }) return false;
+        if (parts is not { Length: 3 or 4 or 5 }) return false;
 
         var balls = new List<int>();
         foreach (var token in parts[2].Split(',', StringSplitOptions.RemoveEmptyEntries))
@@ -159,7 +248,7 @@ public sealed class FrameEntryBuffer
         }
 
         int? onBreak = null;
-        if (parts is [_, _, _, { Length: > 0 } last])
+        if (parts is [_, _, _, { Length: > 0 } last, ..])
         {
             if (!int.TryParse(last, out var n) || n is < 1 or > 9) return false;
             onBreak = n;

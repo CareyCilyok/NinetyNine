@@ -166,7 +166,9 @@ else
             @* ── Rack ────────────────────────────────────────────────── *@
             <section class="nn-play__entry"
                      aria-label="@(editing ? $"Edit {Name(entryGame)}, frame {_edit!.Frame}" : $"Score {Name(entryGame)}, frame {entryGame.CurrentFrameNumber}")">
-                <FrameRack BreakBonus="_entry.BreakBonus"
+                <FrameRack ShowBreak="editing"
+                           ShowActions="!BreakStep"
+                           BreakBonus="_entry.BreakBonus"
                            BallsOnBreak="_entry.BallsOnBreak"
                            BallsPocketed="_entry.Balls"
                            BreakScratch="_entry.BreakScratch"
@@ -203,6 +205,29 @@ else
                             Undo @Name(last.Game)
                         </button>
                     }
+                    @if (BreakStep)
+                    {
+                    <button type="button"
+                            class="@(_entry.ScratchCalled ? "nn-play__secondary nn-play__scratch nn-play__scratch--on" : "nn-play__secondary nn-play__scratch")"
+                            aria-pressed="@(_entry.ScratchCalled ? "true" : "false")"
+                            aria-label="@(IsEfren ? "Scratch on the break: the frame is over with no score" : "Scratch on the break: no bonus, the balls still count")"
+                            data-nn-key="s"
+                            disabled="@_committing"
+                            @onclick="HandleCallScratch">
+                        <span>Scratch</span>
+                        <span class="nn-play__scratch-effect">@(IsEfren ? "frame over" : "no bonus")</span>
+                    </button>
+                    <button type="button" class="btn btn-primary nn-play__finish"
+                            data-nn-key="enter"
+                            disabled="@_committing"
+                            aria-label="@($"{Name(entryGame)} breaks: {_entry.BreakText(IsEfren)}")"
+                            @onclick="HandleBreak">
+                        <span>@Name(entryGame) breaks</span>
+                        <span class="nn-play__delta">@_entry.BreakText(IsEfren)</span>
+                    </button>
+                    }
+                    else
+                    {
                     <button type="button" class="btn btn-primary nn-play__finish"
                             data-nn-key="enter"
                             disabled="@(_committing || EntryProblem is not null)"
@@ -218,6 +243,7 @@ else
                             <span class="nn-play__delta">@(_entry.Entry.Points == 0 ? "no score" : $"+{_entry.Entry.Points}") &rarr; @(entryGame.RunningTotal + _entry.Entry.Points)</span>
                         }
                     </button>
+                    }
                 }
             </div>
         }
@@ -233,8 +259,8 @@ else
                 <div><dt>Innings left</dt><dd>@Games.Sum(g => 9 - g.CompletedFrames)</dd></div>
             </dl>
             <p class="nn-play__keys">
-                Keys: <kbd>1</kbd>&ndash;<kbd>9</kbd> balls &middot; <kbd>B</kbd> break &middot; <kbd>S</kbd> scratch &middot;
-                <kbd>A</kbd> all nine &middot; <kbd>C</kbd> clear &middot; <kbd>Enter</kbd> finish
+                Keys: <kbd>1</kbd>&ndash;<kbd>9</kbd> balls &middot; <kbd>S</kbd> scratch &middot;
+                <kbd>A</kbd> all nine &middot; <kbd>C</kbd> clear &middot; <kbd>Enter</kbd> break, then finish
             </p>
         </aside>
     </div>
@@ -258,7 +284,7 @@ else
     private EditTarget? _edit;
     private bool _editLegacy;
     private int _editOriginalScore;
-    private FrameEntry? _stashedEntry;   // the live entry, parked while editing
+    private string? _stashedEntry;       // the live entry, parked while editing (FrameEntryBuffer.Serialize)
 
     private Guid? _expandedGameId;       // a row opened to read or correct (phone)
     private bool _committing;
@@ -301,10 +327,8 @@ else
         try
         {
             var saved = await JS.InvokeAsync<string?>("nnPlay.load", StorageKey);
-            if (FrameEntryBuffer.TryParse(saved, out var entry)
-                && (entry.BreakBonus || entry.BreakScratch || entry.BallsPocketed.Count > 0))
+            if (_entry.Restore(saved, onlyIfStarted: true))
             {
-                _entry.Apply(entry);
                 StateHasChanged();
             }
         }
@@ -442,6 +466,28 @@ else
 
     private async Task HandleBallToggle(int ball) { _entry.ToggleBall(ball, IsEfren); await PersistEntryAsync(); }
     private async Task HandleBreakToggle() { _entry.ToggleBreak(IsEfren); await PersistEntryAsync(); }
+    private async Task HandleCallScratch() { _entry.CallScratch(); await PersistEntryAsync(); }
+
+    // ── The break, as a step of its own (feedback 003) ───────────────────────
+    // Before the break the rack takes the balls made on it, and the bottom bar
+    // has Scratch and Break. After it the screen is as it was, without the break row.
+
+    private bool BreakStep => _edit is null && !_entry.BreakDone;
+
+    private async Task HandleBreak()
+    {
+        if (_detail is null || _committing || CommitLocked || !BreakStep) return;
+
+        if (_entry.TakeBreak(IsEfren))
+        {
+            await HandleFinish();
+            return;
+        }
+
+        // The same button finishes the frame next: a bounced tap must not do that too.
+        _commitLockedUntil = DateTime.UtcNow + CommitCooldown;
+        await PersistEntryAsync();
+    }
     private async Task HandleClear() { _entry.Clear(); await PersistEntryAsync(); }
     private async Task HandleAllNine() { _entry.AllNine(IsEfren); await PersistEntryAsync(); }
 
@@ -574,7 +620,7 @@ else
         var frame = game?.Frames.FirstOrDefault(f => f.FrameNumber == target.Frame);
         if (frame is null || !frame.IsCompleted) return;
 
-        _stashedEntry ??= _entry.Entry;
+        _stashedEntry ??= _entry.Serialize();
         DismissToast();
         _errorMessage = "";
 
@@ -587,7 +633,7 @@ else
     {
         _edit = null;
         _editLegacy = false;
-        if (_stashedEntry is not null) _entry.Apply(_stashedEntry); else _entry.Clear();
+        if (!_entry.Restore(_stashedEntry)) _entry.Clear();
         _stashedEntry = null;
     }
 

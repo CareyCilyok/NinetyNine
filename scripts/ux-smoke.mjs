@@ -224,57 +224,47 @@ async function main() {
     })()`);
   check("phone: rack and Finish fit the viewport without scrolling", await fits());
 
+  // ── Before the break (feedback 003): the balls tapped are the balls made
+  //    on the break, and the bottom bar is Scratch and Break. ─────────────
   const before = await readPending();
-  check("Finish button starts at 'no score'", /no score/i.test(before), before);
+  check("before the break, the button is Break, and an untouched break is dry", /^Break dry$/.test(before), before);
+  check("before the break, there is no break row", !(await cdp.eval(`!!document.querySelector('.nn-rack__break')`)));
 
-  // ── Click ball 3 ─────────────────────────────────────────────────────────
   await click(ball(3));
-  const after3 = await until(/\+1/);
-  check("tapping ball 3 scores +1", /\+1/.test(after3), after3);
+  const after3 = await until(/1 down/);
+  check("a ball tapped before the break is made on it (1 down, +1)", /1 down · \+1/.test(after3), after3);
   check("ball 3 reports aria-pressed=true", (await pressed(ball(3))) === "true");
-
-  // ── Click the 9 — must score 2, not 1 ────────────────────────────────────
   await click(ball(9));
-  const after9 = await until(/\+3/);
-  check("the 9-ball scores 2, not 1 (total now +3)", /\+3/.test(after9), after9);
+  check("a second ball is a second on the break, for the same point", /2 down · \+1/.test(await until(/2 down/)));
 
-  // ── Break bonus ──────────────────────────────────────────────────────────
-  await click(`document.querySelector('.nn-rack__break')`);
-  const afterBreak = await until(/\+4/);
-  check("break bonus adds 1 (total now +4)", /\+4/.test(afterBreak), afterBreak);
-  await click(`document.querySelector('.nn-rack__break')`);
-  check("a second tap counts a second ball on the break, for the same point",
-        await cdp.waitFor(() => cdp.eval(`/^2 on the break/.test(document.querySelector('.nn-rack__break-label').innerText)`), 5000)
-        && /\+4/.test(await readPending()), await readPending());
-  for (let i = 0; i < 2; i++) { await click(`document.querySelector('.nn-rack__break')`); await sleep(400); }
-  check("after 3 or more, the next tap goes back to none", /\+3/.test(await until(/\+3/)));
-  await click(`document.querySelector('.nn-rack__break')`);
-  await until(/\+4/);
-
-  // ── Scratch on the break: forfeits the bonus, keeps the balls, and does
-  //    NOT end the frame (standard game). ─────────────────────────────────
   const frameBefore = await readFrame();
-  await click(`document.querySelector('.nn-rack__scratch')`);
-  const afterScratch = await until(/\+3/);
-  check("scratch on the break forfeits the bonus and keeps the balls (+3)",
-        /\+3/.test(afterScratch), afterScratch);
-  check("scratch on the break does not end the frame",
-        (await readFrame()) === frameBefore, await readFrame());
-  await click(`document.querySelector('.nn-rack__scratch')`);
-  check("taking the scratch back restores the bonus", /\+4/.test(await until(/\+4/)));
-  await click(`document.querySelector('.nn-rack__scratch')`);
-  await until(/\+3/);
+  await click(`document.querySelector('.nn-play__scratch')`);
+  const afterScratch = await until(/scratch/);
+  check("calling a scratch forfeits the bonus", /2 down, scratch · no bonus/.test(afterScratch), afterScratch);
+  check("calling a scratch does not end the frame", (await readFrame()) === frameBefore, await readFrame());
+  await click(`document.querySelector('.nn-play__scratch')`);
+  check("taking the scratch back restores the bonus", /2 down · \+1/.test(await until(/2 down · /)));
 
   // ── Keyboard: "5" toggles ball 5 ─────────────────────────────────────────
   await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }))`);
-  const afterKey = await until(/\+4/);
-  check("keyboard: pressing 5 pockets ball 5 (+4)", /\+4/.test(afterKey), afterKey);
+  const afterKey = await until(/3 down/);
+  check("keyboard: pressing 5 taps ball 5 (3 down)", /3 down/.test(afterKey), afterKey);
 
-  // ── A half-entered frame survives a reload (a locked phone) ──────────────
+  // ── A half-entered frame survives a reload (a locked phone), before the break ─
   await cdp.goto(`${BASE}/games/${gid}/play`);
   await cdp.waitFor(() => cdp.eval(`document.querySelectorAll('.nn-rack__ball').length === 9`), 20000);
-  const restored = await until(/\+4/);
-  check("a half-entered frame is restored after a reload", /\+4/.test(restored), restored);
+  const restored = await until(/3 down/);
+  check("a frame half-entered before the break comes back before the break", /^Break 3 down · \+1$/.test(restored), restored);
+
+  // ── Break: the same button then finishes the frame ───────────────────────
+  await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+  const afterBreak = await until(/^Finish/);
+  check("Enter takes the break: 3, 5 and the 9 with the bonus (+5)", /\+5/.test(afterBreak), afterBreak);
+  check("after the break the balls stay tapped, and Clear and All nine are back",
+        (await pressed(ball(9))) === "true" && await cdp.eval(`!!document.querySelector('.nn-rack__action[data-nn-key="c"]')`));
+  await cdp.goto(`${BASE}/games/${gid}/play`);
+  await cdp.waitFor(() => cdp.eval(`document.querySelectorAll('.nn-rack__ball').length === 9`), 20000);
+  check("a frame half-entered after the break comes back after it", /^Finish.*\+5/.test(await until(/\+5/)));
 
   // ── Flag a problem: one tap, from the scoring screen, without leaving it ──
   // The dialog is static markup driven by feedback-capture.js (no circuit).
@@ -286,7 +276,7 @@ async function main() {
   await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }))`);
   await sleep(500);
   check("feedback: number keys do not pocket balls while the dialog is open",
-        /\+4/.test(await readPending()), await readPending());
+        /\+5/.test(await readPending()), await readPending());
 
   await click(`[...document.querySelectorAll('.nn-feedback__choice')].find(b => /Score is wrong/.test(b.textContent))`);
   const savedShown = await cdp.waitFor(
@@ -301,7 +291,7 @@ async function main() {
     () => cdp.eval(`document.getElementById('nn-feedback')?.open === false`), 8000);
   check("feedback: adding words closes the dialog", dialogClosed);
   check("feedback: the half-entered frame is untouched and the page did not change",
-        /\+4/.test(await readPending()) && (await cdp.eval(`location.pathname`)) === `/games/${gid}/play`,
+        /\+5/.test(await readPending()) && (await cdp.eval(`location.pathname`)) === `/games/${gid}/play`,
         await readPending());
 
   const flagNumber = Number(flagName.replace(/\D/g, ""));
@@ -318,10 +308,13 @@ async function main() {
 
   // ── Clear ────────────────────────────────────────────────────────────────
   await click(`document.querySelector('.nn-rack__action[data-nn-key="c"]')`);
-  const afterClear = await until(/no score/i);
-  check("Clear resets the entry to no score", /no score/i.test(afterClear), afterClear);
+  const afterClear = await until(/^Break dry$/);
+  check("Clear goes back to before the break", /^Break dry$/.test(afterClear), afterClear);
 
   // ── Commit a frame and confirm the game advanced ─────────────────────────
+  await click(`document.querySelector('.nn-play__finish')`);   // a dry break
+  await until(/no score/i);
+  await sleep(900); // past the double-tap guard
   await click(ball(1));
   await until(/\+1/);
   await click(ball(2));
@@ -363,7 +356,7 @@ async function main() {
 
     // Leave the game as it was found.
     await click(`document.querySelector('.nn-rack__action[data-nn-key="c"]')`);
-    await until(/no score/i);
+    await until(/^Break dry$/);
   }
 
   // ── Laptop: the same page at 1280x900 ────────────────────────────────────
@@ -423,7 +416,11 @@ async function main() {
     check("match: the board shows a row for each player",
           (await cdp.eval(`document.querySelectorAll('.nn-board__row').length`)) === 2);
     check("match: rack and Finish fit the phone viewport", await fits());
+    check("match: the turn starts with the break", /breaks dry$/.test(await readPending()), await readPending());
 
+    await click(`document.querySelector('.nn-play__finish')`);   // a dry break
+    await until(/no score/i);
+    await sleep(900);
     await click(ball(1));
     await until(/\+1/);
     await click(ball(2));
@@ -437,6 +434,8 @@ async function main() {
 
     // A half-entered inning survives a reload and comes back for the same player.
     await sleep(900);
+    await click(`document.querySelector('.nn-play__finish')`);   // the next player's dry break
+    await until(/no score/i);
     await click(ball(9));
     await until(/\+2/);
     await cdp.goto(`${BASE}${matchPath}`);
@@ -1792,6 +1791,8 @@ async function sweatChecks(shooter) {
   const tap = (n) => shooter.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${n}', bubbles: true }))`);
   await shooter.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await sleep(400);
+  await shooter.eval(`document.querySelector('.nn-play__finish').click()`);   // a dry break
+  await sleep(1200);
   await tap(1); await tap(2); await tap(3);
   const entered = await shooter.waitFor(() => shooter.eval(`/\\+3/.test(document.querySelector('.nn-play__finish')?.innerText ?? '')`), 8000);
   await sleep(800);
