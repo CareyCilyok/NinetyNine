@@ -182,6 +182,16 @@ internal sealed class EightBallScorer(RackSetup setup) : RackScorer(setup)
             return;
         }
 
+        // Where the 8 on the break wins, the 8 with a scratch loses (owner, 2026-12-18,
+        // as APA and most rooms play it). By the WPA the other player chooses instead.
+        if (madeEight && outcome == BreakOutcome.Scratch && Options.EightOnBreak == EightOnBreak.Wins)
+        {
+            TakeBall(Eight);
+            CountFoul(e);
+            ShooterLoses(e, RackEndReason.EightLost);
+            return;
+        }
+
         if (AgainstGhost)
         {
             if (outcome is BreakOutcome.Scratch or BreakOutcome.Foul && Options.GhostWinsOnBreakScratch)

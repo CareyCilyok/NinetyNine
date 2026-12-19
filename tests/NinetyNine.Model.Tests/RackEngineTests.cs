@@ -222,6 +222,8 @@ public class RackEngineTests
     {
         RuleSet.For(GameDiscipline.EightBall).DefaultOptions.EightOnBreak.Should().Be(EightOnBreak.Wins, "owner, 2026-12-18");
         Won(Play(Setup(GameDiscipline.EightBall), BreakShot(BreakOutcome.Legal, 8)), 0, RackEndReason.WinningBall);
+        Won(Play(Setup(GameDiscipline.EightBall), BreakShot(BreakOutcome.Scratch, 8, 3)), 1, RackEndReason.EightLost);
+        Won(Play(Ghost(GameDiscipline.EightBall), BreakShot(BreakOutcome.Scratch, 8)), 1, RackEndReason.EightLost);
 
         // WPA 4.7: the breaker spots it and plays on, or breaks again.
         var setup = Setup(GameDiscipline.EightBall,

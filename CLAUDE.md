@@ -282,7 +282,7 @@ Rules for working on it:
   alternating is the choice, as the WPA plays it. `SessionOptions.WinnerBreaks` itself stays false by default, because
   options are stored with each session and old ones must replay as played. The ghost and points games ignore it.
 - **Defaults follow room play, not the rule books** (owner, 2026-12-18). 8-ball: the 8 on a legal break wins
-  (`RuleSet` default `EightOnBreak.Wins`). The 9 on the break wins; ball in hand is behind the line only after a foul on
+  (`RuleSet` default `EightOnBreak.Wins`), and with that rule the 8 with a scratch on the break loses. The 9 on the break wins; ball in hand is behind the line only after a foul on
   the break. A rule-book version is an option, never the default, unless the owner says so.
 - An event never says who shot: the engine derives it. Never trust a seat sent by a client.
 - A rule change needs a written-out rack in `RackEngineTests`. Cite the rule it comes from.

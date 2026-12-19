@@ -106,7 +106,7 @@ public static class GameGuides
                 [
                     "Rack 15 balls with the 8 in the middle, and a solid and a stripe in the back corners.",
                     "Make a ball and you keep shooting. The table is still open: what fell doesn't decide who has what.",
-                    "The 8 on a legal break wins the rack.",
+                    "The 8 on a legal break wins the rack. The 8 with a scratch on the break loses it.",
                     "If nothing drops and fewer than four object balls reach a rail, it's an illegal break. The other player takes the table as it is, breaks again, or makes you break again.",
                     "A foul on the break gives the other player ball in hand behind the line, or the table as it is.",
                 ]),
@@ -131,7 +131,7 @@ public static class GameGuides
         {
             OfficialRules =
             [
-                Wpa with { Note = "The 8 on a legal break doesn't win: the breaker spots it and plays on, or breaks again." },
+                Wpa with { Note = "The 8 on a legal break doesn't win: the breaker spots it and plays on, or breaks again. With a scratch, the other player chooses instead." },
                 Csi("After a foul on the break, ball in hand is anywhere. An illegal break is always racked again."),
             ],
         },
