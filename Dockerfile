@@ -7,7 +7,7 @@
 # moved from .302 to .400 mid-session, which is exactly the kind of drift that
 # makes "it built yesterday" untrustworthy. Bump deliberately, and re-run
 # `node scripts/ux-smoke.mjs 8080` against the container afterwards.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.302 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101 AS build
 WORKDIR /src
 
 # ── Restore ───────────────────────────────────────────────────────────────────
