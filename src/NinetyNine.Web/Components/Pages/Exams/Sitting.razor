@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @using NinetyNine.Web.Services
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IDrillService Drills
 @inject NavigationManager Navigation
 
@@ -23,7 +24,7 @@
     {
         <p><a href="/exams/@_exam.Exam.Id">@_exam.Exam.Name</a></p>
         <h1>@(_exam.IsComplete ? $"{_exam.Total} out of {_exam.Exam.MaxScore}" : $"{_exam.Total} points, {_exam.Done} of {_exam.Parts.Count} parts done")</h1>
-        <p class="nn-exam__hint">@TableSizes.Label(_exam.Size), started @_exam.StartedAt.ToLocalTime().ToString("MMM d")</p>
+        <p class="nn-exam__hint">@TableSizes.Label(_exam.Size), started @Clock.Local(_exam.StartedAt).ToString("MMM d")</p>
 
         @if (_error is not null)
         {

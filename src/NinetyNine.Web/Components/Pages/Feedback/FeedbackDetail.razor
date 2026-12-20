@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @using NinetyNine.Services.Feedback
 @using NinetyNine.Web.Feedback
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IFeedbackService Feedback
 @inject IHttpContextAccessor HttpContextAccessor
 @inject IPlayerRepository Players
@@ -52,14 +53,14 @@
         @if (item.Resolution == FeedbackResolution.Fixed && item.Change?.FixedInVersion is { } fixedIn)
         {
             <p class="nn-fb__fixed" data-testid="feedback-fixed">
-                Fixed in the update of @(item.Change.DeployedAt?.ToString("d MMM yyyy")) (version @fixedIn).
+                Fixed in the update of @(Clock.Local(item.Change.DeployedAt)?.ToString("d MMM yyyy")) (version @fixedIn).
                 @(IsLiveBuild(item.Change) ? "That update is what you are using now." : "A later update is live now; the fix is part of it.")
             </p>
         }
 
         <dl class="nn-fb__facts">
             <dt>Sent</dt>
-            <dd>@item.CreatedAt.ToString("d MMM yyyy HH:mm") UTC</dd>
+            <dd>@Clock.Local(item.CreatedAt).ToString("d MMM yyyy, h:mm tt")</dd>
             <dt>From</dt>
             <dd>
                 @(_view.ReaderIsSubmitter ? "You" : _view.SubmitterName ?? "(account removed)")
@@ -94,7 +95,7 @@
                         @item.WorkOrder
                         @if (item.Change?.ExportedAt is { } exportedAt)
                         {
-                            <span class="text-muted">(handed over @exportedAt.ToString("d MMM"))</span>
+                            <span class="text-muted">(handed over @Clock.Local(exportedAt).ToString("d MMM"))</span>
                         }
                     </dd>
                 }
@@ -119,7 +120,7 @@
                 <article class="nn-fb__note nn-fb__note--@note.AuthorKind.ToString().ToLowerInvariant() @(note.Visibility != FeedbackNoteVisibility.Published ? "nn-fb__note--internal" : "")">
                     <p class="nn-fb__note-who">
                         @Who(note)
-                        <span class="nn-fb__note-when">@note.CreatedAt.ToString("d MMM HH:mm")</span>
+                        <span class="nn-fb__note-when">@Clock.Local(note.CreatedAt).ToString("d MMM, h:mm tt")</span>
                         @if (note.Visibility == FeedbackNoteVisibility.Internal)
                         {
                             <span class="nn-fb__flag">internal, the player cannot see this</span>
@@ -263,7 +264,7 @@
                     @foreach (var change in item.History)
                     {
                         <li>
-                            @change.At.ToString("d MMM HH:mm"): @change.From &rarr; @change.To@(change.Resolution is { } r ? $" ({FeedbackLabels.For(r)})" : "")
+                            @Clock.Local(change.At).ToString("d MMM, h:mm tt"): @change.From &rarr; @change.To@(change.Resolution is { } r ? $" ({FeedbackLabels.For(r)})" : "")
                             by @(change.By == FeedbackActorKind.System ? "the system" : change.By == FeedbackActorKind.Submitter ? "the player" : "you")
                             @(change.Commit is { Length: >= 7 } c ? $"at commit {c[..7]}" : "")
                         </li>

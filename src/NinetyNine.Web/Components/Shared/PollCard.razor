@@ -1,3 +1,4 @@
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @* Displays a single poll with vote form (if open and viewer hasn't
    voted) and results (after voting or when closed). Bandwagon
    prevention: results hidden until the viewer has voted.
@@ -84,18 +85,18 @@
     {
         <p class="nn-poll-card__voted-note">
             You've voted. Results will be shown when the poll closes
-            on @Poll.ExpiresAt.ToString("MMM d, yyyy").
+            on @Clock.Local(Poll.ExpiresAt).ToString("MMM d, yyyy").
         </p>
     }
 
     <p class="nn-poll-card__meta">
         @if (Poll.Status == PollStatus.Open)
         {
-            <span>Closes @Poll.ExpiresAt.ToString("MMM d, yyyy")</span>
+            <span>Closes @Clock.Local(Poll.ExpiresAt).ToString("MMM d, yyyy")</span>
         }
         else
         {
-            <span>Closed @(Poll.ClosedAt?.ToString("MMM d, yyyy") ?? "")</span>
+            <span>Closed @(Clock.Local(Poll.ClosedAt)?.ToString("MMM d, yyyy") ?? "")</span>
         }
     </p>
 </div>

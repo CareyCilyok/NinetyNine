@@ -1,5 +1,6 @@
 @page "/players/{PlayerId:guid}"
 @page "/players/me"
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @* "/players/me" is the authenticated-viewer shortcut — PlayerId is
    resolved from the ClaimNames.PlayerId claim in OnInitialized. Both
    UserMenu and NavMenu link to this literal route. See docs/defects.md
@@ -88,7 +89,7 @@
                 <p class="nn-profile-page__member-since">
                     Member since
                     <time datetime="@_profile.CreatedAt.ToString("O")">
-                        @_profile.CreatedAt.ToString("MMM yyyy")
+                        @Clock.Local(_profile.CreatedAt).ToString("MMM yyyy")
                     </time>
                 </p>
 
@@ -327,8 +328,8 @@
 
                                 <time class="nn-profile-page__game-date"
                                       datetime="@game.WhenPlayed.ToString("O")"
-                                      title="@game.WhenPlayed.ToLocalTime().ToString("f")">
-                                    @game.WhenPlayed.ToLocalTime().ToString("MMM d, yyyy")
+                                      title="@Clock.Local(game.WhenPlayed).ToString("f")">
+                                    @Clock.Local(game.WhenPlayed).ToString("MMM d, yyyy")
                                 </time>
 
                                 <span class="nn-profile-page__game-venue @(venueIsMasked ? "nn-profile-page__game-venue--masked" : null)">
@@ -377,8 +378,8 @@
                                aria-label="@($"Match vs {opponentName}, {resultLabel}")">
                                 <time class="nn-profile-page__game-date"
                                       datetime="@match.CreatedAt.ToString("O")"
-                                      title="@match.CreatedAt.ToLocalTime().ToString("f")">
-                                    @match.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")
+                                      title="@Clock.Local(match.CreatedAt).ToString("f")">
+                                    @Clock.Local(match.CreatedAt).ToString("MMM d, yyyy")
                                 </time>
                                 <span class="nn-profile-page__game-venue">vs @opponentName</span>
                                 <span class="nn-profile-page__game-score">
@@ -602,9 +603,9 @@
         _                    => "nn-status-pill--muted"
     };
 
-    private static string GameRowAriaLabel(Game game, string venueLabel)
+    private string GameRowAriaLabel(Game game, string venueLabel)
     {
         return $"{StatusLabel(game.GameState)} game at {venueLabel} on "
-             + $"{game.WhenPlayed.ToLocalTime():MMM d, yyyy}, score {game.TotalScore} out of 99";
+             + $"{Clock.Local(game.WhenPlayed):MMM d, yyyy}, score {game.TotalScore} out of 99";
     }
 }

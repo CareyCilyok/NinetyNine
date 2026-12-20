@@ -3,6 +3,7 @@
 @using Microsoft.Extensions.Options
 @using NinetyNine.Services.Admin
 @using NinetyNine.Services.Auth
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IAdminService Admin
 @inject IHttpContextAccessor HttpContextAccessor
 @inject IOptions<AuthOptions> AuthOptions
@@ -84,7 +85,7 @@ else
         </form>
 
         <p class="nn-admin__note">
-            Dates are UTC. Email addresses and passwords are not shown here. A link is sent at most once a minute.
+            Dates are in your time zone. Email addresses and passwords are not shown here. A link is sent at most once a minute.
         </p>
     </div>
 }
@@ -129,7 +130,7 @@ else
 
     private int Count(EmailState state) => _accounts!.Count(a => a.Email == state);
 
-    private static string Day(DateTime when) => when.ToString("yyyy-MM-dd");
+    private string Day(DateTime when) => Clock.Local(when).ToString("yyyy-MM-dd");
 
     private static string EmailText(EmailState state) => state switch
     {

@@ -1,5 +1,6 @@
 @page "/settings/delete/scheduled"
 @attribute [Authorize]
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IPlayerService PlayerService
 @inject IPlayerRepository PlayerRepository
 @inject IHttpContextAccessor HttpContextAccessor
@@ -20,7 +21,7 @@
         {
             <p class="nn-delete-page__body">
                 Your account will be deleted on
-                <strong>@_player.DeletionScheduledAt.Value.ToString("MMMM d, yyyy")</strong>.
+                <strong>@Clock.Local(_player.DeletionScheduledAt.Value).ToString("MMMM d, yyyy")</strong>.
                 Cancel anytime before then.
             </p>
 

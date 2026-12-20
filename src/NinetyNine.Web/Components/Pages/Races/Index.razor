@@ -2,6 +2,7 @@
 @page "/races"
 @attribute [Authorize]
 @using NinetyNine.Web.Services
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IPlaySessionService Sessions
 @inject IPlayerRepository PlayerRepository
 @inject IHttpContextAccessor HttpContextAccessor
@@ -80,7 +81,7 @@
                                         @TableSizes.Label(r.Size)
                                         <span class="nn-races__hint">@(r.Alone ? "practice" : "against people")</span>
                                     </th>
-                                    <td>@r.HighRun <span class="nn-races__hint">@r.HighRunOn.ToString("MMM d, yyyy")</span></td>
+                                    <td>@r.HighRun <span class="nn-races__hint">@Clock.Local(r.HighRunOn).ToString("MMM d, yyyy")</span></td>
                                     <td>@r.BallsPerInning.ToString("0.0")</td>
                                     <td>@r.Games</td>
                                 </tr>
@@ -106,7 +107,7 @@
                         <span class="nn-races__hint">
                             @RaceText.Game(race.Part.Discipline) &middot; @RaceText.Race(race.Session) &middot; @TableSizes.Label(race.Session.Table.Size)
                             @if (RaceText.IsRuns(race.Part.Discipline)) { @(" · high run " + string.Join("–", race.Runs.Select(r => r.High))) }
-                            &middot; @race.Session.StartedAt.ToString("MMM d")@(race.Session.Status == SessionStatus.InProgress ? " · still playing" : "")
+                            &middot; @Clock.Local(race.Session.StartedAt).ToString("MMM d")@(race.Session.Status == SessionStatus.InProgress ? " · still playing" : "")
                         </span>
                     </li>
                 }

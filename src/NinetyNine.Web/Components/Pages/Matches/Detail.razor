@@ -1,5 +1,6 @@
 @page "/matches/{MatchId:guid}"
 @attribute [Authorize]
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IMatchService MatchService
 @inject IPlayerRepository PlayerRepository
 @inject IVenueService VenueService
@@ -22,7 +23,7 @@
                 <h1 class="nn-match-detail-page__title">@MatchTitle</h1>
                 <p class="nn-match-detail-page__meta">
                     @MatchSubtitle
-                    &middot; @_detail.Match.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")
+                    &middot; @Clock.Local(_detail.Match.CreatedAt).ToString("MMM d, yyyy")
                     @if (!string.IsNullOrWhiteSpace(_venueName))
                     {
                         <span> &middot; @_venueName</span>

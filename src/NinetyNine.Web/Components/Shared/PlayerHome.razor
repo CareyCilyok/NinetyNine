@@ -1,3 +1,4 @@
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IGameService GameService
 @inject IGameRepository GameRepository
 @inject IPlayerRepository PlayerRepository
@@ -257,11 +258,16 @@
         _ => "Holding steady against the five before.",
     };
 
-    private static string When(DateTime utc) => (DateTime.UtcNow - utc).TotalDays switch
+    /// <summary>By the player's calendar, not by hours: last night at 11 is yesterday this morning.</summary>
+    private string When(DateTime utc)
     {
-        < 1 => "in the last day",
-        < 2 => "yesterday",
-        < 7 and var d => $"{(int)d} days ago",
-        _ => utc.ToString("MMM d"),
-    };
+        var then = Clock.Local(utc);
+        return (Clock.Local(DateTime.UtcNow).Date - then.Date).Days switch
+        {
+            <= 0 => "today",
+            1 => "yesterday",
+            < 7 and var d => $"{d} days ago",
+            _ => then.ToString("MMM d"),
+        };
+    }
 }

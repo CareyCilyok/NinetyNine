@@ -1,5 +1,6 @@
 @page "/games"
 @attribute [Authorize]
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IGameRepository GameRepository
 @inject IVenueService VenueService
 @inject IHttpContextAccessor HttpContextAccessor
@@ -81,7 +82,7 @@
                                    class="nn-list-page__row-link"
                                    aria-label="@GameRowLabel(game)">
                                     <time datetime="@game.WhenPlayed.ToString("O")"
-                                          title="@game.WhenPlayed.ToLocalTime().ToString("f")">
+                                          title="@Clock.Local(game.WhenPlayed).ToString("f")">
                                         @RelativeTime(game.WhenPlayed)
                                     </time>
                                 </a>
@@ -126,7 +127,7 @@
                     <div class="nn-list-page__card-row">
                         <time class="nn-list-page__card-when"
                               datetime="@game.WhenPlayed.ToString("O")"
-                              title="@game.WhenPlayed.ToLocalTime().ToString("f")">
+                              title="@Clock.Local(game.WhenPlayed).ToString("f")">
                             @RelativeTime(game.WhenPlayed)
                         </time>
                         <span class="nn-status-pill @StatusPillClass(game.GameState)">

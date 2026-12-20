@@ -1,4 +1,5 @@
 @using NinetyNine.Web.Services
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject ICommunityResultsService Results
 @inject NavigationManager Navigation
 
@@ -78,12 +79,12 @@
         _sharing = _results is not null && await Results.IsSharingAsync(ViewerId, CommunityId);
     }
 
-    private static IEnumerable<string> About(CommunityResult result)
+    private IEnumerable<string> About(CommunityResult result)
     {
         yield return RaceText.Game(result.Game);
         yield return TableSizes.Label(result.Table);
         if (result.Handicapped) yield return "handicapped";
-        yield return result.FinishedAt.ToString("MMM d");
+        yield return Clock.Local(result.FinishedAt).ToString("MMM d");
     }
 
     private async Task SwitchAsync()

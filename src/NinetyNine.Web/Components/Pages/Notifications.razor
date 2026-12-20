@@ -1,5 +1,6 @@
 @page "/notifications"
 @attribute [Authorize]
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject INotificationService NotificationService
 @inject IHttpContextAccessor HttpContextAccessor
 @inject NavigationManager Navigation
@@ -47,7 +48,7 @@
                                 <span class="nn-notifications-page__message">@n.Message</span>
                                 <time class="nn-notifications-page__time"
                                       datetime="@n.CreatedAt.ToString("O")"
-                                      title="@n.CreatedAt.ToLocalTime().ToString("f")">
+                                      title="@Clock.Local(n.CreatedAt).ToString("f")">
                                     @RelativeTime(n.CreatedAt)
                                 </time>
                             </a>
@@ -58,7 +59,7 @@
                                 <span class="nn-notifications-page__message">@n.Message</span>
                                 <time class="nn-notifications-page__time"
                                       datetime="@n.CreatedAt.ToString("O")"
-                                      title="@n.CreatedAt.ToLocalTime().ToString("f")">
+                                      title="@Clock.Local(n.CreatedAt).ToString("f")">
                                     @RelativeTime(n.CreatedAt)
                                 </time>
                             </div>

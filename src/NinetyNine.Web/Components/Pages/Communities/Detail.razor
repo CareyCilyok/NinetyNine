@@ -1,5 +1,6 @@
 @page "/communities/{CommunityId:guid}"
 @attribute [Authorize]
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject ICommunityService CommunityService
 @inject ICommunityJoinRequestRepository JoinRequestRepository
 @inject IPlayerRepository PlayerRepository
@@ -295,7 +296,7 @@
                         <p class="nn-community-detail__section-empty">
                             Ownership transfer pending — waiting for
                             @(_transferToName ?? "the target") to respond.
-                            Expires @_pendingTransfer.ExpiresAt.ToString("MMM d, yyyy").
+                            Expires @Clock.Local(_pendingTransfer.ExpiresAt).ToString("MMM d, yyyy").
                         </p>
                     }
                     else

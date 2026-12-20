@@ -68,6 +68,10 @@ RUN dotnet publish src/NinetyNine.Web/NinetyNine.Web.csproj \
 # user whose UID is exposed via the $APP_UID build argument (default 1654).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 
+# Time zone data. Alpine ships none, and without it .NET finds no zone at all,
+# so every date would be shown in UTC (Services/PlayerClock.cs).
+RUN apk add --no-cache tzdata
+
 WORKDIR /app
 
 # Copy only the published output — no SDK, no source code.

@@ -5,6 +5,7 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @implements IDisposable
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IGameService GameService
 @inject IVenueService VenueService
 @inject IStatisticsService StatisticsService
@@ -292,7 +293,7 @@ else
             <dl class="nn-play__facts">
                 <div><dt>Frames done</dt><dd>@_game.CompletedFrames / 9</dd></div>
                 <div><dt>Average / frame</dt><dd>@_game.AverageScore.ToString("0.0")</dd></div>
-                <div><dt>Started</dt><dd>@_game.WhenPlayed.ToLocalTime().ToString("MMM d, h:mm tt")</dd></div>
+                <div><dt>Started</dt><dd>@Clock.Local(_game.WhenPlayed).ToString("MMM d, h:mm tt")</dd></div>
             </dl>
             <p class="nn-play__keys">
                 Keys: <kbd>1</kbd>&ndash;<kbd>9</kbd> balls &middot; <kbd>S</kbd> scratch &middot;

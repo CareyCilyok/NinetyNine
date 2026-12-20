@@ -1,5 +1,6 @@
 @page "/games/{GameId:guid}"
 @attribute [Authorize]
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IGameService GameService
 @inject IVenueService VenueService
 @inject IHttpContextAccessor HttpContextAccessor
@@ -8,7 +9,7 @@
 
 <PageTitle>
     @(_game is not null
-        ? $"Game \u2014 {_game.WhenPlayed.ToLocalTime():MMMM d, yyyy}"
+        ? $"Game \u2014 {Clock.Local(_game.WhenPlayed):MMMM d, yyyy}"
         : "Game Details") &mdash; NinetyNine
 </PageTitle>
 
@@ -41,7 +42,7 @@
                 <h1 class="nn-details-page__title">
                     Game &mdash;
                     <time datetime="@_game.WhenPlayed.ToString("O")">
-                        @_game.WhenPlayed.ToLocalTime().ToString("MMMM d, yyyy")
+                        @Clock.Local(_game.WhenPlayed).ToString("MMMM d, yyyy")
                     </time>
                 </h1>
                 <div class="nn-details-page__meta-row">
@@ -56,8 +57,8 @@
                     <span class="nn-details-page__sep" aria-hidden="true">&middot;</span>
                     <time class="nn-details-page__when"
                           datetime="@_game.WhenPlayed.ToString("O")"
-                          title="@_game.WhenPlayed.ToLocalTime().ToString("f")">
-                        @_game.WhenPlayed.ToLocalTime().ToString("MMM d, h:mm tt")
+                          title="@Clock.Local(_game.WhenPlayed).ToString("f")">
+                        @Clock.Local(_game.WhenPlayed).ToString("MMM d, h:mm tt")
                     </time>
                     <span class="nn-details-page__sep" aria-hidden="true">&middot;</span>
                     <span class="nn-status-pill @StatusPillClass(_game.GameState)">

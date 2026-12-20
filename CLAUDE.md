@@ -473,6 +473,16 @@ is interactive, and Blazor replaces the prerendered copy a script would have fou
 the notifications whose `LinkUrl` is that page as read, so give a notification the address of the page that deals
 with it; a `#place` after it is fine. Owner commands run in another process: what they send shows at the next page.
 
+### Dates and times: the player's clock (owner, 2026-12-19)
+
+Times are stored in UTC and the server runs in UTC, so `ToLocalTime()` and `DateTime.Now` on the server mean UTC: a
+game finished at 9 pm in Chicago showed as 3 am the next day. **Show every date and time through
+`Web/Services/PlayerClock`** (`@inject NinetyNine.Web.Services.PlayerClock Clock`, then `Clock.Local(when)`). The
+browser says its zone in the `nn_tz` cookie (`wwwroot/js/time-zone.js`); until it has, `Site:TimeZone` or Central is
+used. Times are written US style ("9:02 PM"). "Yesterday" and "today" are by the player's calendar, not 24 hours.
+`PlayerClockTests` fails on a `ToLocalTime()` or `DateTime.Now` anywhere in the web project. The container needs
+`tzdata` (Alpine has none, and without it every zone is unknown).
+
 ### Who sees games and venues (owner, 2026-12-17)
 
 - **Recent games, matches and when somebody last played are for signed-in players.** Averages, best scores, ratings and the

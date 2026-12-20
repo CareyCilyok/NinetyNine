@@ -1,6 +1,7 @@
 @page "/stats/me"
 @using NinetyNine.Services.Models
 @attribute [Authorize]
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IStatisticsService StatisticsService
 @inject IGameRepository GameRepository
 @inject IVenueService VenueService
@@ -55,7 +56,7 @@
                 {
                     <p class="nn-mystats__subtitle">
                         Last played <time datetime="@_stats.LastPlayed.Value.ToString("O")"
-                                          title="@_stats.LastPlayed.Value.ToLocalTime().ToString("f")">
+                                          title="@Clock.Local(_stats.LastPlayed.Value).ToString("f")">
                             @RelativeTime(_stats.LastPlayed.Value)
                         </time>
                     </p>
@@ -287,8 +288,8 @@
                                     <tr class="nn-mystats__game-row">
                                         <td class="nn-mystats__cell-date">
                                             <time datetime="@game.WhenPlayed.ToString("O")"
-                                                  title="@game.WhenPlayed.ToLocalTime().ToString("f")">
-                                                @game.WhenPlayed.ToLocalTime().ToString("MMM d, yyyy")
+                                                  title="@Clock.Local(game.WhenPlayed).ToString("f")">
+                                                @Clock.Local(game.WhenPlayed).ToString("MMM d, yyyy")
                                             </time>
                                         </td>
                                         <td class="nn-mystats__cell-venue">
@@ -323,7 +324,7 @@
                                 <div class="nn-mystats__game-card-row">
                                     <time class="nn-mystats__game-card-date"
                                           datetime="@game.WhenPlayed.ToString("O")">
-                                        @game.WhenPlayed.ToLocalTime().ToString("MMM d, yyyy")
+                                        @Clock.Local(game.WhenPlayed).ToString("MMM d, yyyy")
                                     </time>
                                     <span class="nn-mystats__game-card-score font-monospace">
                                         @game.TotalScore<span class="nn-mystats__score-denom">/99</span>
@@ -382,7 +383,7 @@
                                     <tr class="nn-mystats__game-row">
                                         <td class="nn-mystats__cell-date">
                                             <time datetime="@game.WhenPlayed.ToString("O")"
-                                                  title="@game.WhenPlayed.ToLocalTime().ToString("f")">
+                                                  title="@Clock.Local(game.WhenPlayed).ToString("f")">
                                                 @RelativeTime(game.WhenPlayed)
                                             </time>
                                         </td>

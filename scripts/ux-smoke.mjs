@@ -374,6 +374,12 @@ async function main() {
       return balls.length === 9 && balls.every(hit) && hit(document.querySelector('.nn-play__finish'));
     })()`);
   check("laptop: all nine balls and Finish are on screen and clickable", laptop);
+  // Times show on the player's own clock, not the server's UTC.
+  const started = await cdp.eval(`[...document.querySelectorAll('.nn-play__facts div')].find(d => /Started/.test(d.innerText))?.querySelector('dd')?.innerText.trim() ?? ''`);
+  const hours = await cdp.eval(`[0, 3600e3].map(ago => new Date(Date.now() - ago).toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }))`);
+  check("laptop: the game's start time is the player's own clock",
+        hours.some(h => { const [hour, half] = h.split(' '); return new RegExp(`\\b${hour}:\\d\\d ${half}$`).test(started); }),
+        `${started} vs ${hours.join(' / ')}`);
 
   // ── Clean up: abandon the game this run started ──────────────────────────
   await cdp.send("Emulation.clearDeviceMetricsOverride");

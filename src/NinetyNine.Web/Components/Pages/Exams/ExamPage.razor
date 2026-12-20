@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @using NinetyNine.Web.Services
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IDrillService Drills
 @inject NavigationManager Navigation
 
@@ -65,7 +66,7 @@
                 <ul class="nn-exam__list">
                     @foreach (var sitting in size)
                     {
-                        <li><a href="/exams/sitting/@sitting.RunId">@sitting.Total out of @sitting.Exam.MaxScore</a> <span>@sitting.StartedAt.ToLocalTime().ToString("MMM d")</span></li>
+                        <li><a href="/exams/sitting/@sitting.RunId">@sitting.Total out of @sitting.Exam.MaxScore</a> <span>@Clock.Local(sitting.StartedAt).ToString("MMM d")</span></li>
                     }
                 </ul>
             </section>

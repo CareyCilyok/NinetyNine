@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @using NinetyNine.Services.Feedback
 @using NinetyNine.Web.Feedback
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject IFeedbackService Feedback
 @inject IHttpContextAccessor HttpContextAccessor
 @inject IPlayerRepository Players
@@ -129,7 +130,7 @@
             <span class="nn-fb__excerpt">@Excerpt(item)</span>
             <span class="nn-fb__who">
                 @(item.SubmitterId == _playerId ? "You" : _names.GetValueOrDefault(item.SubmitterId, "(account removed)"))
-                &middot; @item.CreatedAt.ToString("d MMM")
+                &middot; @Clock.Local(item.CreatedAt).ToString("d MMM")
                 @if (item.Quarantined && _isTriager)
                 {
                     <span class="nn-fb__flag">unknown sender</span>

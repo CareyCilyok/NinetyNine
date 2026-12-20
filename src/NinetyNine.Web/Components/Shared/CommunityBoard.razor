@@ -1,3 +1,4 @@
+@inject NinetyNine.Web.Services.PlayerClock Clock
 @inject ICommunityMessageService MessageService
 @inject NavigationManager Navigation
 
@@ -36,7 +37,7 @@
                     <p class="nn-board-messages__by">
                         <PlayerAvatar PlayerId="view.Message.AuthorId" Name="@view.AuthorName" SizePx="36" />
                         <a href="players/@view.Message.AuthorId">@view.AuthorName</a>
-                        <time datetime="@view.Message.PostedAt.ToString("O")">@view.Message.PostedAt.ToString("MMM d, HH:mm") UTC</time>
+                        <time datetime="@view.Message.PostedAt.ToString("O")">@Clock.Local(view.Message.PostedAt).ToString("MMM d, h:mm tt")</time>
                     </p>
                     <p class="nn-board-messages__body">@view.Message.Body</p>
                     @if (view.CanDelete)
