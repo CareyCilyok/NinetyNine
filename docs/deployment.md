@@ -363,8 +363,11 @@ out of a schedule pipeline, so it can never test, build or deploy. It reads `ren
 - **Once a week** it opens or updates one merge request for every minor and patch update together, and one
   merge request for each new major version. Three open at most. It rebases a branch only when it conflicts, so
   a push to master does not set off a pipeline on every Renovate branch.
-- **Nothing is merged by itself.** Each merge request runs `build-test`, `lint` and `docker-build`. Merge it
-  by hand once that passes: the merge is a production deploy.
+- **A release must be 7 days old** before Renovate proposes it, so a hijacked version has time to be caught.
+- **Nothing runs or merges by itself.** On a Renovate merge request, `build-test`, `lint` and `docker-build`
+  wait: read the versions it changes, then press **Play** on each. They run on the runner whose Docker daemon
+  also builds master's images, so nothing new runs there unread. Merge by hand once they pass: the merge is a
+  production deploy.
 - **FluentAssertions stays below 8**, which moved to a paid licence. GitHub Actions are not updated: GitHub's
   workflows are switched off.
 

@@ -697,7 +697,8 @@ GitLab CI/CD variables, protected and limited to the `production` environment, s
 **Dependency updates are Renovate** (`renovate.json`), since 2026-12-24: the `renovate` job runs only on a weekly
 pipeline schedule with `RENOVATE=true`, and every other job skips schedule pipelines (`.not-scheduled`), so a
 schedule can never deploy. A new job must start its rules with `*not-scheduled`. Renovate opens merge requests and
-never merges one, because a merge to master is a deploy. Dependabot is gone: GitHub is a mirror.
+never merges one, because a merge to master is a deploy. Its branches' jobs wait for somebody to press Play
+(`.renovate-waits`), and a release must be 7 days old: they would run unread package code on `docker-host`. Dependabot is gone: GitHub is a mirror.
 
 - Runbook: [docs/deployment.md](docs/deployment.md)
 - System blueprint: [docs/architecture.md](docs/architecture.md)

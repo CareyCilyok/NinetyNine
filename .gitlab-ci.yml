@@ -57,12 +57,20 @@ variables:
   if: $CI_PIPELINE_SOURCE == "schedule"
   when: never
 
+# A Renovate branch brings package versions nobody has looked at yet. Its jobs wait for somebody to read the
+# merge request and press Play, because they run on docker-host, whose Docker daemon also builds master's
+# images (the known limit above). Renovate also holds a release back for 7 days (renovate.json).
+.renovate-waits: &renovate-waits
+  if: $CI_COMMIT_REF_NAME =~ /^renovate\// || $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\//
+  when: manual
+
 .dotnet:
   image: mcr.microsoft.com/dotnet/sdk:10.0.302
   interruptible: true
   rules:
     - *not-scheduled
     - *not-rollback
+    - *renovate-waits
     - when: on_success
   cache:
     key: nuget
@@ -117,6 +125,7 @@ docker-build:
   rules:
     - *not-scheduled
     - *not-rollback
+    - *renovate-waits
     - if: $CI_COMMIT_BRANCH != "master"
   script:
     - docker build -t "ninetynine:ci-$CI_JOB_ID" .

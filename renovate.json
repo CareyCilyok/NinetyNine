@@ -10,6 +10,8 @@
   "branchConcurrentLimit": 3,
   "prHourlyLimit": 0,
   "rebaseWhen": "conflicted",
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
   "labels": ["dependencies"],
   "commitMessagePrefix": "Chore(deps):",
   "commitMessageAction": "update",
