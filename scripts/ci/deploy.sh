@@ -9,7 +9,14 @@ cd "$(dirname "$0")/../.."
 
 SHA="${DEPLOY_SHA:-$CI_COMMIT_SHA}"
 is_sha "$SHA" || { echo "DEPLOY_SHA must be a full 40-character commit" >&2; exit 1; }
+git merge-base --is-ancestor "$SHA" "$CI_COMMIT_SHA" || { echo "$SHA is not on master" >&2; exit 1; }
 IMAGE="$CI_REGISTRY_IMAGE:$SHA"
+if [ -n "${DEPLOY_SHA:-}" ]; then
+  SOURCE="$IMAGE" # a rollback: this pipeline built nothing, so there is only the tag to go by
+else
+  [[ "${IMAGE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest from publish-image" >&2; exit 1; }
+  SOURCE="$CI_REGISTRY_IMAGE@$IMAGE_DIGEST"
+fi
 
 ssh_setup
 umask 077
@@ -19,10 +26,10 @@ previous="$(curl -fsS -m 10 "${PUBLIC_URL%/}/version" | sed -n 's/.*"commit":"\(
 is_sha "$previous" || previous=""
 echo "Running now: ${previous:-unknown}. Deploying: $SHA."
 
-echo "Sending the image..."
+echo "Sending $SOURCE..."
 printf '%s' "$CI_REGISTRY_PASSWORD" | skopeo login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" \
   --password-stdin --authfile "$SSH_DIR/auth.json" >/dev/null
-skopeo copy -q --authfile "$SSH_DIR/auth.json" "docker://$IMAGE" "docker-archive:$SSH_DIR/image.tar:$IMAGE"
+skopeo copy -q --authfile "$SSH_DIR/auth.json" "docker://$SOURCE" "docker-archive:$SSH_DIR/image.tar:$IMAGE"
 gzip -1 -c "$SSH_DIR/image.tar" | remote 'gunzip | docker load'
 
 # Everything above left the running site alone. The files go in next to the live ones and are then renamed.

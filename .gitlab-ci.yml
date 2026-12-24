@@ -18,7 +18,10 @@
 #             SMTP_USERNAME, EMAIL_FROM, FEEDBACK_TRIAGERS, ADMINS, AUTH_REQUIRE_EMAIL_VERIFICATION, PUBLIC_URL
 #
 # Rollback: run a new pipeline on master with DEPLOY_SHA set to the full commit to go back to. Its image
-# must still be in the registry.
+# must still be in the registry. A rollback goes by tag, not digest.
+#
+# Known limit: publish-image runs on docker-host, whose Docker daemon branch jobs also control. Anyone who can
+# push a branch here could tamper with what master builds. Give push rights accordingly.
 
 stages: [test, image, deploy, verify]
 
@@ -121,6 +124,13 @@ publish-image:
     - docker build --pull --build-arg "SOURCE_REVISION=$CI_COMMIT_SHA" -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" -t "$CI_REGISTRY_IMAGE:latest" .
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
     - docker push "$CI_REGISTRY_IMAGE:latest"
+    # The deploy takes the image by digest, so a tag moved later cannot change what goes live.
+    - digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" | sed -n "s|^$CI_REGISTRY_IMAGE@||p" | head -1)"
+    - test -n "$digest"
+    - echo "IMAGE_DIGEST=$digest" > image.env
+  artifacts:
+    reports:
+      dotenv: image.env
   after_script:
     - docker image rm -f "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" "$CI_REGISTRY_IMAGE:latest" || true
 
@@ -137,6 +147,8 @@ deploy:
   # Deploys queue; one that has started is never cancelled.
   resource_group: production
   interruptible: false
+  variables:
+    GIT_DEPTH: "0" # to check that the commit is on master
   environment:
     name: production
     url: https://winnerbreaks.com
