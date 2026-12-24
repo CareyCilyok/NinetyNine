@@ -23,6 +23,9 @@ public sealed class MongoFixture : IAsyncLifetime
         {
             parameters.HostConfig ??= new HostConfig();
             parameters.HostConfig.Ulimits = [new Ulimit { Name = "nofile", Soft = 64000, Hard = 64000 }];
+            // The data is thrown away, so keep it in memory: creating databases waits on the disk
+            // for every one, which is most of the run time on a slow disk.
+            parameters.HostConfig.Tmpfs = new Dictionary<string, string> { ["/data/db"] = "size=2g" };
         })
         .Build();
 
