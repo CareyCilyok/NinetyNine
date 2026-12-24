@@ -1,0 +1,180 @@
+# GitLab CI/CD for NinetyNine (git.clusterone.net). Ports .github/workflows/ci.yml and deploy.yml.
+#
+#   merge requests, branches:  build-test, lint, docker-build
+#   master:                    build-test, lint, publish-image, then deploy -> smoke-test -> mark-feedback-fixed
+#
+# DEPLOY IS MANUAL until the GitHub Deploy workflow is switched off. Both write to the same server, so
+# they must never both be automatic.
+#
+# Runners
+#   docker-host  project runner with the VM's Docker socket: Testcontainers and image builds. Any branch
+#                can use it, so it must never see a production secret.
+#   deploy       project runner without the socket, protected branches only. The only one that gets them.
+#
+# Production settings are CI/CD variables, all Protected, limited to the `production` environment:
+#   secret:   AZURE_VM_SSH_KEY_B64 (base64, one line, so that GitLab can mask it), MONGO_CONNECTION_STRING,
+#             GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CLOUDFLARE_TUNNEL_TOKEN, SMTP_PASSWORD
+#   ordinary: AZURE_VM_HOST, AZURE_VM_USER, AZURE_VM_HOST_KEY (its known_hosts line), SMTP_HOST, SMTP_PORT,
+#             SMTP_USERNAME, EMAIL_FROM, FEEDBACK_TRIAGERS, ADMINS, AUTH_REQUIRE_EMAIL_VERIFICATION, PUBLIC_URL
+#
+# Rollback: run a new pipeline on master with DEPLOY_SHA set to the full commit to go back to. Its image
+# must still be in the registry.
+
+stages: [test, image, deploy, verify]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # A branch push with an open MR is covered by the MR pipeline above; don't run it twice.
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_COMMIT_BRANCH != "master"
+      when: never
+    - if: $CI_COMMIT_BRANCH
+  auto_cancel:
+    on_new_commit: interruptible
+
+variables:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+  SOLUTION: NinetyNine.sln
+  NUGET_PACKAGES: $CI_PROJECT_DIR/.nuget/packages
+
+.not-rollback: &not-rollback
+  if: $DEPLOY_SHA
+  when: never
+
+.dotnet:
+  image: mcr.microsoft.com/dotnet/sdk:10.0.302
+  interruptible: true
+  rules:
+    - *not-rollback
+    - when: on_success
+  cache:
+    key: nuget
+    paths:
+      - .nuget/packages
+
+build-test:
+  extends: .dotnet
+  stage: test
+  tags: [docker-host]
+  timeout: 25m
+  script:
+    - dotnet restore "$SOLUTION"
+    - dotnet build "$SOLUTION" --no-restore --configuration Release -warnaserror
+    - >
+      dotnet test "$SOLUTION"
+      --no-build
+      --configuration Release
+      --logger "trx"
+      --collect:"XPlat Code Coverage"
+      --results-directory ./coverage
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - coverage/**/*.trx
+      - coverage/**/coverage.cobertura.xml
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/**/coverage.cobertura.xml
+
+lint:
+  extends: .dotnet
+  stage: test
+  timeout: 10m
+  script:
+    - dotnet restore "$SOLUTION"
+    - dotnet format "$SOLUTION" --verify-no-changes --severity error --no-restore
+
+.docker:
+  image: docker:27-cli
+  tags: [docker-host]
+  timeout: 15m
+  variables:
+    DOCKER_HOST: unix:///var/run/docker.sock
+
+docker-build:
+  extends: .docker
+  stage: test
+  interruptible: true
+  rules:
+    - *not-rollback
+    - if: $CI_COMMIT_BRANCH != "master"
+  script:
+    - docker build -t "ninetynine:ci-$CI_JOB_ID" .
+  after_script:
+    # Nothing is pushed. Drop the image so the runner does not collect one per commit.
+    - docker image rm -f "ninetynine:ci-$CI_JOB_ID" || true
+
+# The commit is stamped into the assembly, so GET /version can say what is running.
+publish-image:
+  extends: .docker
+  stage: image
+  rules:
+    - *not-rollback
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - export DOCKER_CONFIG="$(mktemp -d)"
+    - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - docker build --pull --build-arg "SOURCE_REVISION=$CI_COMMIT_SHA" -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" -t "$CI_REGISTRY_IMAGE:latest" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE:latest"
+  after_script:
+    - docker image rm -f "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" "$CI_REGISTRY_IMAGE:latest" || true
+
+.ops:
+  image: alpine:3.22
+  before_script:
+    - apk add --no-cache -q bash curl git openssh-client skopeo
+
+deploy:
+  extends: .ops
+  stage: deploy
+  tags: [deploy]
+  timeout: 15m
+  # Deploys queue; one that has started is never cancelled.
+  resource_group: production
+  interruptible: false
+  environment:
+    name: production
+    url: https://winnerbreaks.com
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master" && $CI_COMMIT_REF_PROTECTED == "true"
+      when: manual
+      allow_failure: true
+  script:
+    - bash scripts/ci/deploy.sh
+  artifacts:
+    reports:
+      dotenv: deploy.env # DEPLOYED_SHA and PREVIOUS_SHA, for the jobs below
+
+smoke-test:
+  extends: .ops
+  stage: verify
+  timeout: 5m
+  needs: [deploy]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master" && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - bash scripts/ci/smoke-test.sh "https://winnerbreaks.com" "$DEPLOYED_SHA"
+
+# Commits that fix an accepted feedback item end with "Feedback: #N". Once the smoke test has proved the
+# site runs this commit, the new build marks those items fixed and tells the players.
+mark-feedback-fixed:
+  extends: .ops
+  stage: verify
+  tags: [deploy]
+  timeout: 5m
+  needs: [deploy, smoke-test]
+  resource_group: production
+  environment:
+    name: production
+    action: access
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master" && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - bash scripts/ci/mark-feedback-fixed.sh "$PREVIOUS_SHA" "$DEPLOYED_SHA"

@@ -16,7 +16,8 @@
 
 services:
   web:
-    image: ghcr.io/${GHCR_REPO}:${IMAGE_TAG:-latest}
+    # GitLab's deploy sets IMAGE_REPO and loads the image itself. GitHub's sets GHCR_REPO and pulls it.
+    image: ${IMAGE_REPO:-ghcr.io/${GHCR_REPO:-}}:${IMAGE_TAG:-latest}
     restart: unless-stopped
 
     # Not published: only Caddy and cloudflared can reach the app. That is also
