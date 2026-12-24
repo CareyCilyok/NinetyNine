@@ -677,17 +677,22 @@ layout's scoped CSS).
 ## Deployment
 
 Production runs on an Azure Linux VM: Docker container built from [Dockerfile](Dockerfile)
-(SDK 10.0 build stage → `aspnet:10.0-alpine` runtime), image pushed to GHCR by
-`.github/workflows/deploy.yml`, backed by MongoDB Atlas. Infrastructure is Bicep
+(SDK 10.0 build stage → `aspnet:10.0-alpine` runtime), image built and
+deployed by [.gitlab-ci.yml](.gitlab-ci.yml) on the house GitLab, backed by MongoDB Atlas. Infrastructure is Bicep
 ([infra/main.bicep](infra/main.bicep)) with `scripts/provision-azure.sh`,
 `bootstrap-secrets.sh`, and `teardown-azure.sh`.
 
-A push to `master` runs the whole test suite first (`deploy.yml`'s `test` job); the image is
-built and deployed only if it passes. The image is stamped with its commit
+**The source is GitLab** (`git@git.clusterone.net:carey/ninetynine.git`) since 2026-12-24. Push there, not to
+GitHub, which is a copy. GitHub's Deploy workflow is switched off; both write to the same server, so
+never have the two on together.
+
+A push to `master` deploys by itself: the whole test suite runs first, and the image is built and deployed
+only if it passes. The production server cannot reach the GitLab registry, so the deploy job streams the
+image to it over SSH (`scripts/ci/deploy.sh`). The image is stamped with its commit
 (`SOURCE_REVISION` build argument → `BuildInfo`), `GET /version` reports it, and the deploy's
 smoke test fails unless the site is running the commit it just built. The product version is
-`VersionPrefix` in `NinetyNine.Web.csproj`; bump it with each tag. Deploy secrets live on the
-GitHub `production` environment, which is limited to `master`.
+`VersionPrefix` in `NinetyNine.Web.csproj`; bump it with each tag. Deploy secrets are
+GitLab CI/CD variables, protected and limited to the `production` environment, so only jobs on `master` get them.
 
 - Runbook: [docs/deployment.md](docs/deployment.md)
 - System blueprint: [docs/architecture.md](docs/architecture.md)
@@ -795,8 +800,8 @@ changed" notice and email copies of notifications all go through `Services.Auth.
 than the verification link goes only to a verified address, and a player can turn notification
 copies off (`Player.EmailNotificationsEnabled`, Menu → Email). `NotificationService.EmailSubjects`
 holds the emailed types with the email's whole subject and body: the email never carries the in-app message, which can contain names players chose. Recipient
-addresses are never logged. It is configuration only (`SMTP_*` and `EMAIL_FROM` on the GitHub `production`
-environment): see "Email" in `docs/deployment.md`.
+addresses are never logged. It is configuration only (`SMTP_*` and `EMAIL_FROM` in GitLab's CI/CD
+variables): see "Email" in `docs/deployment.md`.
 
 **Changing an email address** (`/settings/email`, `IAuthService.RequestEmailChangeAsync`): the player gives the new address
 and their password, and a link goes to the new address. `Player.EmailAddress` changes only when that link is used, and is

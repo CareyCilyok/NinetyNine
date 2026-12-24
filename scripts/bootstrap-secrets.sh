@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # bootstrap-secrets.sh — Populate GitHub Actions secrets for the deploy workflow.
 #
+# Only for GitHub's Deploy workflow, which is switched off and kept as a fallback. Production is deployed by
+# GitLab, whose settings are CI/CD variables: see docs/deployment.md, Part 5.
+#
 # Sets all six secrets that .github/workflows/deploy.yml reads:
 #   AZURE_VM_HOST            VM public IP from Bicep deployment
 #   AZURE_VM_USER            azureuser (default; matches Bicep adminUsername)

@@ -1,17 +1,16 @@
 # ─── Production compose file (Azure Linux VM) ─────────────────────────────────
 # This file is used on the Azure VM only. It does NOT build the image — it pulls
-# a pre-built image from GHCR that was pushed by the GitHub Actions deploy workflow.
+# an image that the GitLab deploy built and loaded onto the VM (.gitlab-ci.yml, scripts/ci/deploy.sh).
 #
 # Required variables (must be set in /opt/ninetynine/.env on the VM):
-#   GHCR_REPO               e.g. owner/ninetynine
+#   IMAGE_REPO              e.g. registry.clusterone.net/carey/ninetynine
 #   IMAGE_TAG               set by CI to the commit SHA; defaults to "latest"
 #   MONGO_CONNECTION_STRING  Atlas connection string (no trailing newline)
 #   MONGO_DATABASE_NAME      optional, defaults to NinetyNine
 #   GOOGLE_CLIENT_ID
 #   GOOGLE_CLIENT_SECRET
 #
-# Usage on VM:
-#   IMAGE_TAG=<sha> docker compose pull
+# Usage on VM (the images of earlier deploys are still there; nothing is pulled for `web`):
 #   IMAGE_TAG=<sha> docker compose up -d --remove-orphans
 
 services:
@@ -50,7 +49,7 @@ services:
       Auth__RequireEmailVerification: ${AUTH_REQUIRE_EMAIL_VERIFICATION:-false}
       # Outgoing email. All unset means the site sends no email and says so
       # (AuthOptions.CanSendEmail is false). In production these come from
-      # secrets on the GitHub `production` environment: SMTP_HOST,
+      # the GitLab project's `production` variables: SMTP_HOST,
       # SMTP_USERNAME, SMTP_PASSWORD, EMAIL_FROM (and SMTP_PORT if not 587).
       # EMAIL_FROM must be an address the mail provider lets this account
       # send as. The provider is Resend. See docs/deployment.md, "Email".
@@ -64,11 +63,11 @@ services:
       Auth__PublicUrl: ${PUBLIC_URL:-}
       # Who triages feedback: player ids, comma-separated. Find one with
       #   docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-whoami <name>
-      # and set the GitHub repository variable FEEDBACK_TRIAGERS. Empty means
+      # and set the GitLab CI/CD variable FEEDBACK_TRIAGERS. Empty means
       # feedback is stored but nobody is notified.
       Feedback__Triagers: ${FEEDBACK_TRIAGERS:-}
       # Who administers the site (the /admin page): player ids, comma-separated,
-      # from the GitHub repository variable ADMINS. Empty means nobody.
+      # from the GitLab CI/CD variable ADMINS. Empty means nobody.
       Admin__Admins: ${ADMINS:-}
 
     volumes:

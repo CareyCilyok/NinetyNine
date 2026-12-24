@@ -20,9 +20,9 @@ A web-based scorekeeper for the pool game Ninety-Nine (P&B RPI rules, see [../RE
 | Avatar storage | GridFS (in the same Mongo database) |
 | Image processing | `SkiaSharp` (MIT; replaced ImageSharp — DEF-014) |
 | Testing | xUnit + Testcontainers (real Mongo) + bUnit (Blazor components) |
-| Container registry | GitHub Container Registry (GHCR) |
+| Source, CI and container registry | House GitLab, `git.clusterone.net` |
 | Compute target | Azure Linux VM running Docker Compose |
-| Secrets | GitHub Actions secrets → `.env` on deploy; Key Vault deferred |
+| Secrets | GitLab CI/CD variables → `.env` on deploy; Key Vault deferred |
 | Observability (v1) | Structured stdout logs collected via `docker logs`; App Insights deferred |
 | TLS/domain | <https://winnerbreaks.com>, through a Cloudflare tunnel |
 | Multi-player | Single-player `Game` aggregate v1; `Match` aggregate deferred |
@@ -34,10 +34,9 @@ A web-based scorekeeper for the pool game Ninety-Nine (P&B RPI rules, see [../RE
 
 ```
 NinetyNine/
-├── .github/
-│   └── workflows/
-│       ├── ci.yml                  # build, test, lint on PR + push
-│       └── deploy.yml              # build & push images to GHCR, SSH deploy to VM
+├── .gitlab-ci.yml                  # tests, lint, image, deploy, smoke test
+├── scripts/ci/                     # what the deploy jobs run
+├── .github/workflows/              # GitHub's copies; deploy.yml is switched off (fallback)
 ├── .env.example                    # committed template; .env itself is gitignored
 ├── deploy.sh                       # local one-shot stand-up / teardown utility
 ├── docker-compose.yml              # prod (Azure VM): web app container only, connects to Atlas
@@ -657,7 +656,7 @@ ENTRYPOINT ["dotnet", "NinetyNine.Web.dll"]
 ```yaml
 services:
   web:
-    image: ghcr.io/${GITHUB_REPOSITORY}:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REPO}:${IMAGE_TAG:-latest}   # simplified; see docker-compose.yml
     restart: unless-stopped
     ports:
       - "80:8080"
@@ -793,22 +792,13 @@ IMAGE_TAG=latest
 
 ### 10.1 Target topology
 
-```
-[GitHub]                              [Azure]
-   │                                     │
-   │ push to master                      │
-   ▼                                     │
-[Actions CI]──build──▶[GHCR]             │
-   │                    │                │
-   │ on success         │                │
-   ▼                    │                │
-[Actions Deploy]─SSH──▶ │   [Linux VM]    │
-                        └──▶ docker login │
-                             docker pull  │
-                             compose up -d│
-                                   │      │
-                                   └──▶ [MongoDB Atlas]
-```
+Production is one Azure Linux VM. GitLab is not reachable from the internet, so nothing is pulled from it:
+the deploy job connects out to the VM over SSH and streams the image in.
+
+1. A push to `master` on GitLab starts the pipeline.
+2. Tests and lint pass, then the image is built and pushed to the GitLab registry.
+3. The deploy job sends that image, by digest, and the settings to the VM, and runs `docker compose up -d`.
+4. The VM's app talks to MongoDB Atlas. Visitors arrive through the Cloudflare tunnel.
 
 ### 10.2 VM prerequisites (documented in `docs/deployment.md`)
 
@@ -818,35 +808,25 @@ IMAGE_TAG=latest
 - Inbound firewall: 22 (SSH), 80 (HTTP)
 - `/opt/ninetynine/` directory with `docker-compose.yml` + `.env` (managed by deploy workflow)
 
-### 10.3 Secrets (GitHub Actions → repo settings → secrets)
+### 10.3 Secrets
 
-| Secret | Purpose |
-|---|---|
-| `AZURE_VM_HOST` | VM hostname or IP |
-| `AZURE_VM_USER` | SSH user |
-| `AZURE_VM_SSH_KEY` | Private key for SSH deploy |
-| `MONGO_CONNECTION_STRING` | Atlas connection string |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
-| `GHCR_TOKEN` | PAT or auto `GITHUB_TOKEN` for GHCR push |
+GitLab CI/CD variables, listed at the top of [.gitlab-ci.yml](../.gitlab-ci.yml) and described in
+[deployment.md, Part 5](deployment.md#part-5-gitlab-cicd-variables).
 
-## 11. CI/CD (`.github/workflows/`)
+## 11. CI/CD (`.gitlab-ci.yml`)
 
-### 11.1 `ci.yml` — PR / push validation
+### 11.1 Merge requests and branches
 
-- Trigger: `push` and `pull_request` to any branch
-- Jobs:
-  1. `build-test`: checkout, setup .NET 8, restore, build, test (xUnit + testcontainers)
-  2. `lint`: `dotnet format --verify-no-changes`
-  3. `docker-build`: verify `Dockerfile` builds (no push)
+- `build-test`: restore, Release build with warnings as errors, all tests (xUnit + Testcontainers)
+- `lint`: `dotnet format --verify-no-changes`
+- `docker-build`: the `Dockerfile` builds (no push)
 
-### 11.2 `deploy.yml` — push to master deploys
+### 11.2 `master`
 
-- Trigger: `push` to `master`
-- Jobs:
-  1. `build-and-push`: build image, tag `ghcr.io/{owner}/{repo}:${{ github.sha }}` and `:latest`, push
-  2. `deploy`: SSH to VM, `docker login ghcr.io`, `IMAGE_TAG=${{ github.sha }} docker compose pull && docker compose up -d --remove-orphans`, health check
-  3. `smoke-test`: curl `${PUBLIC_URL}/healthz` and assert 200
+- `build-test` and `lint`, then `publish-image`: build, push to the GitLab registry, record the digest
+- `deploy`: stream that digest to the VM over SSH, write `.env`, `docker compose up -d`
+- `smoke-test`: `/healthz` answers and `/version` is the deployed commit
+- `mark-feedback-fixed`: act on `Feedback: #N` trailers
 
 ## 12. Testing Strategy
 

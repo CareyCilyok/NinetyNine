@@ -1,6 +1,6 @@
 # NinetyNine — Production Deployment Runbook
 
-This document is the authoritative runbook for standing up the NinetyNine production environment from scratch. It covers Azure VM provisioning, Docker runtime setup, MongoDB Atlas configuration, Google OAuth credentials, and the GitHub Actions deployment pipeline.
+This document is the authoritative runbook for standing up the NinetyNine production environment from scratch. It covers Azure VM provisioning, Docker runtime setup, MongoDB Atlas configuration, Google OAuth credentials, and the GitLab deployment pipeline.
 
 For the overall system blueprint, see [architecture.md](./architecture.md). Section 10 of that document describes the deployment topology; Section 11 describes the CI/CD pipeline.
 
@@ -35,10 +35,11 @@ Auth flow (separate):
 Browser ──► Google OAuth ──► /signin-google ──► cookie issued
 
 CI/CD:
-GitHub push to master
-  → Actions: build image → push to GHCR
-  → Actions: SSH into VM → docker pull → docker compose up -d
-  → Actions: smoke test /healthz
+GitLab push to master
+  → tests, lint
+  → build image → GitLab registry
+  → stream the image to the VM over SSH → docker compose up -d
+  → smoke test /healthz and /version
 ```
 
 ### Trust Boundaries
@@ -48,8 +49,8 @@ GitHub push to master
 | Browser → VM | HTTP (TLS deferred) | Session cookie (`NinetyNine.Auth`) |
 | VM → MongoDB Atlas | TLS (embedded in connection string) | Username + password in connection string |
 | Browser → Google OAuth | HTTPS | Handled by Google |
-| GitHub Actions → VM | SSH | Private key (`AZURE_VM_SSH_KEY` secret) |
-| Actions runner → GHCR | HTTPS | `GHCR_TOKEN` secret |
+| GitLab deploy runner → VM | SSH | Private key (`AZURE_VM_SSH_KEY_B64`); the VM's host key is pinned |
+| GitLab runners → GitLab registry | HTTPS | The job's own short-lived token |
 
 ---
 
@@ -72,15 +73,15 @@ The Bicep template provisions everything in a single resource group:
 | Virtual network | `Microsoft.Network/virtualNetworks` | 10.0.0.0/16 with subnet 10.0.1.0/24 |
 | Network security group | `Microsoft.Network/networkSecurityGroups` | SSH from operator IP only; HTTP :80 from Internet |
 
-Cloud-init (`infra/cloud-init.yaml`) runs on first boot and installs Docker Engine + Compose v2 from the official Docker apt repo, adds `azureuser` to the `docker` group, creates `/opt/ninetynine`, and enables `fail2ban` + `unattended-upgrades` (security-only). After it finishes, the VM is ready for the `deploy.yml` workflow to SSH in.
+Cloud-init (`infra/cloud-init.yaml`) runs on first boot and installs Docker Engine + Compose v2 from the official Docker apt repo, adds `azureuser` to the `docker` group, creates `/opt/ninetynine`, and enables `fail2ban` + `unattended-upgrades` (security-only). After it finishes, the VM is ready for the deploy job to SSH in.
 
 ### Prerequisites for the automated path
 
 1. Azure free or PAYG account, signed in via `az login`. Verify with `az account show`.
-2. GitHub CLI installed and authenticated (`gh auth status`).
+2. Maintainer access to the project on `git.clusterone.net`.
 3. Deploy SSH keypair generated at `~/.ssh/ninetynine_deploy` (see `ssh-keygen` command in [Prerequisites](#prerequisites) below).
 4. MongoDB Atlas M0 cluster created (still manual — see [Part 3](#part-3-mongodb-atlas-setup)). Copy the connection string with `/NinetyNine` in the path.
-5. ~~Google OAuth client created~~ **Deferred — skip for the initial deploy.** Google OAuth is not yet wired into the app code. See [Part 4](#part-4-google-oauth-setup) for the rationale and the tracked deferred work in the v2 roadmap backlog. `bootstrap-secrets.sh` writes documented placeholder values for the two `GOOGLE_*` secrets so the deploy pipeline still renders a valid `.env`.
+5. ~~Google OAuth client created~~ **Deferred — skip for the initial deploy.** Google OAuth is not yet wired into the app code. See [Part 4](#part-4-google-oauth-setup) for the rationale and the tracked deferred work in the v2 roadmap backlog. The two `GOOGLE_*` variables hold a placeholder, because the deploy refuses to run without them.
 
 ### Three commands to deploy
 
@@ -94,15 +95,11 @@ Cloud-init (`infra/cloud-init.yaml`) runs on first boot and installs Docker Engi
 # 2. Update Atlas Network Access: add VM_PUBLIC_IP to the allowlist.
 # 3. (Deferred — Google OAuth not yet wired in app; skip for initial deploy.)
 
-# 4. Populate GitHub Actions secrets (auto-detects VM IP from latest deployment).
-./scripts/bootstrap-secrets.sh
-# → prompts for MONGO_CONNECTION_STRING only; writes Google placeholders
+# 4. Set the GitLab CI/CD variables: see Part 5.
 
-# 5. Trigger the deploy workflow.
-git push origin master           # if there are unpushed commits
-# or
-gh workflow run deploy.yml       # manual dispatch
-gh run watch                     # follow live
+# 5. Deploy: push to master on GitLab, or run a new pipeline there on master
+#    (Build → Pipelines → New pipeline).
+git push origin master
 
 # 6. Verify health.
 curl -fsS http://VM_PUBLIC_IP/healthz
@@ -131,7 +128,7 @@ The Bicep template is idempotent. Re-running `provision-azure.sh` against an exi
 ./scripts/teardown-azure.sh
 # Lists everything in the RG, requires you to type the RG name to confirm,
 # then deletes the entire group asynchronously. External services (Atlas,
-# Google OAuth, GHCR images) are untouched.
+# Google OAuth, GitLab and its images) are untouched.
 ```
 
 ### Troubleshooting the automated path
@@ -141,8 +138,8 @@ The Bicep template is idempotent. Re-running `provision-azure.sh` against an exi
 | `provision-azure.sh` fails with `SkuNotAvailable` | B2s not available in your subscription's region/zone | Pass `--location <other-region>` (try `westus2`, `centralus`, `northeurope`) |
 | `provision-azure.sh` fails with `OperationNotAllowed: vCPU quota exceeded` | New subscriptions have low default CPU quotas in some regions | Request a quota increase via the portal: Subscriptions → Usage + quotas → Compute (typically approved within minutes for B-series) |
 | `provision-azure.sh` succeeds but SSH fails with "connection refused" | Cloud-init is still running on the VM | Wait 3-5 minutes; check `sudo cloud-init status --long` after SSH connects |
-| `deploy.yml` step "Trust VM host key" fails with `ssh-keyscan` error | NSG SSH rule blocks GitHub Actions runner IPs | Open SSH temporarily to `0.0.0.0/0` for the deploy, or use the host-key-known-good pattern documented in `.github/workflows/deploy.yml` comments |
-| `bootstrap-secrets.sh` can't auto-detect VM IP | Wrong `--resource-group` (you used a non-default region) | Pass `--resource-group rg-ninetynine-prod-<your-region>` or `--vm-ip <ip>` |
+| `deploy` job fails with "Host key verification failed" | The VM was rebuilt, so its host key changed | Check the new key on the VM itself, then update `AZURE_VM_HOST_KEY` in GitLab |
+| `deploy` job cannot connect | The NSG has no SSH rule for the runner, whose address changes (it goes out through a VPN) | Keep the `allow-ssh-internet` rule in `infra/main.bicep` |
 | Bicep deployment fails with `InvalidParameter` on `sshPublicKey` | Public key isn't a valid OpenSSH format | Confirm the key starts with `ssh-ed25519` or `ssh-rsa`. Do NOT pass the private key. |
 | `cloud-init status` shows `error` after VM provisions | Docker apt repo unreachable, or apt lock contention with unattended-upgrades during first-boot | SSH in, `sudo cat /var/log/cloud-init-output.log` for the failing step. Often re-runnable: `sudo cloud-init clean --logs && sudo cloud-init init && sudo cloud-init modules --mode=final` |
 
@@ -165,7 +162,7 @@ Before starting, confirm you have:
 - An Azure subscription with permission to create resource groups and virtual machines (Contributor role or equivalent)
 - A MongoDB Atlas account (free at [cloud.mongodb.com](https://cloud.mongodb.com))
 - A Google Cloud project with the OAuth 2.0 API enabled
-- A GitHub repository with Actions enabled and the ability to create repository secrets
+- The project on `git.clusterone.net`, with permission to set CI/CD variables
 - An SSH keypair generated locally (see below if you need to create one)
 
 **Generate an SSH keypair** (skip if you already have one):
@@ -174,7 +171,7 @@ Before starting, confirm you have:
 ssh-keygen -t ed25519 -C "ninetynine-deploy" -f ~/.ssh/ninetynine_deploy
 ```
 
-This produces `~/.ssh/ninetynine_deploy` (private key) and `~/.ssh/ninetynine_deploy.pub` (public key). You will use the public key when creating the VM and the private key as a GitHub Actions secret.
+This produces `~/.ssh/ninetynine_deploy` (private key) and `~/.ssh/ninetynine_deploy.pub` (public key). You will use the public key when creating the VM and the private key as a GitLab CI/CD variable (Part 5).
 
 ---
 
@@ -241,7 +238,7 @@ If you switch from a dynamic to a static IP, or if Azure reassigns the IP for an
    mongodb+srv://ninetynine-app:<password>@ninetynine-prod.xxxxx.mongodb.net/NinetyNine?retryWrites=true&w=majority
    ```
 
-This is the value you will store as the `MONGO_CONNECTION_STRING` GitHub Actions secret.
+This is the value you will store as the `MONGO_CONNECTION_STRING` GitLab CI/CD variable.
 
 ### Atlas free tier limits
 
@@ -261,7 +258,7 @@ When you outgrow the free tier, upgrade to M2 ($9/mo) or M5 ($25/mo) in the Atla
 >
 > The work to wire up Google OAuth is tracked in [`docs/plans/v2-roadmap.md`](./plans/v2-roadmap.md) → **Deferred / unscheduled backlog** → **TD-1: Google OAuth integration**, which captures the package add, `Program.cs` changes, endpoint wiring, UI, and tests required.
 >
-> `scripts/bootstrap-secrets.sh` writes the literal placeholder string `deferred-see-v2-roadmap-backlog` for both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` so that `deploy.yml`'s `.env` rendering stays valid; the app reads neither value.
+> GitLab holds the literal placeholder string `deferred-see-v2-roadmap-backlog` for both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` because the deploy refuses to run without them; the app reads neither value.
 >
 > The walkthrough below remains accurate and is preserved for the eventual integration. **Skip this entire Part 4 for the initial deploy** and proceed to Part 5.
 
@@ -315,83 +312,54 @@ For a personal project or small group, **Testing** mode is fine indefinitely. Us
 
 ---
 
-## Part 5: Configure GitHub Secrets
+## Part 5: GitLab CI/CD variables
 
-All secrets are stored under **Settings → Secrets and variables → Actions** in your GitHub repository. Click **New repository secret** for each one.
+They are under **Settings → CI/CD → Variables** of the project. Every one is **Protected** and limited to the
+`production` environment, so only jobs on `master` can read it, with variable expansion off. The header of
+[.gitlab-ci.yml](../.gitlab-ci.yml) lists them all.
 
-| Secret name | How to obtain | Notes |
-|---|---|---|
-| `AZURE_VM_HOST` | The VM's public IP from Part 1 | Used in SSH commands and smoke test curl |
-| `AZURE_VM_USER` | `azureuser` (or whatever you set with `--admin-username`) | The user the deploy workflow SSHes as |
-| `AZURE_VM_SSH_KEY` | Contents of `~/.ssh/ninetynine_deploy` (the **private** key) | Paste the entire key including `-----BEGIN...` and `-----END...` lines |
-| `MONGO_CONNECTION_STRING` | The Atlas connection string from Part 3 | Must have the database name in the path and the password substituted |
-| `GOOGLE_CLIENT_ID` | From Google Cloud Console credentials (Part 4) | Ends in `.apps.googleusercontent.com` |
-| `GOOGLE_CLIENT_SECRET` | From Google Cloud Console credentials (Part 4) | Generated at credential creation time |
-| `GHCR_TOKEN` | GitHub Personal Access Token with `write:packages` scope, or use `GITHUB_TOKEN` | If using `GITHUB_TOKEN`, the workflow already has access and this secret may not be needed — check your workflow configuration |
+| Variable | What it is |
+|---|---|
+| `AZURE_VM_HOST`, `AZURE_VM_USER` | The VM's public IP, and `azureuser` |
+| `AZURE_VM_SSH_KEY_B64` | `base64 -w0 ~/.ssh/ninetynine_deploy`. Encoded because GitLab can only mask a single line |
+| `AZURE_VM_HOST_KEY` | The VM's `known_hosts` line, ed25519. The deploy refuses any other host key |
+| `MONGO_CONNECTION_STRING` | From Part 3, with the database name in the path and the password filled in |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Placeholders until Google sign-in is built (Part 4) |
+| `CLOUDFLARE_TUNNEL_TOKEN` | See [https-setup.md](https-setup.md) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `EMAIL_FROM` | See "Email" below. `SMTP_PORT` is only needed if it is not 587 |
+| `PUBLIC_URL` | `https://winnerbreaks.com` |
+| `FEEDBACK_TRIAGERS`, `ADMINS` | Player ids, comma-separated |
+| `AUTH_REQUIRE_EMAIL_VERIFICATION` | `true` to need a verified email to sign in |
 
-### How to create a GHCR personal access token
+The secret ones are also **Masked**. A changed variable takes effect at the next deploy: run a new pipeline
+on `master`.
 
-If your workflow uses a PAT rather than `GITHUB_TOKEN`:
-
-1. Go to GitHub → **Settings** → **Developer settings** → **Personal access tokens** → **Tokens (classic)**
-2. **Generate new token** → give it a name (`ninetynine-ghcr-push`)
-3. Expiration: set a reasonable expiry (90 days) and add a calendar reminder to rotate it
-4. Scopes: check `write:packages` (this also enables `read:packages`)
-5. Generate and copy the token — store it as `GHCR_TOKEN`
-
-### Secret rotation best practice
-
-- Rotate the SSH key and GHCR token on a schedule (every 90 days is reasonable)
-- If the VM is reprovisioned, generate a new keypair and update `AZURE_VM_SSH_KEY` and the VM's `authorized_keys`
-- If the Atlas password changes, update `MONGO_CONNECTION_STRING` immediately — the running container will fail to connect until the secret is updated and the workflow re-runs
+If the Atlas password changes, update `MONGO_CONNECTION_STRING` at once and deploy. If the VM is rebuilt,
+update `AZURE_VM_HOST` and `AZURE_VM_HOST_KEY`, and the key pair if you made a new one.
 
 ---
 
-## Part 6: First Deployment
+## Part 6: Deploying
 
-Once all secrets are configured, trigger the first deployment by pushing to the `master` branch (or if `master` already has commits, the secrets were the missing piece — re-run the latest failed `deploy.yml` workflow run from the Actions tab).
+Push to `master` on GitLab. The pipeline runs `build-test` and `lint`, then:
 
-### What each job does
-
-The `deploy.yml` workflow (see [architecture.md §11.2](./architecture.md)) runs three jobs:
-
-**Job 1: `build-and-push`**
-
-- Checks out the repository
-- Builds the Docker image using the multi-stage `Dockerfile`
-- Tags it as both `ghcr.io/{owner}/{repo}:${{ github.sha }}` and `:latest`
-- Pushes both tags to GHCR
-
-**Job 2: `deploy`**
-
-- SSHes into the VM using `AZURE_VM_HOST`, `AZURE_VM_USER`, and `AZURE_VM_SSH_KEY`
-- Writes `docker-compose.yml` and the `.env` file to `/opt/ninetynine/` using the stored secrets
-- Runs `docker login ghcr.io`
-- Runs `IMAGE_TAG=${{ github.sha }} docker compose pull`
-- Runs `docker compose up -d --remove-orphans`
-- The `--remove-orphans` flag removes any containers from previous compose configs that are no longer defined
-
-**Job 3: `smoke-test`**
-
-- Waits for the container to be ready (small sleep or retry loop in the workflow)
-- Runs `curl -f ${PUBLIC_URL}/healthz`, which also proves the certificate
-- Asserts HTTP 200; fails the workflow if the application did not come up
-
-### Where to find deployment logs
-
-- Go to your repository on GitHub → **Actions** tab
-- Click the workflow run for the relevant commit
-- Expand any job to see step-by-step logs
-
-### Expected duration
-
-| Job | Typical duration |
+| Job | What it does |
 |---|---|
-| `build-and-push` | 3–5 minutes (Docker layer caching on runners reduces subsequent builds) |
-| `deploy` | 1–2 minutes (pull + compose up) |
-| `smoke-test` | Under 30 seconds |
+| `publish-image` | Builds the image, stamps it with the commit, pushes it to the GitLab registry and records its digest |
+| `deploy` | Streams exactly that image to the VM over SSH, writes `docker-compose.yml`, `Caddyfile` and `.env`, and runs `docker compose up -d`. The previous compose file and `.env` stay beside them as `*.previous` |
+| `smoke-test` | `/healthz` must answer and `/version` must report the commit just deployed |
+| `mark-feedback-fixed` | Reads `Feedback: #N` from every commit since the one that was live, and marks those items fixed |
 
-Total end-to-end: roughly 5–8 minutes from push to verified deployment.
+Deploys queue, and one that has started is never cancelled. Logs are under **Build → Pipelines**, and the
+history under **Operate → Environments → production**. If `publish-image` fails on a network timeout, retry the
+job; the site has not been touched at that point.
+
+### If the GitLab server is down
+
+The site does not depend on it. To deploy without it, use GitHub's old workflow: push the commit to GitHub,
+`gh workflow enable deploy.yml`, `gh workflow run deploy.yml`, and `gh workflow disable deploy.yml` when it
+is done. Its secrets are still on GitHub's `production` environment, but nobody updates them there, so check
+that none has changed since 2026-12-24.
 
 ---
 
@@ -533,34 +501,17 @@ can add its own DNS records through Cloudflare.
 3. In Cloudflare, DNS, add a TXT record named `_dmarc` with the content `v=DMARC1; p=none;`. Without it the
    `*` record answers for that name.
 4. In Resend, API Keys, create one with sending access only, for this domain. It is shown once.
-5. Store the key as a secret. The command asks for it, so it never lands in the shell's history:
-
-   ```bash
-   gh secret set SMTP_PASSWORD --env production
-   ```
-
-6. The other settings are not secret, but the workflow reads them from the same place:
-
-   ```bash
-   gh secret set SMTP_HOST --env production --body smtp.resend.com
-   ```
-
-   ```bash
-   gh secret set SMTP_USERNAME --env production --body resend
-   ```
-
-   ```bash
-   gh secret set EMAIL_FROM --env production --body noreply@winnerbreaks.com
-   ```
-
-7. Deploy (push, or run the Deploy workflow). The deploy writes the values to the VM's `.env`.
+5. In GitLab, Settings → CI/CD → Variables, store the key as `SMTP_PASSWORD`: masked, protected, expansion
+   off, environment `production`.
+6. Add the others the same way, unmasked: `SMTP_HOST` = `smtp.resend.com`, `SMTP_USERNAME` = `resend`,
+   `EMAIL_FROM` = `noreply@winnerbreaks.com`.
+7. Run a new pipeline on `master`. The deploy writes the values to the VM's `.env`.
 8. Check: sign in, Menu, Email, "Send me a verification link".
 
-If nothing arrives, check that the key was not stored empty: a paste that misses the hidden prompt stores a blank
-secret without complaint. The Deploy run's "Render .env file" step shows `SMTP_PASSWORD: ***` when there is a value
-and nothing after the colon when there is not.
+If nothing arrives, check in GitLab that `SMTP_PASSWORD` is not empty: the deploy leaves an empty one out
+without failing.
 
-The repository variable `PUBLIC_URL` is the address every link in an email uses. The address in the request is
+The GitLab variable `PUBLIC_URL` is the address every link in an email uses. The address in the request is
 never used while it is set, so a forged one cannot put a real reset link on somebody else's site.
 
 **What stops abuse**
@@ -588,24 +539,23 @@ An administrator sees every account at `/admin`: display name, when it joined, t
 whether its email is verified, with a button that sends an unverified player a new link. It shows no
 address and no password. Anybody else gets "page not found".
 
-Administrators are player ids in the repository variable `ADMINS`, comma-separated. No page grants it.
+Administrators are player ids in the GitLab variable `ADMINS`, comma-separated. No page grants it.
 
 ```bash
 docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-whoami <name>   # prints the id
-gh variable set ADMINS --body "<id>"                                               # then deploy
 ```
+
+Add it to `ADMINS` in GitLab (Settings → CI/CD → Variables), then run a new pipeline on `master`.
 
 ### Requiring a verified email to sign in
 
-Off unless the repository variable `AUTH_REQUIRE_EMAIL_VERIFICATION` is `true`. **Look before turning it
+Off unless the GitLab variable `AUTH_REQUIRE_EMAIL_VERIFICATION` is `true`. **Look before turning it
 on:** `--inventory` ends its accounts with "IF EMAIL VERIFICATION WERE REQUIRED TO SIGN IN", naming who
 would be locked out, and `/admin` shows the same. A player who is locked out asks for a link from the
 sign-in page. One whose address cannot receive mail cannot, but is not locked out if the seeder marked it verified:
 they change it themselves at Menu → Email ("Change my address"), which verifies the new one.
 
-```bash
-gh variable set AUTH_REQUIRE_EMAIL_VERIFICATION --body true    # then deploy
-```
+Set it in GitLab (Settings → CI/CD → Variables), then run a new pipeline on `master`.
 
 ### Feedback (`--feedback-*`)
 
@@ -635,8 +585,8 @@ docker exec ninetynine-web-1 dotnet NinetyNine.Web.dll --feedback-list
 The whole procedure, from accepting an item to the player being told, is in
 [feedback-work-orders.md](feedback-work-orders.md).
 
-**Who triages** is the GitHub repository *variable* `FEEDBACK_TRIAGERS` (Settings → Secrets
-and variables → Actions → Variables): one or more player ids, comma-separated. The deploy
+**Who triages** is the GitLab CI/CD variable `FEEDBACK_TRIAGERS` (Settings → CI/CD →
+Variables): one or more player ids, comma-separated. The deploy
 writes it to the VM's `.env` and the app reads it as `Feedback__Triagers`. It is a player id,
 not a secret. With it unset, feedback is stored but nobody is notified and nobody sees the
 queue. Change it and redeploy to change who triages.
@@ -695,30 +645,21 @@ docker compose ps
 docker compose restart web
 ```
 
-**Manual deploy (bypassing GitHub Actions):**
+**Go back to an earlier image without GitLab** (its images are still on the VM until pruned):
 
 ```bash
-# Pull the latest image and restart
-docker compose pull
-docker compose up -d
-
-# Or deploy a specific image tag
-IMAGE_TAG=<sha> docker compose pull
-IMAGE_TAG=<sha> docker compose up -d
+IMAGE_TAG=<full-sha> docker compose up -d
 ```
 
 ### Rollback procedure
 
-Each deployment tags the image with the Git commit SHA. To roll back to a previous version:
+1. Find the full commit of the last good deploy under **Operate → Environments → production**, or in
+   `/opt/ninetynine/deployed-images` on the VM.
+2. In GitLab, **Build → Pipelines → New pipeline** on `master`, with the variable `DEPLOY_SHA` set to it.
 
-1. Find the SHA of the last known good deployment in your GitHub Actions history or Git log
-2. On the VM:
-
-```bash
-IMAGE_TAG=<previous-sha> docker compose up -d
-```
-
-This works as long as the previous image still exists in GHCR. GHCR retains all pushed images until you delete them. Be aware that if significant time has passed and you have pruned old images, the rollback image may no longer be available — in that case, re-run the Actions workflow for that commit to rebuild and push.
+That deploys the image recorded for that commit, with today's settings and compose file, and runs the smoke
+test. It only works for commits GitLab has deployed, so none before 2026-12-24. The next push to `master`
+deploys the newest code again, so revert the bad commit too.
 
 ### Disk usage
 
@@ -750,15 +691,12 @@ Log in to [cloud.mongodb.com](https://cloud.mongodb.com) and navigate to your cl
 
 | Symptom | Likely cause | Resolution |
 |---|---|---|
-| Container starts then immediately exits | Missing or malformed `.env` values | `docker compose logs web` for the error; verify all secrets in GitHub; re-run the workflow |
+| Container starts then immediately exits | Missing or malformed `.env` values | `docker compose logs web` for the error; verify the variables in GitLab; run a new pipeline on `master` |
 | `MongoConnectionException` or timeout in logs | VM IP not on Atlas allowlist, or wrong connection string | Verify Atlas Network Access includes the VM's current public IP; re-check `MONGO_CONNECTION_STRING` secret |
 | HTTP 502 or 503 on first load after deployment | Container is still starting (ASP.NET cold start) | Wait 15–30 seconds and refresh |
 | Google OAuth: "redirect_uri_mismatch" | Redirect URI in Google Console does not match the actual URL | Add `http://<VM_PUBLIC_IP>/signin-google` to the authorized redirect URIs in Google Cloud Console |
 | Google OAuth: "This app isn't verified" warning | OAuth consent screen is in **Testing** mode and the signing account is not on the test user list | Add the account to the test user list in Google Cloud Console → OAuth consent screen |
-| SSH connection refused from Actions | NSG rule restricts SSH to your operator IP, not the GitHub Actions runner IPs | Either add GitHub's IP ranges to the NSG, or temporarily open SSH to `0.0.0.0/0` during the deploy then lock it back down — or configure the workflow to use a jump host or Azure Bastion |
-| Old image runs after deploy | `docker compose up -d` without `pull` uses cached image | Ensure the workflow runs `docker compose pull` before `up -d` |
-
-**Note on SSH NSG rules and GitHub Actions**: GitHub Actions runners use a published set of IP ranges ([https://api.github.com/meta](https://api.github.com/meta), `actions` key). An alternative pattern is to open port 22 only for the duration of the deploy step using the `az network nsg rule update` command in the workflow, then lock it back down — though this adds complexity. For simplicity in v1, restricting SSH to your operator IP is fine; deploy-time SSH issues can be debugged by temporarily adding your current IP.
+| `smoke-test` says the site runs another commit | The new container did not start | `docker compose ps` and `docker compose logs web` on the VM |
 
 ---
 
@@ -772,10 +710,10 @@ The site is <https://winnerbreaks.com>. Cloudflare holds the certificate. The `c
 connects out to Cloudflare and visitors arrive through it, so no port needs opening in Azure. Setup steps:
 [https-setup.md](https-setup.md).
 
-- `cloudflared` runs only when the `production` environment has the secret `CLOUDFLARE_TUNNEL_TOKEN`.
+- `cloudflared` runs only when `.env` has the `CLOUDFLARE_TUNNEL_TOKEN` that the deploy writes.
 - Routes are set in Cloudflare: the main name goes to `http://web:8080`, `www` to `http://caddy:80`, which
   redirects to the main name.
-- The repository variable `PUBLIC_URL` is the whole address. The smoke test and emails use it; unset, the
+- The GitLab variable `PUBLIC_URL` is the whole address. The smoke test and emails use it; unset, the
   smoke test uses the server's IP address.
 - `caddy` answers on port 80 and sends the bare address to the name (`Caddyfile`, which also says how to
   serve the site there again if Cloudflare is ever down).
@@ -828,21 +766,15 @@ The application already implements ASP.NET rate limiting middleware on `/login` 
                               │
                               ▼
   ┌──────────────────────────────────────────────────────────────────┐
-  │  GitHub                                                          │
+  │  GitLab (git.clusterone.net)                                     │
   │                                                                  │
-  │  ┌─────────────────────┐        ┌─────────────────────────────┐  │
-  │  │  Actions: ci.yml    │        │  GitHub Container Registry  │  │
-  │  │  (PR validation)    │        │  ghcr.io/{owner}/{repo}     │  │
-  │  └─────────────────────┘        │  :latest  :abc123def  ...   │  │
-  │                                 └────────────┬────────────────┘  │
-  │  ┌─────────────────────────────────┐         │                   │
-  │  │  Actions: deploy.yml            │         │                   │
-  │  │  1. build + push image → GHCR   ├─────────┘                   │
-  │  │  2. SSH → VM: pull + compose up │                             │
-  │  │  3. smoke test /healthz         │                             │
-  │  └────────────────┬────────────────┘                             │
-  └───────────────────┼──────────────────────────────────────────────┘
-                      │ SSH (port 22, AZURE_VM_SSH_KEY)
+  │  .gitlab-ci.yml                                                  │
+  │    1. build-test, lint                                           │
+  │    2. publish-image → GitLab registry                            │
+  │    3. deploy: stream the image over SSH, compose up              │
+  │    4. smoke-test /healthz and /version, mark-feedback-fixed      │
+  └───────────────────┬──────────────────────────────────────────────┘
+                      │ SSH (port 22, AZURE_VM_SSH_KEY_B64)
                       ▼
   ┌──────────────────────────────────────────────────────────────────┐
   │  Azure — rg-ninetynine-prod-eastus                               │
@@ -890,9 +822,7 @@ Prices are approximate as of April 2026. Azure pricing varies by region and chan
 | Azure Standard Static Public IP | Standard SKU | ~$4/mo |
 | Azure Standard SSD OS disk (30 GB) | Included with VM | $0 (included) |
 | MongoDB Atlas cluster | M0 free tier | $0/mo |
-| GitHub Container Registry | Free for public repos; 500 MB free for private | $0/mo (within limits) |
-| GitHub Actions minutes | 2,000 min/mo free on free plan; unlimited on paid plans | $0/mo (within limits) |
-| Google Cloud OAuth | No charge for standard OAuth usage | $0/mo |
+| GitLab, its registry and runners | Self-hosted | $0/mo |
 
 **Total: approximately $34/mo** for a fully functioning development/personal deployment.
 
@@ -931,7 +861,7 @@ Choose a region near your expected users. The VM and MongoDB Atlas cluster shoul
 
 #### Public IP: static vs. dynamic
 
-Azure assigns a dynamic public IP by default. This is acceptable for initial deployment, but the IP will change if you deallocate (stop) the VM. A static IP costs a small additional amount (~$3–4/mo) but avoids having to update your GitHub secrets and MongoDB Atlas allowlist after a VM restart.
+Azure assigns a dynamic public IP by default. This is acceptable for initial deployment, but the IP will change if you deallocate (stop) the VM. A static IP costs a small additional amount (~$3–4/mo) but avoids having to update the GitLab variables and MongoDB Atlas allowlist after a VM restart.
 
 **Recommendation**: allocate a static IP from the start (`--public-ip-sku Standard` with `--public-ip-address-allocation Static`). The cost is minor relative to debugging a broken deployment after an accidental deallocation.
 
@@ -1032,7 +962,7 @@ az network public-ip show \
   --output tsv
 ```
 
-Save this IP. You will need it for MongoDB Atlas allowlisting and GitHub secrets.
+Save this IP. You will need it for MongoDB Atlas allowlisting and `AZURE_VM_HOST` in GitLab.
 
 #### Alternative: Azure Portal walkthrough
 
@@ -1130,7 +1060,7 @@ sudo mkdir -p /opt/ninetynine
 sudo chown azureuser:azureuser /opt/ninetynine
 ```
 
-The GitHub Actions deploy workflow writes `docker-compose.yml` and `.env` into this directory on each deployment.
+The deploy job writes `docker-compose.yml`, `Caddyfile` and `.env` into this directory on each deployment.
 
 #### Log rotation
 

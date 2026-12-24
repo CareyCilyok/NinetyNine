@@ -1,5 +1,9 @@
 # Deploy workflow for NinetyNine
 #
+# SWITCHED OFF since 2026-12-24 (disabled in the Actions tab). Production is deployed by .gitlab-ci.yml on
+# git.clusterone.net. Kept as a fallback for when that server is down. Both write to the same server, so
+# never have the two on together. See docs/deployment.md, "If the GitLab server is down".
+#
 # On every push to master: runs the full test suite, and only if it passes
 # builds and pushes the production image to GHCR, then SSH-deploys to the Azure
 # Linux VM using docker compose. A smoke test gates success: /healthz must
