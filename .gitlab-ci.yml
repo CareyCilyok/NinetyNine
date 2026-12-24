@@ -17,8 +17,8 @@
 #   ordinary: AZURE_VM_HOST, AZURE_VM_USER, AZURE_VM_HOST_KEY (its known_hosts line), SMTP_HOST, SMTP_PORT,
 #             SMTP_USERNAME, EMAIL_FROM, FEEDBACK_TRIAGERS, ADMINS, AUTH_REQUIRE_EMAIL_VERIFICATION, PUBLIC_URL
 #
-# Rollback: run a new pipeline on master with DEPLOY_SHA set to the full commit to go back to. Its image
-# must still be in the registry. A rollback goes by tag, not digest.
+# Rollback: run a new pipeline on master with DEPLOY_SHA set to the full commit to go back to. It must
+# be one GitLab has deployed before: the server's deployed-images file holds the digests that are trusted.
 #
 # Known limit: publish-image runs on docker-host, whose Docker daemon branch jobs also control. Anyone who can
 # push a branch here could tamper with what master builds. Give push rights accordingly.

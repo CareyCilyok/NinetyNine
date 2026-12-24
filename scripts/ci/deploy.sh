@@ -11,14 +11,16 @@ SHA="${DEPLOY_SHA:-$CI_COMMIT_SHA}"
 is_sha "$SHA" || { echo "DEPLOY_SHA must be a full 40-character commit" >&2; exit 1; }
 git merge-base --is-ancestor "$SHA" "$CI_COMMIT_SHA" || { echo "$SHA is not on master" >&2; exit 1; }
 IMAGE="$CI_REGISTRY_IMAGE:$SHA"
-if [ -n "${DEPLOY_SHA:-}" ]; then
-  SOURCE="$IMAGE" # a rollback: this pipeline built nothing, so there is only the tag to go by
-else
-  [[ "${IMAGE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest from publish-image" >&2; exit 1; }
-  SOURCE="$CI_REGISTRY_IMAGE@$IMAGE_DIGEST"
-fi
 
 ssh_setup
+DIGEST="${IMAGE_DIGEST:-}"
+if [ -n "${DEPLOY_SHA:-}" ]; then
+  # A rollback built nothing, so take the digest recorded when that commit went live. A tag is not enough:
+  # branch jobs can move tags, but cannot write to the server.
+  DIGEST="$(remote 'cat /opt/ninetynine/deployed-images 2>/dev/null || true' | awk -v c="$SHA" '$1 == c { d = $2 } END { print d }')"
+fi
+[[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no trusted digest for $SHA (a rollback needs a commit GitLab has deployed)" >&2; exit 1; }
+SOURCE="$CI_REGISTRY_IMAGE@$DIGEST"
 umask 077
 scripts/ci/render-env.sh "$CI_REGISTRY_IMAGE" "$SHA" > "$SSH_DIR/env"
 
@@ -54,6 +56,8 @@ docker compose up -d --remove-orphans
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 docker image prune -f
 REMOTE
+
+remote 'cat >> /opt/ninetynine/deployed-images' <<< "$SHA $DIGEST"
 
 printf 'DEPLOYED_SHA=%s\nPREVIOUS_SHA=%s\n' "$SHA" "$previous" > deploy.env
 chmod 644 deploy.env
