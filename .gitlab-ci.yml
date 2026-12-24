@@ -122,12 +122,13 @@ publish-image:
     - export DOCKER_CONFIG="$(mktemp -d)"
     - printf '%s' "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
     - docker build --pull --build-arg "SOURCE_REVISION=$CI_COMMIT_SHA" -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" -t "$CI_REGISTRY_IMAGE:latest" .
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:latest"
-    # The deploy takes the image by digest, so a tag moved later cannot change what goes live.
-    - digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" | sed -n "s|^$CI_REGISTRY_IMAGE@||p" | head -1)"
+    # The deploy takes the image by digest, so a tag moved later cannot change what goes live. It comes from
+    # the push itself: `docker image inspect` can report the digest of something other than what was pushed.
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" | tee push.log
+    - digest="$(sed -n 's/^.*digest. \(sha256:[0-9a-f]\{64\}\) size.*$/\1/p' push.log | tail -1)"
     - test -n "$digest"
     - echo "IMAGE_DIGEST=$digest" > image.env
+    - docker push "$CI_REGISTRY_IMAGE:latest"
   artifacts:
     reports:
       dotenv: image.env
