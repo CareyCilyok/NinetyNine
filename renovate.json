@@ -1,0 +1,39 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Weekly dependency updates, run by the `renovate` job in .gitlab-ci.yml on a pipeline schedule. Replaces Dependabot, which cannot merge into GitHub now that it is a mirror of GitLab.",
+  "extends": ["config:recommended"],
+  "timezone": "America/Chicago",
+  "dependencyDashboard": false,
+  "automerge": false,
+  "platformAutomerge": false,
+  "prConcurrentLimit": 3,
+  "branchConcurrentLimit": 3,
+  "prHourlyLimit": 0,
+  "rebaseWhen": "conflicted",
+  "labels": ["dependencies"],
+  "commitMessagePrefix": "Chore(deps):",
+  "commitMessageAction": "update",
+  "packageRules": [
+    {
+      "description": "One merge request a week for everything that is not a new major version. A merge to master deploys, so each one is merged by hand after its pipeline passes.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "minor and patch updates",
+      "groupSlug": "minor-and-patch"
+    },
+    {
+      "description": "A new major version gets its own merge request: it is the one most likely to break something.",
+      "matchUpdateTypes": ["major"],
+      "labels": ["dependencies", "major"]
+    },
+    {
+      "description": "FluentAssertions 8 and later are under the Xceed licence, paid for commercial use. 7.x is the last Apache-2.0 line.",
+      "matchPackageNames": ["FluentAssertions"],
+      "allowedVersions": "<8.0.0"
+    },
+    {
+      "description": "GitHub is a mirror and its workflows are switched off, so their actions are not kept up.",
+      "matchManagers": ["github-actions"],
+      "enabled": false
+    }
+  ]
+}

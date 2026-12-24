@@ -21,6 +21,11 @@
 # Rollback: run a new pipeline on master with DEPLOY_SHA set to the full commit to go back to. It must
 # be one GitLab has deployed before: the server's deployed-images file holds the digests that are trusted.
 #
+# Dependency updates: the `renovate` job, on a weekly pipeline schedule with RENOVATE=true. It runs nothing else,
+# above all no deploy: every other job leaves a schedule pipeline alone. It opens merge requests on GitLab
+# (renovate.json) and never merges one. It needs RENOVATE_TOKEN, a project access token with the api and
+# write_repository scopes, as a masked CI/CD variable.
+#
 # Known limit: publish-image runs on docker-host, whose Docker daemon branch jobs also control. Anyone who can
 # push a branch here could tamper with what master builds. Give push rights accordingly.
 
@@ -47,10 +52,16 @@ variables:
   if: $DEPLOY_SHA
   when: never
 
+# A schedule pipeline only ever runs Renovate. Every job but `renovate` starts with this rule.
+.not-scheduled: &not-scheduled
+  if: $CI_PIPELINE_SOURCE == "schedule"
+  when: never
+
 .dotnet:
   image: mcr.microsoft.com/dotnet/sdk:10.0.302
   interruptible: true
   rules:
+    - *not-scheduled
     - *not-rollback
     - when: on_success
   cache:
@@ -104,6 +115,7 @@ docker-build:
   stage: test
   interruptible: true
   rules:
+    - *not-scheduled
     - *not-rollback
     - if: $CI_COMMIT_BRANCH != "master"
   script:
@@ -118,6 +130,7 @@ publish-image:
   stage: image
   retry: 1 # pulling the base images over the internet times out now and then
   rules:
+    - *not-scheduled
     - *not-rollback
     - if: $CI_COMMIT_BRANCH == "master"
   script:
@@ -156,6 +169,7 @@ deploy:
     name: production
     url: https://winnerbreaks.com
   rules:
+    - *not-scheduled
     - if: $CI_COMMIT_BRANCH == "master" && $CI_COMMIT_REF_PROTECTED == "true"
   script:
     - bash scripts/ci/deploy.sh
@@ -169,6 +183,7 @@ smoke-test:
   timeout: 5m
   needs: [deploy]
   rules:
+    - *not-scheduled
     - if: $CI_COMMIT_BRANCH == "master" && $CI_COMMIT_REF_PROTECTED == "true"
   script:
     - bash scripts/ci/smoke-test.sh "https://winnerbreaks.com" "$DEPLOYED_SHA"
@@ -188,6 +203,29 @@ mark-feedback-fixed:
   variables:
     GIT_DEPTH: "0"
   rules:
+    - *not-scheduled
     - if: $CI_COMMIT_BRANCH == "master" && $CI_COMMIT_REF_PROTECTED == "true"
   script:
     - bash scripts/ci/mark-feedback-fixed.sh "$PREVIOUS_SHA" "$DEPLOYED_SHA"
+
+# Weekly dependency updates (renovate.json). Only on a schedule with RENOVATE=true, never on a push.
+# No runner tag: it needs no Docker socket and must never run on `deploy`, which holds production secrets.
+renovate:
+  image: ghcr.io/renovatebot/renovate:45.24.1
+  stage: test
+  timeout: 30m
+  resource_group: renovate
+  interruptible: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $RENOVATE == "true" && $RENOVATE_TOKEN
+  variables:
+    RENOVATE_PLATFORM: gitlab
+    RENOVATE_ENDPOINT: $CI_API_V4_URL
+    RENOVATE_REPOSITORIES: $CI_PROJECT_PATH
+    RENOVATE_ONBOARDING: "false"
+    RENOVATE_REQUIRE_CONFIG: required
+    RENOVATE_GIT_AUTHOR: "Renovate Bot <renovate@git.clusterone.net>"
+    LOG_LEVEL: info
+  cache: []
+  script:
+    - renovate

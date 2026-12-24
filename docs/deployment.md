@@ -354,6 +354,33 @@ Deploys queue, and one that has started is never cancelled. Logs are under **Bui
 history under **Operate → Environments → production**. If `publish-image` fails on a network timeout, retry the
 job; the site has not been touched at that point.
 
+### Dependency updates (Renovate)
+
+Renovate replaces Dependabot, which cannot merge into GitHub now that it is a mirror. The `renovate` job in
+`.gitlab-ci.yml` runs only in a pipeline started by a schedule with `RENOVATE=true`, and every other job stays
+out of a schedule pipeline, so it can never test, build or deploy. It reads `renovate.json`.
+
+- **Once a week** it opens or updates one merge request for every minor and patch update together, and one
+  merge request for each new major version. Three open at most. It rebases a branch only when it conflicts, so
+  a push to master does not set off a pipeline on every Renovate branch.
+- **Nothing is merged by itself.** Each merge request runs `build-test`, `lint` and `docker-build`. Merge it
+  by hand once that passes: the merge is a production deploy.
+- **FluentAssertions stays below 8**, which moved to a paid licence. GitHub Actions are not updated: GitHub's
+  workflows are switched off.
+
+Setting it up, once, in GitLab:
+
+1. **Settings → Access tokens → Add new token** on the project: name `renovate`, role **Developer**, scopes
+   **api** and **write_repository**, an expiry date you will notice. Copy it.
+2. **Settings → CI/CD → Variables → Add variable**: key `RENOVATE_TOKEN`, the token as value, **Masked**,
+   **Protected** (the schedule runs on master, which is protected), all environments.
+3. **Build → Pipeline schedules → New schedule**: description `Renovate`, a weekly time such as
+   `0 6 * * 1` in America/Chicago, target branch `master`, variable `RENOVATE` = `true`.
+4. **Play** the schedule once and read the `renovate` job's log.
+
+The job does nothing without `RENOVATE_TOKEN`, so steps 2 and 3 can be done in either order. When the token
+expires, the job fails with an authentication error: make a new one and replace the variable.
+
 ### If the GitLab server is down
 
 The site does not depend on it. To deploy without it, use GitHub's old workflow: push the commit to GitHub,

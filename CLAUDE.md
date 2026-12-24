@@ -694,6 +694,11 @@ smoke test fails unless the site is running the commit it just built. The produc
 `VersionPrefix` in `NinetyNine.Web.csproj`; bump it with each tag. Deploy secrets are
 GitLab CI/CD variables, protected and limited to the `production` environment, so only jobs on `master` get them.
 
+**Dependency updates are Renovate** (`renovate.json`), since 2026-12-24: the `renovate` job runs only on a weekly
+pipeline schedule with `RENOVATE=true`, and every other job skips schedule pipelines (`.not-scheduled`), so a
+schedule can never deploy. A new job must start its rules with `*not-scheduled`. Renovate opens merge requests and
+never merges one, because a merge to master is a deploy. Dependabot is gone: GitHub is a mirror.
+
 - Runbook: [docs/deployment.md](docs/deployment.md)
 - System blueprint: [docs/architecture.md](docs/architecture.md)
 - Local setup: [docs/local-dev.md](docs/local-dev.md)
