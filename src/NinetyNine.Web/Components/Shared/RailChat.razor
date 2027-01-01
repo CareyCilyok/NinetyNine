@@ -11,6 +11,9 @@
     <section class="nn-railchat" aria-label="The Rail">
         @if (ShowTitle) { <h2 class="nn-railchat__title">The Rail</h2> }
 
+        @* The players see who is on it here, where there is room for names on a phone too. *@
+        @if (view.IsPlayer) { <RailCount TableId="view.TableId" Names /> }
+
         @if (view.IsPlayer && view.Guests.Count > 0)
         {
             <div class="nn-railchat__guests">

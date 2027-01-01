@@ -52,12 +52,9 @@ else
                     @if (!over)
                     {
                         <RailCount TableId="SessionId" />
-                        <CameraShare Table="new(SessionId, true)" PlayerId="_viewerId" />
                     }
                 </p>
             </div>
-
-            @if (!over) { <RailPanel Table="new(SessionId, true)" PlayerId="_viewerId" /> }
 
             <button type="button" class="nn-play__flag" data-nn-feedback-open
                     aria-label="Flag a problem with this screen" title="Flag a problem">
@@ -179,6 +176,15 @@ else
                 </details>
             }
         </div>
+
+        @* ── The rail: streaming and The Rail, in a row of their own ───── *@
+        @if (!over)
+        {
+            <div class="nn-play__live">
+                <CameraShare Table="new(SessionId, true)" PlayerId="_viewerId" />
+                <RailPanel Table="new(SessionId, true)" PlayerId="_viewerId" />
+            </div>
+        }
 
         <div class="nn-play__notice" role="status" aria-live="polite">
             @if (_error is not null)

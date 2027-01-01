@@ -1,4 +1,5 @@
 .nn-railpanel__button {
+    margin-left: auto;
     border: 1px solid var(--nn-border, #3a4048);
     border-radius: 0.5rem;
     background: transparent;
@@ -54,4 +55,12 @@
     font-size: 1.5rem;
     line-height: 1;
     cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 699.98px), (max-height: 30rem) {
+    .nn-railpanel__button { min-height: 2.25rem; }
+}
+
+@media (max-height: 30rem) {
+    .nn-railpanel { top: 0.75rem; }
 }

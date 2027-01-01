@@ -1899,7 +1899,19 @@ async function sweatChecks(shooter) {
     const status = () => shooter.eval(`document.querySelector('.nn-camera__status')?.textContent ?? ''`);
     const playing = () => friend.eval(`(() => { const v = document.querySelector('.nn-camera-watch__video');
       return !!v && v.videoWidth > 0 && !v.paused; })()`);
-    // A laptop: phones aren't offered the camera.
+    // A phone first: it stands on a tripod and does both jobs.
+    const fits = () => shooter.eval(`(() => {
+      const r = [...document.querySelectorAll('.nn-play__live button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect());
+      const title = document.querySelector('.nn-play__frame');
+      return r.length >= 3 && r.every(b => b.left >= 0 && b.right <= innerWidth && b.height >= 36)
+        && title.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(title).fontSize); })()`);
+    await shooter.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await sleep(400);
+    check("camera: a phone has the stream, sound and Rail buttons, and the title keeps its line", await fits());
+    await shooter.send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
+    await sleep(400);
+    check("camera: on its side too, without the menu column", await fits()
+          && await shooter.eval(`getComputedStyle(document.querySelector('.nn-sidebar')).display === 'none'`));
     await shooter.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await sleep(400);
     check("camera: the button shows on a laptop",
@@ -1919,6 +1931,12 @@ async function sweatChecks(shooter) {
     check("camera: one tap and they hear the room",
           await friend.waitFor(() => friend.eval(`!document.querySelector('.nn-camera-watch__video').muted
             && document.querySelector('.nn-camera-watch__video').srcObject?.getAudioTracks().length === 1`), 8000));
+    await shooter.eval(`document.querySelector('.nn-camera__hide').click()`);
+    check("camera: the player puts the picture away and the friend still sees it",
+          await shooter.waitFor(() => shooter.eval(`document.querySelector('.nn-camera__preview').hidden`), 5000) && await playing());
+    await shooter.eval(`document.querySelector('[data-nn-camera]').click()`);
+    check("camera: tapping Streaming brings it back, and never ends the stream",
+          await shooter.waitFor(() => shooter.eval(`!document.querySelector('.nn-camera__preview').hidden`), 5000) && await playing());
     const onVideo = () => friend.eval(`!!document.querySelector('.nn-camera-watch__score .nn-footer')`);
     check("camera: the score is laid over the video, see-through",
           await friend.waitFor(onVideo, 5000) && await friend.eval(

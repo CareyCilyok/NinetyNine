@@ -13,9 +13,10 @@
 {
     @if (_on || _starting)
     {
-        <button type="button" class="nn-camera__toggle nn-camera__toggle--on" aria-pressed="true"
-                @onclick="StopAsync" disabled="@_starting" data-nn-camera>
-            @(_starting ? "Starting…" : "Streaming")
+        @* Shows and hides the picture. Stopping is its own button, so a stray tap never ends a stream. *@
+        <button type="button" class="nn-camera__toggle nn-camera__toggle--on" aria-expanded="@(_hidden ? "false" : "true")"
+                @onclick="() => _hidden = !_hidden" disabled="@_starting" data-nn-camera>
+            @(_starting ? "Starting…" : Lost ? "Stream lost" : "Streaming")
         </button>
     }
     else
@@ -30,8 +31,9 @@
             title="@(_sound ? "The rail hears the room. Tap for picture only." : "Picture only. Tap to let the rail hear the room.")">
         @(_sound ? "Sound on" : "Sound off")
     </button>
-    <span class="nn-camera__preview" hidden="@(!_on && !_starting && _message is null)">
+    <span class="nn-camera__preview" hidden="@(_hidden || (!_on && !_starting && _message is null))">
         <video @ref="_video" class="nn-camera__video" hidden="@(!_on && !_starting)" playsinline muted autoplay></video>
+        <span class="nn-camera__side">
         <span class="nn-camera__status" role="status">@Status()</span>
         @if (_on && _cameras.Count > 1)
         {
@@ -44,12 +46,16 @@
         }
         @if (_on)
         {
-            <button type="button" class="nn-camera__stop" @onclick="StopAsync">Stop camera</button>
+            <span class="nn-camera__buttons">
+                <button type="button" class="nn-camera__stop" @onclick="StopAsync">Stop camera</button>
+                <button type="button" class="nn-camera__hide" @onclick="() => _hidden = true">Hide picture</button>
+            </span>
         }
         else if (_message is not null)
         {
             <button type="button" class="nn-camera__stop" @onclick="() => _message = null">OK</button>
         }
+        </span>
     </span>
 }
 
@@ -62,6 +68,10 @@
     private IJSObjectReference? _js;
     private DotNetObjectReference<CameraShare>? _self;
     private bool _starting, _on;
+
+    /// <summary>The picture is put away; the stream goes on. Anything gone wrong brings it back.</summary>
+    private bool _hidden;
+    private bool Lost => _on && _connection is "failed" or "disconnected";
     private string? _connection;
     private string? _message;
     private string? _notice;
@@ -103,6 +113,7 @@
     private async Task StartAsync()
     {
         _starting = true;
+        _hidden = false;
         _message = null;
         _notice = null;
         _connection = null;
@@ -174,6 +185,7 @@
             _message = "The camera was disconnected.";
         }
         else _connection = state;
+        if (state is "ended" or "failed") _hidden = false;
         StateHasChanged();
     });
 

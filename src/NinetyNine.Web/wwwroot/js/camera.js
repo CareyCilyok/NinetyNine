@@ -11,11 +11,13 @@ function report(helper, state) {
   helper?.invokeMethodAsync("Changed", state).catch(() => { /* the page has gone */ });
 }
 
+// A phone stands on a tripod with its back to the table and its screen to the player: the rear camera, until they
+// pick another. A laptop's cameras don't say which way they face.
+const phone = () => matchMedia("(pointer: coarse)").matches;
+
 async function open(deviceId) {
-  return navigator.mediaDevices.getUserMedia({
-    video: deviceId ? { ...quality, deviceId: { exact: deviceId } } : quality,
-    audio: false,
-  });
+  const which = deviceId ? { deviceId: { exact: deviceId } } : phone() ? { facingMode: { ideal: "environment" } } : {};
+  return navigator.mediaDevices.getUserMedia({ video: { ...quality, ...which }, audio: false });
 }
 
 function show(video, stream) {
@@ -35,7 +37,8 @@ export async function offer(video, iceServers, deviceId, helper, sound) {
     stream = await open(remembered);
   } catch (e) {
     if (remembered && (e?.name === "OverconstrainedError" || e?.name === "NotFoundError")) {
-      try { stream = await open(null); fellBack = true; } catch (e2) { e = e2; }
+      // Some phones give their cameras new ids each visit; the rear one is right there, and not worth a remark.
+      try { stream = await open(null); fellBack = !phone(); } catch (e2) { e = e2; }
     }
     if (!stream) throw new Error(e?.name === "NotAllowedError" ? "blocked" : e?.name === "NotFoundError" ? "none" : "failed");
   }
@@ -76,7 +79,15 @@ export async function cameras() {
 /** Changes camera without anyone watching having to reconnect. */
 export async function use(deviceId) {
   if (!sender) return;
-  const stream = await open(deviceId);
+  const before = sender.stream.getVideoTracks()[0]?.getSettings().deviceId;
+  let stream, failed = null;
+  try {
+    stream = await open(deviceId);
+  } catch (e) {
+    // Many phones open only one camera at a time: let go of this one, and take it back if the other won't start.
+    sender.stream.getVideoTracks().forEach((t) => t.stop());
+    try { stream = await open(deviceId); } catch { failed = e; stream = await open(before); }
+  }
   const track = stream.getVideoTracks()[0];
   track.addEventListener("ended", () => report(sender?.helper, "ended"));
   await sender.pc.getSenders().find((s) => s.track?.kind === "video" || s.track === null)?.replaceTrack(track);
@@ -85,6 +96,7 @@ export async function use(deviceId) {
   sender.stream.addTrack(track);
   stream.getAudioTracks().forEach((t) => t.stop());
   show(sender.video, stream);
+  if (failed) throw failed;
   remember(CAMERA, deviceId);
 }
 

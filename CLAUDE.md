@@ -523,7 +523,10 @@ options not taken: `docs/design/live-stream/`.
   `Permissions-Policy` allows camera and microphone for this site only.
 - The keys (`Realtime:*`, the `CF_*` GitLab variables) never leave the server; browsers get TURN credentials for 4 hours.
 - The camera ends with the page, the game, Stop, or an unplugged camera. Nothing about it is stored.
-- Not offered below 700px wide: a phone can't both score and film. The preview sits bottom right, over nothing.
+- **A phone on a tripod is a main setup** (owner, 2027-01-01): rear camera on the table, screen to the player for scoring.
+  A touch device starts with the rear camera until another is picked. Streaming, Sound and The Rail sit in a row of their
+  own (`.nn-play__live`), always there so nothing moves; never put them back in the top bar, which has no room on a phone.
+  Tapping "Streaming" shows or hides the picture; only "Stop camera" stops. On its side, the app's menu column is hidden.
 - Friends watching see the score laid over the bottom of the video (`ScoreFooter OnVideo`), see-through; each sets how
   much, or turns it off, and it is kept in their browser (`localStorage`, `nn-camera-score`).
 - Under the sweat rules a friend of the opponent sees the camera too, even somebody the camera's owner has blocked

@@ -5,7 +5,7 @@
    Phone (default): one column that exactly fills the content pane, so
    nothing scrolls and Finish is always at the bottom:
 
-       top bar | score strip | status line | rack (takes the slack) | commit bar
+       top bar | score strip | rail row | status line | rack (takes the slack) | commit bar
 
    Laptop (>= 1024px): the rack and commit bar become a fixed 25rem panel
    on the right; the left column carries the strip and the side notes.
@@ -28,10 +28,11 @@
 .nn-play {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
         "top"
         "strip"
+        "live"
         "notice"
         "entry"
         "commit";
@@ -204,6 +205,15 @@
 /* ── Strip and status line ─────────────────────────────────────────── */
 
 .nn-play__strip { grid-area: strip; }
+
+/* Streaming and The Rail. Always there while a game is on, so nothing moves when either is used. */
+.nn-play__live {
+    grid-area: live;
+    display: flex;
+    align-items: center;
+    gap: var(--nn-space-2);
+    min-width: 0;
+}
 
 .nn-play__notice {
     grid-area: notice;
@@ -421,10 +431,11 @@
 @media (max-height: 30rem) {
     .nn-play {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        grid-template-rows: auto auto auto minmax(0, 1fr) auto;
         grid-template-areas:
             "top    entry"
             "strip  entry"
+            "live   entry"
             "notice entry"
             "commit entry";
         column-gap: var(--nn-space-3);
@@ -456,10 +467,11 @@
     .nn-play,
     .nn-play--done {
         grid-template-columns: minmax(0, 1fr) 25rem;
-        grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+        grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr);
         grid-template-areas:
             "top    entry"
             "strip  entry"
+            "live   entry"
             "notice entry"
             "side   entry"
             "side   commit"

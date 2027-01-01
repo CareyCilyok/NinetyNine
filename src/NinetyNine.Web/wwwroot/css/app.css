@@ -505,6 +505,12 @@ h1[tabindex="-1"]:focus {
 
 .nn-layout__main:has(.nn-play) .nn-tabbar { display: none; }
 
+/* A phone on its side while scoring, as on a tripod: the menu column would take a quarter of it. The scoring screen's
+   own menu has the ways out, and turning the phone back or finishing brings this one back. */
+@media (max-height: 30rem) {
+    .nn-layout:has(.nn-play:not(.nn-play--done)) .nn-sidebar { display: none !important; }
+}
+
 /* The scoring screen owns the whole content pane: no shell padding, no page
    scroll, no footer. See Components/Pages/Games/Play.razor.css. */
 /* !important: the shell's own rules are scoped (same specificity, later in

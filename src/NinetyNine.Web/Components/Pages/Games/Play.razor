@@ -69,7 +69,6 @@ else
                     @if (!done)
                     {
                         <RailCount TableId="GameId" />
-                        <CameraShare Table="new(GameId, false)" PlayerId="_game.PlayerId" />
                     }
                 </p>
             </div>
@@ -78,8 +77,6 @@ else
                 <span class="visually-hidden">Total </span>
                 <span class="nn-play__total-value">@_game.TotalScore</span><span class="nn-play__total-max">/99</span>
             </p>
-
-            @if (!done) { <RailPanel Table="new(GameId, false)" PlayerId="_game.PlayerId" /> }
 
             <button type="button" class="nn-play__flag" data-nn-feedback-open
                     aria-label="Flag a problem with this screen" title="Flag a problem">
@@ -125,6 +122,15 @@ else
         </div>
 
         @* ── One status line: error, edit banner, or the last thing saved ── *@
+        @* ── The rail: streaming and The Rail, in a row of their own ───── *@
+        @if (!done)
+        {
+            <div class="nn-play__live">
+                <CameraShare Table="new(GameId, false)" PlayerId="_game.PlayerId" />
+                <RailPanel Table="new(GameId, false)" PlayerId="_game.PlayerId" />
+            </div>
+        }
+
         <div class="nn-play__notice" role="status" aria-live="polite">
             @if (!string.IsNullOrEmpty(_errorMessage))
             {

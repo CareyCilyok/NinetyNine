@@ -58,7 +58,6 @@ else
                         @if (shooter.IsEfrenVariant) { <span class="nn-play__efren">Efren</span> }
                         <text>Frame @shooter.CurrentFrameNumber of 9 &middot; @Match.PlayerIds.Count players</text>
                         <RailCount TableId="MatchId" />
-                        <CameraShare Table="new(shooter.GameId, false)" PlayerId="ViewerId" />
                     }
                     else
                     {
@@ -74,8 +73,6 @@ else
                     <span class="nn-play__total-value">@shooter.TotalScore</span><span class="nn-play__total-max">/99</span>
                 </p>
             }
-
-            @if (!done) { <RailPanel Table="new(Match.GameIds[0], false)" PlayerId="ViewerId" /> }
 
             <button type="button" class="nn-play__flag" data-nn-feedback-open
                     aria-label="Flag a problem with this screen" title="Flag a problem">
@@ -123,6 +120,15 @@ else
         </div>
 
         @* ── One status line ─────────────────────────────────────────── *@
+        @* ── The rail: streaming and The Rail, in a row of their own ───── *@
+        @if (!done)
+        {
+            <div class="nn-play__live">
+                <CameraShare Table="new(Match.GameIds[0], false)" PlayerId="ViewerId" />
+                <RailPanel Table="new(Match.GameIds[0], false)" PlayerId="ViewerId" />
+            </div>
+        }
+
         <div class="nn-play__notice" role="status" aria-live="polite">
             @if (!string.IsNullOrEmpty(_errorMessage))
             {

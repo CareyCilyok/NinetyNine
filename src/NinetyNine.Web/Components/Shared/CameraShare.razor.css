@@ -4,9 +4,9 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 0.8em;
-    padding: 0.05em 0.6em;
-    margin-left: 0.4em;
+    font-size: var(--nn-text-sm);
+    padding: 0.2em 0.8em;
+    white-space: nowrap;
     cursor: pointer;
 }
 
@@ -57,11 +57,23 @@
     object-fit: cover;
 }
 
-.nn-camera__pick,
-.nn-camera__stop {
-    font: inherit;
+.nn-camera__side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
 }
 
+.nn-camera__buttons { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.nn-camera__pick,
+.nn-camera__hide,
+.nn-camera__stop {
+    font: inherit;
+    min-width: 0;
+}
+
+.nn-camera__hide,
 .nn-camera__stop {
     align-self: flex-start;
     border: 1px solid #fff;
@@ -79,10 +91,30 @@
     }
 }
 
-/* Not on a phone: one phone can't both score and film, and there is no room for the picture. */
-@media (max-width: 699.98px) {
-    .nn-camera__toggle,
-    .nn-camera__preview {
-        display: none !important;
+/* A phone: a thumb's height for each button, and no left margin in a tight row. */
+@media (pointer: coarse), (max-width: 699.98px), (max-height: 30rem) {
+    .nn-camera__toggle {
+        min-height: 2.25rem;
+        margin-left: 0;
     }
+
+    .nn-camera__stop,
+    .nn-camera__hide,
+    .nn-camera__pick {
+        min-height: 2.25rem;
+    }
+}
+
+/* A phone on its side, as on a tripod: the picture in the empty space left of the rack, its buttons beside it. */
+@media (max-height: 30rem) {
+    .nn-camera__preview {
+        left: 0.75rem;
+        right: auto;
+        bottom: 4.25rem;
+        width: calc(50vw - 1.5rem);
+        flex-direction: row;
+    }
+
+    .nn-camera__video { width: 45%; align-self: center; }
+    .nn-camera__side { flex: 1 1 0; }
 }
