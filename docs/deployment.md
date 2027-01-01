@@ -563,6 +563,25 @@ profile before email reaches them.
 
 The recipient's address is not written to the logs.
 
+### Cameras
+
+Players can show their camera to friends sweating a game. The video goes from the player's browser to Cloudflare
+Realtime and from there to each friend; this server only decides who may connect (`Web/Camera/CameraService.cs`).
+Without the four variables below there is no camera button anywhere.
+
+In the Cloudflare dashboard, under **Realtime** (activated on the account, usage-billed after 1,000 GB a month):
+
+| GitLab CI/CD variable | Where it comes from | Masked |
+| --- | --- | --- |
+| `CF_REALTIME_APP_ID` | **Serverless SFU** app: App ID | no |
+| `CF_REALTIME_APP_TOKEN` | **Serverless SFU** app: API Token | yes |
+| `CF_TURN_KEY_ID` | **TURN Server** app: Turn Token ID | no |
+| `CF_TURN_API_TOKEN` | **TURN Server** app: API Token | yes |
+
+Limit all four to the `production` environment, like the other deploy secrets; `scripts/ci/render-env.sh` writes them
+to the server's `.env` and `docker-compose.yml` passes them to the app as `Realtime__*`. A new Cloudflare key takes
+effect at the next deploy. To stop all video at once, delete the SFU app in Cloudflare.
+
 ### Administrators and the accounts page (`/admin`)
 
 An administrator sees every account at `/admin`: display name, when it joined, the last sign-in and

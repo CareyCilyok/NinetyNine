@@ -173,6 +173,20 @@ The quality gate requires ≥ 70% coverage on `NinetyNine.Model` and `NinetyNine
 
 ---
 
+## Cameras
+
+The camera button appears only when the app has the four Cloudflare Realtime values (`docs/deployment.md`, "Cameras").
+For the local stack, set them in the shell that starts it. If you keep them in the desktop wallet as the video test
+did:
+
+```bash
+for k in CF_REALTIME_APP_ID CF_REALTIME_APP_TOKEN CF_TURN_KEY_ID CF_TURN_API_TOKEN; do
+  export $k="$(secret-tool lookup service ninetynine-video-test key $k)"; done
+docker compose -f docker-compose.dev.yml up -d --build --wait web
+```
+
+`scripts/ux-smoke.mjs` then checks the camera with a made-up one; without the values it skips those checks.
+
 ## Hot Reload During Development
 
 ### Option A: dotnet watch (recommended for active UI development)

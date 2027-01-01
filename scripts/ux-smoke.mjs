@@ -118,6 +118,8 @@ function launchChromium() {
         "--disable-gpu",
         "--no-sandbox",
         "--no-first-run",
+        // A made-up camera, allowed without asking, for the camera checks.
+        "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required",
         `--remote-debugging-port=${CDP_PORT}`,
         `--user-data-dir=${profile}`,
         "--window-size=390,844",
@@ -1884,6 +1886,27 @@ async function sweatChecks(shooter) {
   await friend.eval(`document.querySelector('a[href="sweat/${gameId}"]').click()`);
   check("sweat: one tap puts them on the rail", await sees(friend, /Shooting frame 1/), await body(friend));
   check("sweat: the shooter sees 1 on the rail", await railShows(shooter, /1 on the rail/));
+
+  // The shooter's camera, when this site has the video keys.
+  if (await shooter.eval(`!!document.querySelector('[data-nn-camera]')`)) {
+    const status = () => shooter.eval(`document.querySelector('.nn-camera__status')?.textContent ?? ''`);
+    const playing = () => friend.eval(`(() => { const v = document.querySelector('.nn-camera-watch__video');
+      return !!v && v.videoWidth > 0 && !v.paused; })()`);
+    // A laptop: phones aren't offered the camera.
+    await shooter.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sleep(400);
+    check("camera: the button shows on a laptop",
+          await shooter.eval(`getComputedStyle(document.querySelector('[data-nn-camera]')).display !== 'none'`));
+    await shooter.eval(`document.querySelector('[data-nn-camera]').click()`);
+    check("camera: the shooter's camera goes live",
+          await shooter.waitFor(async () => /Live to friends/.test(await status()), 20000), await status());
+    check("camera: a friend sweating sees it without a reload", await friend.waitFor(playing, 20000), await body(friend));
+    await shooter.eval(`document.querySelector('.nn-camera__stop').click()`);
+    check("camera: stopping it takes it off the friend's page",
+          await friend.waitFor(() => friend.eval(`!document.querySelector('.nn-camera-watch')`), 10000));
+  } else {
+    console.log("  (camera: this site has no video keys; camera checks skipped)");
+  }
 
   // Entering a frame stays private until it is finished.
   await sleep(1200);

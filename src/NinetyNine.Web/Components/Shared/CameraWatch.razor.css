@@ -1,0 +1,22 @@
+.nn-camera-watch {
+    margin: 0 0 1rem;
+}
+
+.nn-camera-watch__video {
+    display: block;
+    width: 100%;
+    max-width: 48rem;
+    aspect-ratio: 16 / 9;
+    border-radius: 0.5rem;
+    background: #000;
+    object-fit: contain;
+}
+
+.nn-camera-watch__status {
+    margin-top: 0.35rem;
+    font-size: 0.85rem;
+    opacity: 0.8;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}

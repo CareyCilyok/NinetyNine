@@ -29,3 +29,7 @@ line_if_set SMTP_USERNAME
 if [ -n "${SMTP_PASSWORD:-}" ]; then printf "SMTP_PASSWORD='%s'\n" "$SMTP_PASSWORD"; fi
 line_if_set EMAIL_FROM
 line_if_set AUTH_REQUIRE_EMAIL_VERIFICATION
+line_if_set CF_REALTIME_APP_ID
+line_if_set CF_REALTIME_APP_TOKEN
+line_if_set CF_TURN_KEY_ID
+line_if_set CF_TURN_API_TOKEN

@@ -49,7 +49,11 @@ else
                 <p class="nn-play__meta">
                     @* Short, so that what the game is to always fits. *@
                     @(InRuns ? "14.1" : RaceText.Game(_view.Part.Discipline)) &middot; @TableSizes.Label(_view.Session.Table.Size) &middot; @RaceText.Race(_view.Session)
-                    @if (!over) { <RailCount TableId="SessionId" /> }
+                    @if (!over)
+                    {
+                        <RailCount TableId="SessionId" />
+                        <CameraShare Table="new(SessionId, true)" PlayerId="_viewerId" />
+                    }
                 </p>
             </div>
 

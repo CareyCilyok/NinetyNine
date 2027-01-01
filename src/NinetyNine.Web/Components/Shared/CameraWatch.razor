@@ -1,0 +1,136 @@
+@using NinetyNine.Web.Camera
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject CameraService Camera
+@inject IJSRuntime JS
+@inject ILogger<CameraWatch> Logger
+
+@* On the sweat pages: the camera of somebody playing, while it is on. It is only shown to whoever may sweat the game,
+   and CameraService asks the sweat rules again on every change, so losing the game here also ends the video. *@
+@if (Camera.IsAvailable && _on)
+{
+    <figure class="nn-camera-watch" aria-label="Camera">
+        <video @ref="_video" class="nn-camera-watch__video" playsinline muted autoplay></video>
+        <figcaption class="nn-camera-watch__status" role="status">
+            @Status()
+            @if (_failed)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="RetryAsync">Try again</button>
+            }
+        </figcaption>
+    </figure>
+}
+
+@code {
+    [Parameter, EditorRequired] public CameraTable Table { get; set; }
+    /// <summary>The table's rail id, as the sweat page has it.</summary>
+    [Parameter, EditorRequired] public Guid TableId { get; set; }
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    private ElementReference _video;
+    private IJSObjectReference? _js;
+    private DotNetObjectReference<CameraWatch>? _self;
+    private readonly string _key = Guid.NewGuid().ToString("N");
+    private bool _on, _starting, _failed;
+    private string? _connection;
+    private Guid? _watchId;
+
+    protected override void OnInitialized()
+    {
+        if (!RendererInfo.IsInteractive || !Camera.IsAvailable) return;
+        Camera.Changed += OnChanged;
+        _on = Camera.IsOn(TableId);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_on && _watchId is null && !_starting && !_failed) await WatchAsync();
+    }
+
+    private async Task WatchAsync()
+    {
+        _starting = true;
+        try
+        {
+            var watch = await Camera.WatchAsync(ViewerId, Table);
+            if (!watch.Success)
+            {
+                _on = watch.ErrorCode != CameraService.CameraOff && _on;
+                _failed = _on;
+                StateHasChanged();
+                return;
+            }
+            _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/camera.js");
+            _self ??= DotNetObjectReference.Create(this);
+            var ice = await Camera.IceServersAsync();
+            var answer = await _js.InvokeAsync<string>("watch", _key, _video, ice, watch.Value!.OfferSdp, _self);
+            _watchId = watch.Value.WatchId;
+            var answered = await Camera.AnswerAsync(ViewerId, _watchId.Value, answer);
+            if (!answered.Success) await LeaveAsync();
+        }
+        catch (Exception e) when (e is JSException or RealtimeException or HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning(e, "Could not start watching a camera");
+            await LeaveAsync();
+            _failed = true;
+        }
+        finally
+        {
+            _starting = false;
+        }
+        StateHasChanged();
+    }
+
+    private async Task RetryAsync()
+    {
+        _failed = false;
+        _connection = null;
+        await LeaveAsync();
+        _on = Camera.IsOn(TableId);
+    }
+
+    private void OnChanged(Guid tableId)
+    {
+        if (tableId != TableId) return;
+        _ = InvokeAsync(async () =>
+        {
+            _on = Camera.IsOn(TableId);
+            await LeaveAsync();     // on again: a new camera, so watch afresh; off: stop
+            _failed = false;
+            _connection = null;
+            StateHasChanged();
+        });
+    }
+
+    [JSInvokable]
+    public Task Changed(string state) => InvokeAsync(() =>
+    {
+        _connection = state;
+        _failed |= state is "failed";
+        StateHasChanged();
+    });
+
+    private string Status() => _failed ? "The camera didn't come through." : _connection switch
+    {
+        "connected" => "Live",
+        "disconnected" => "Reconnecting…",
+        _ => "Connecting to the camera…",
+    };
+
+    private async Task LeaveAsync()
+    {
+        try { if (_js is not null) await _js.InvokeVoidAsync("leave", _key); }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException) { }
+        if (_watchId is { } id) await Camera.LeaveAsync(id);
+        _watchId = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Camera.Changed -= OnChanged;
+        await LeaveAsync();
+        try { if (_js is not null) await _js.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+        _self?.Dispose();
+    }
+}

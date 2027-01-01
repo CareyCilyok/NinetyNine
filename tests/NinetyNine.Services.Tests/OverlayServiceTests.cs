@@ -106,6 +106,8 @@ public class OverlayServiceTests
         var tom = await Player("tom");
         await _ctx.Friendships.InsertOneAsync(Friendship.Create(carey, tom));
         await _games.StartNewGameAsync(carey, Guid.NewGuid(), TableSize.NineFoot);
+        // Stored times are to the millisecond: started in the same one, the two would tie.
+        await Task.Delay(20);
 
         var set = await _sets.StartAsync(carey, new StartSessionRequest
         {

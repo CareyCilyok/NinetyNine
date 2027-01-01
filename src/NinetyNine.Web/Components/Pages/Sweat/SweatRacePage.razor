@@ -36,6 +36,11 @@
             <RailCount TableId="_race.Id" />
         </p>
 
+        @if (!_race.IsOver && !_race.PlayerIds.Contains(_viewerId))
+        {
+            <CameraWatch Table="new(SessionId, true)" TableId="_race.Id" ViewerId="_viewerId" />
+        }
+
         <ul class="nn-sweat-race__score" aria-label="Score">
             @for (var i = 0; i < view.Session.Seats.Count; i++)
             {

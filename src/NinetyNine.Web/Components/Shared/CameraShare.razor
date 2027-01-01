@@ -1,0 +1,164 @@
+@using NinetyNine.Web.Camera
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject CameraService Camera
+@inject IJSRuntime JS
+@inject IPlayerRepository Players
+@inject ILogger<CameraShare> Logger
+
+@* On the scoring screens: a player shows their camera to friends sweating the game. Only the picture: the browser is
+   never asked for the microphone. Leaving the page, finishing the game or pressing Stop ends it. *@
+@if (Camera.IsAvailable)
+{
+    @if (_on || _starting)
+    {
+        <button type="button" class="nn-camera__toggle nn-camera__toggle--on" aria-pressed="true"
+                @onclick="StopAsync" disabled="@_starting" data-nn-camera>
+            @(_starting ? "Camera…" : "Camera on")
+        </button>
+    }
+    else
+    {
+        <button type="button" class="nn-camera__toggle" aria-pressed="false" @onclick="StartAsync"
+                title="Show friends sweating this game your camera" data-nn-camera>
+            Camera
+        </button>
+    }
+    <span class="nn-camera__preview" hidden="@(!_on && !_starting && _message is null)">
+        <video @ref="_video" class="nn-camera__video" hidden="@(!_on && !_starting)" playsinline muted autoplay></video>
+        <span class="nn-camera__status" role="status">@Status()</span>
+        @if (_on && _cameras.Count > 1)
+        {
+            <select class="nn-camera__pick" aria-label="Which camera" @onchange="UseAsync">
+                @foreach (var c in _cameras)
+                {
+                    <option value="@c.Id" selected="@c.Current">@c.Label</option>
+                }
+            </select>
+        }
+        @if (_on)
+        {
+            <button type="button" class="nn-camera__stop" @onclick="StopAsync">Stop camera</button>
+        }
+        else if (_message is not null)
+        {
+            <button type="button" class="nn-camera__stop" @onclick="() => _message = null">OK</button>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The game being scored: a game id of a 99 game or match, or a set's session id.</summary>
+    [Parameter, EditorRequired] public CameraTable Table { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private ElementReference _video;
+    private IJSObjectReference? _js;
+    private DotNetObjectReference<CameraShare>? _self;
+    private bool _starting, _on;
+    private string? _connection;
+    private string? _message;
+    private bool _friendsCanSweat = true;
+    private Guid? _startId;
+    private List<CameraChoice> _cameras = [];
+
+    public sealed record CameraChoice(string Id, string Label, bool Current);
+
+    private async Task StartAsync()
+    {
+        _starting = true;
+        _message = null;
+        _connection = null;
+        try
+        {
+            _friendsCanSweat = (await Players.GetByIdAsync(PlayerId))?.FriendsCanSweat ?? false;
+            _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/camera.js");
+            _self ??= DotNetObjectReference.Create(this);
+            var ice = await Camera.IceServersAsync();
+            var offer = await _js.InvokeAsync<Offer>("offer", _video, ice, null, _self);
+            var started = await Camera.StartAsync(PlayerId, Table, offer.Sdp, offer.Mid);
+            if (!started.Success)
+            {
+                await StopBrowserAsync();
+                _message = started.ErrorCode == CameraService.CameraInUse
+                    ? "Someone else's camera is already showing this game."
+                    : "The camera can't show this game.";
+                return;
+            }
+            await _js.InvokeVoidAsync("accept", started.Value.AnswerSdp);
+            _startId = started.Value.StartId;
+            _on = true;
+            _cameras = await _js.InvokeAsync<List<CameraChoice>>("cameras");
+        }
+        catch (JSException e)
+        {
+            await StopBrowserAsync();
+            _message = e.Message.Contains("blocked") ? "The browser blocked the camera. Allow it by the address bar, then try again."
+                : e.Message.Contains("none") ? "No camera found."
+                : "The camera didn't start.";
+        }
+        catch (Exception e) when (e is RealtimeException or HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning(e, "Camera could not start");
+            await StopBrowserAsync();
+            _message = "The video service didn't answer. Try again in a minute.";
+        }
+        finally { _starting = false; }
+    }
+
+    private async Task StopAsync()
+    {
+        await StopBrowserAsync();
+        if (_startId is { } id) await Camera.StopAsync(id);
+        _startId = null;
+        _on = false;
+    }
+
+    private async Task UseAsync(ChangeEventArgs e)
+    {
+        if (_js is null || e.Value is not string id) return;
+        try { await _js.InvokeVoidAsync("use", id); }
+        catch (JSException) { _message = "That camera didn't start."; }
+        _cameras = await _js.InvokeAsync<List<CameraChoice>>("cameras");
+    }
+
+    /// <summary>From the browser: the connection to Cloudflare, or the camera itself ("ended": unplugged).</summary>
+    [JSInvokable]
+    public Task Changed(string state) => InvokeAsync(async () =>
+    {
+        if (state == "ended")
+        {
+            await StopAsync();
+            _message = "The camera was disconnected.";
+        }
+        else _connection = state;
+        StateHasChanged();
+    });
+
+    private string Status() =>
+        _message ?? (_starting ? "Starting the camera…"
+            : !_friendsCanSweat ? "Friends can't sweat your games, so nobody can see this. Turn it on in the menu."
+            : _connection switch
+            {
+                "connected" => "Live to friends sweating this game",
+                "failed" or "disconnected" => "Connection lost. Stop the camera and start it again.",
+                _ => "Connecting…",
+            });
+
+    private async Task StopBrowserAsync()
+    {
+        try { if (_js is not null) await _js.InvokeVoidAsync("stop"); }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopBrowserAsync();
+        if (_startId is { } id) await Camera.StopAsync(id);
+        try { if (_js is not null) await _js.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+        _self?.Dispose();
+    }
+
+    private sealed record Offer(string Sdp, string Mid);
+}

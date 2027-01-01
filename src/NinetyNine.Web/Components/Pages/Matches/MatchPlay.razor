@@ -58,6 +58,7 @@ else
                         @if (shooter.IsEfrenVariant) { <span class="nn-play__efren">Efren</span> }
                         <text>Frame @shooter.CurrentFrameNumber of 9 &middot; @Match.PlayerIds.Count players</text>
                         <RailCount TableId="MatchId" />
+                        <CameraShare Table="new(shooter.GameId, false)" PlayerId="ViewerId" />
                     }
                     else
                     {

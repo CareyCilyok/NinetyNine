@@ -462,7 +462,10 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 - Races follow the same rules. Every press on the race screen is final, so the rail also sees which
   balls are still up, but never a ball that is only tapped. `RailPlaySessionService` announces them.
 - A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
-- The shooter sees "2 on the rail" and nothing else. No pop-ups and no messages during play.
+- The people playing are **in the box**, not on the rail; the rail is the people sweating (owner, 2027-01-01). The scoring
+  screen shows how many are on the rail. Anything for a player during play goes to their notifications, if anywhere,
+  never a pop-up over the scoring screen. A chat for the rail, called **The Rail**, is planned; its design decides how
+  the players take part. (The earlier line "the shooter sees 2 on the rail and nothing else" was never the owner's.)
 
 ### Score footer for streaming (`/overlay/{token}`, `/settings/stream`)
 
@@ -483,6 +486,22 @@ site, NinetyNine sending to the platforms itself): `docs/design/live-stream/00-f
   display names. `OverlayText` writes what it says, for the page and the settings preview alike.
 - It follows the `Rail`, so a finished frame or a press in a set shows at once. An address that isn't one shows nothing,
   never an error on somebody's stream, and the reconnect panel is hidden on it (`app.css`, `:has(.nn-overlay)`).
+
+### Cameras (`Web/Camera/`, the scoring screens and the sweat pages)
+
+A player shows their camera to friends sweating the game: **Camera** beside the rail count on the scoring screens
+(`Shared/CameraShare.razor`), and the video at the top of `/sweat/...` (`Shared/CameraWatch.razor`). The video goes from
+the player's browser to Cloudflare Realtime and on to each friend; this server never carries it. Design and the
+options not taken: `docs/design/live-stream/`.
+
+- **Who may watch is the sweat rules** (`ICameraTables`, through `ISweatService`), asked again on every change of score
+  and every 30 seconds. Losing the game, unfriending, a block or turning off "friends can sweat" cuts a viewer at
+  Cloudflare, not just on the page. Only somebody playing may show a game, one camera a table.
+- **Never the microphone.** The browser is asked for video only, and `Permissions-Policy` forbids the microphone. A
+  change to that is an owner decision (the room's music, and whoever is talking at the table).
+- The keys (`Realtime:*`, the `CF_*` GitLab variables) never leave the server; browsers get TURN credentials for 4 hours.
+- The camera ends with the page, the game, Stop, or an unplugged camera. Nothing about it is stored.
+- Not offered below 700px wide: a phone can't both score and film. The preview sits bottom right, over nothing.
 
 ### Unread counts (the menu)
 

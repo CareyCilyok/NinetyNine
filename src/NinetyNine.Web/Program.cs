@@ -54,6 +54,20 @@ builder.Services.AddNinetyNineServices();
 // Every save of a game or match tells the rail, so friends sweating it see the
 // score move. These replace the plain repositories registered above.
 builder.Services.AddSingleton<NinetyNine.Web.Services.Rail>();
+
+// ── Camera (Cloudflare Realtime) ──────────────────────────────────────────────
+// Video goes from a player's browser to Cloudflare and on to friends sweating; this server only decides who may
+// connect. Unconfigured, there is no camera button anywhere.
+builder.Services.Configure<NinetyNine.Web.Camera.RealtimeOptions>(builder.Configuration.GetSection("Realtime"));
+builder.Services.AddHttpClient<NinetyNine.Web.Camera.IRealtimeClient, NinetyNine.Web.Camera.HttpRealtimeClient>(
+    http => http.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<NinetyNine.Web.Camera.ICameraTables, NinetyNine.Web.Camera.SweatCameraTables>();
+builder.Services.AddSingleton(sp => new NinetyNine.Web.Camera.CameraService(
+    sp.GetRequiredService<NinetyNine.Web.Camera.IRealtimeClient>(),
+    sp.GetRequiredService<NinetyNine.Web.Camera.ICameraTables>(),
+    sp.GetRequiredService<NinetyNine.Web.Services.Rail>(),
+    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<NinetyNine.Web.Camera.RealtimeOptions>>(),
+    sp.GetRequiredService<ILogger<NinetyNine.Web.Camera.CameraService>>()));
 builder.Services.AddScoped<NinetyNine.Web.Services.PlayerClock>();
 builder.Services.AddScoped<IGameRepository>(sp => new NinetyNine.Web.Services.RailGameRepository(
     ActivatorUtilities.CreateInstance<GameRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
@@ -556,6 +570,8 @@ app.Use(async (context, next) =>
         // as text; these are the backstop if that ever slips.
         "form-action 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none';";
     context.Response.Headers.XContentTypeOptions = "nosniff";
+    // The camera is for this site's own pages only, and nothing here ever needs the microphone.
+    context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
     await next();
 });
 

@@ -32,6 +32,11 @@ services:
       # the public real-world venues. Default Development for local deploys;
       # `./deploy.sh up --production` exports SEED_MODE=Production.
       Seed__Mode: ${SEED_MODE:-Development}
+      # Cameras, only if these are set in the shell that starts the stack (see docs/local-dev.md, "Cameras").
+      Realtime__AppId: ${CF_REALTIME_APP_ID:-}
+      Realtime__AppToken: ${CF_REALTIME_APP_TOKEN:-}
+      Realtime__TurnKeyId: ${CF_TURN_KEY_ID:-}
+      Realtime__TurnToken: ${CF_TURN_API_TOKEN:-}
       # Uses the local mongo container; the hostname "mongo" resolves via the
       # compose default bridge network.
       MongoDb__ConnectionString: "mongodb://root:devpassword@mongo:27017/?authSource=admin"

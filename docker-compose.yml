@@ -69,6 +69,12 @@ services:
       # Who administers the site (the /admin page): player ids, comma-separated,
       # from the GitLab CI/CD variable ADMINS. Empty means nobody.
       Admin__Admins: ${ADMINS:-}
+      # Players' cameras, for friends sweating (Cloudflare Realtime). All four unset means no camera button.
+      # From the GitLab CI/CD variables of the same names; see docs/deployment.md, "Cameras".
+      Realtime__AppId: ${CF_REALTIME_APP_ID:-}
+      Realtime__AppToken: ${CF_REALTIME_APP_TOKEN:-}
+      Realtime__TurnKeyId: ${CF_TURN_KEY_ID:-}
+      Realtime__TurnToken: ${CF_TURN_API_TOKEN:-}
 
     volumes:
       # Data Protection key ring (auth + antiforgery cookies). Without this the

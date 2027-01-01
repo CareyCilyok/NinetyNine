@@ -43,6 +43,11 @@
             }
         </header>
 
+        @if (!_view.IsOver && !_view.PlayerIds.Contains(_viewerId))
+        {
+            <CameraWatch Table="new(GameId, false)" TableId="_view.Id" ViewerId="_viewerId" />
+        }
+
         @foreach (var card in _view.Cards)
         {
             <section @key="card.PlayerId" class="@CardClass(card)" aria-label="@card.Name">

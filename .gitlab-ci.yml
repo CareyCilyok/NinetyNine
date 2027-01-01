@@ -14,9 +14,11 @@
 #
 # Production settings are CI/CD variables, all Protected, limited to the `production` environment:
 #   secret:   AZURE_VM_SSH_KEY_B64 (base64, one line, so that GitLab can mask it), MONGO_CONNECTION_STRING,
-#             GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CLOUDFLARE_TUNNEL_TOKEN, SMTP_PASSWORD
+#             GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CLOUDFLARE_TUNNEL_TOKEN, SMTP_PASSWORD,
+#             CF_REALTIME_APP_TOKEN, CF_TURN_API_TOKEN
 #   ordinary: AZURE_VM_HOST, AZURE_VM_USER, AZURE_VM_HOST_KEY (its known_hosts line), SMTP_HOST, SMTP_PORT,
-#             SMTP_USERNAME, EMAIL_FROM, FEEDBACK_TRIAGERS, ADMINS, AUTH_REQUIRE_EMAIL_VERIFICATION, PUBLIC_URL
+#             SMTP_USERNAME, EMAIL_FROM, FEEDBACK_TRIAGERS, ADMINS, AUTH_REQUIRE_EMAIL_VERIFICATION, PUBLIC_URL,
+#             CF_REALTIME_APP_ID, CF_TURN_KEY_ID
 #
 # Rollback: run a new pipeline on master with DEPLOY_SHA set to the full commit to go back to. It must
 # be one GitLab has deployed before: the server's deployed-images file holds the digests that are trusted.
