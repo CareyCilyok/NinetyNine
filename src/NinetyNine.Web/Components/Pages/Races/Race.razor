@@ -67,6 +67,7 @@ else
                 <div class="nn-play__menu">
                     <a href="/sets">All my sets</a>
                     <a href="@GameGuides.UrlFor(_view.Part.Discipline)" target="_blank">How to play</a>
+                    @if (!over) { <a href="/sweat/set/@SessionId" target="_blank">Open The Rail</a> }
                     <SweatSwitch PlayerId="_viewerId" />
                     @if (!over)
                     {

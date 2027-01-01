@@ -50,7 +50,7 @@
                 </header>
             </Head>
             <Camera>
-                @if (!_view.IsOver && !_view.PlayerIds.Contains(_viewerId))
+                @if (!_view.IsOver)
                 {
                     <CameraWatch Table="new(GameId, false)" TableId="_view.Id" ViewerId="_viewerId"
                                  Score="OverlayText.For(new OverlayScore(_view, null))" />

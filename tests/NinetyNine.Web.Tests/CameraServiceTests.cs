@@ -86,7 +86,6 @@ public sealed class CameraServiceTests : IAsyncDisposable
         await _camera.StartAsync(Tom, Game, "offer", "0");
 
         (await _camera.WatchAsync(Stranger, Game)).ErrorCode.Should().Be(CameraService.NotYourTable);
-        (await _camera.WatchAsync(George, Game)).ErrorCode.Should().Be(CameraService.NotYourTable);   // playing
         var watch = await _camera.WatchAsync(Friend, Game);
 
         watch.Success.Should().BeTrue();
@@ -173,6 +172,19 @@ public sealed class CameraServiceTests : IAsyncDisposable
         _cloudflare.Published.Last().Should().Equal(("0", "camera"), ("1", "sound"));
         await _camera.WatchAsync(Friend, Game);
         _cloudflare.Pulled.Last().Should().Equal("camera", "sound");
+    }
+
+    [Fact]
+    public async Task The_players_can_watch_too_on_another_device_and_a_recheck_keeps_them()
+    {
+        await _camera.StartAsync(Tom, Game, "offer", "0");
+
+        (await _camera.WatchAsync(Tom, Game)).Success.Should().BeTrue("his phone streams and his laptop shows The Rail");
+        (await _camera.WatchAsync(George, Game)).Success.Should().BeTrue();
+        await _camera.RecheckAsync();
+
+        _cloudflare.Closed.Should().BeEmpty();
+        _camera.IsOn(Table).Should().BeTrue();
     }
 
     [Fact]

@@ -120,14 +120,15 @@ public sealed class CameraService : IAsyncDisposable
     }
 
     /// <summary>
-    /// A friend starts watching. They must be allowed to sweat the table, not be playing in it, and its camera must be
+    /// A friend starts watching. They must be allowed to sweat the table, or be playing in it (a
+    /// player streams from a phone and sees The Rail on a laptop: owner, 2027-01-01), and its camera must be
     /// on. Returns Cloudflare's offer for their browser to answer with <see cref="AnswerAsync"/>.
     /// </summary>
     public async Task<ServiceResult<CameraWatch>> WatchAsync(Guid viewerId, CameraTable table, CancellationToken ct = default)
     {
         if (!_configured) return ServiceResult<CameraWatch>.Fail(NotAvailable, "This site has no video.");
         var access = await _tables.AccessAsync(viewerId, table, ct);
-        if (access is null || access.IsOver || access.PlayerIds.Contains(viewerId))
+        if (access is null || access.IsOver)
             return ServiceResult<CameraWatch>.Fail(NotYourTable, "That game isn't one you can sweat.");
 
         await _gate.WaitAsync(ct);
@@ -201,7 +202,7 @@ public sealed class CameraService : IAsyncDisposable
             try
             {
                 var access = await _tables.AccessAsync(watcher.ViewerId, watcher.Table, ct);
-                if (access is null || access.IsOver || access.PlayerIds.Contains(watcher.ViewerId) || !IsOn(watcher.TableId))
+                if (access is null || access.IsOver || !IsOn(watcher.TableId))
                     await LeaveAsync(watchId, ct);
             }
             catch (Exception e) when (!ct.IsCancellationRequested)

@@ -84,6 +84,7 @@ else
                 <div class="nn-play__menu">
                     <a href="/matches/@MatchId">Match details</a>
                     <a href="/how-to-play/99" target="_blank">How to play</a>
+                    @if (!done) { <a href="/sweat/@Match.GameIds[0]" target="_blank">Open The Rail</a> }
                     <SweatSwitch PlayerId="ViewerId" />
                     <a href="/play">Exit to Play</a>
                     @if (!done)

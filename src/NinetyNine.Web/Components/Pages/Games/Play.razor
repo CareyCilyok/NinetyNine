@@ -89,6 +89,7 @@ else
                     <a href="/games">Exit to history</a>
                     <a href="/games/@GameId">Game details</a>
                     <a href="/how-to-play/99" target="_blank">How to play</a>
+                    @if (!done) { <a href="/sweat/@GameId" target="_blank">Open The Rail</a> }
                     <SweatSwitch PlayerId="_game.PlayerId" />
                     @if (_match is not null)
                     {

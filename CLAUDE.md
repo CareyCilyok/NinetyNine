@@ -515,7 +515,9 @@ options not taken: `docs/design/live-stream/`.
 
 - **Who may watch is the sweat rules** (`ICameraTables`, through `ISweatService`), asked again on every change of score
   and every 30 seconds. Losing the game, unfriending, a block or turning off "friends can sweat" cuts a viewer at
-  Cloudflare, not just on the page. Only somebody playing may show a game, one camera a table.
+  Cloudflare, not just on the page. Only somebody playing may show a game, one camera a table. The players may
+  watch it too: streaming from a phone with The Rail open on a laptop is a normal setup (owner, 2027-01-01). They are
+  still in the box, not counted on the rail.
 - **Sound is the player's switch** (owner, 2027-01-01: on or off, no push to talk). Off, the browser is never asked for
   the microphone. On, the room goes to the rail with the picture (a `sound` track beside `camera`); changing it while
   streaming starts the stream again, so the microphone really stops. Both the switch and the camera chosen are kept

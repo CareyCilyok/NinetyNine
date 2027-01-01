@@ -119,6 +119,8 @@ function launchChromium() {
         "--no-sandbox",
         "--no-first-run",
         // A made-up camera, allowed without asking, for the camera checks.
+        // Muted at the speakers only: the made-up microphone beeps, and the sound checks turn it on.
+        "--mute-audio",
         "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required",
         `--remote-debugging-port=${CDP_PORT}`,
         `--user-data-dir=${profile}`,
@@ -1947,6 +1949,15 @@ async function sweatChecks(shooter) {
     check("camera: the viewer can turn the score off", await friend.waitFor(async () => !(await onVideo()), 5000));
     await level(70);
     check("camera: and back on", await friend.waitFor(onVideo, 5000));
+    // The same player, signed in on a second device: streaming from one, The Rail on the other.
+    const laptop = await secondBrowser();
+    await laptop.goto(`${BASE}/mock/signin-as?displayName=${PLAYER}&returnUrl=/sweat/${gameId}`);
+    check("camera: the player sees their own stream on another device", await laptop.waitFor(() => laptop.eval(
+      `(() => { const v = document.querySelector('.nn-camera-watch__video'); return !!v && v.videoWidth > 0 && !v.paused; })()`), 20000), await body(laptop));
+    check("camera: and both devices stay signed in, with the friend still watching", await playing()
+          && await shooter.eval(`/Live on the rail/.test(document.querySelector('.nn-camera__status').textContent)`)
+          && await shooter.eval(`[...document.querySelectorAll('.nn-play__menu a')].some(a => a.getAttribute('href') === '/sweat/${gameId}')`));
+    await laptop.goto("about:blank");
     await shooter.eval(`document.querySelector('.nn-camera__stop').click()`);
     await shooter.eval(`document.querySelector('[data-nn-sound]').click()`);   // leave it as it was: off
     check("camera: stopping it takes it off the friend's page",
