@@ -56,7 +56,6 @@ public sealed class SweatService(
         {
             var player = await players.GetByIdAsync(playerId, ct);
             if (all.FirstOrDefault(g => g.PlayerId == playerId) is not { } card || player is null) continue;
-            if (!player.FriendsCanSweat && !order.Contains(viewerId)) return NotOnTheTable();
             cards.Add(new SweatCard(playerId, player.DisplayName, card));
         }
         if (cards.Count == 0 || !await MaySweatAsync(viewerId, order, ct)) return NotOnTheTable();
@@ -114,7 +113,6 @@ public sealed class SweatService(
         foreach (var playerId in playing)
         {
             if (await players.GetByIdAsync(playerId, ct) is not { } player) continue;
-            if (!player.FriendsCanSweat && !playing.Contains(viewerId)) return gone;
             names[playerId] = player.DisplayName;
         }
         if (!await MaySweatAsync(viewerId, playing, ct)) return gone;
@@ -130,12 +128,20 @@ public sealed class SweatService(
         await players.UpdateAsync(player, ct);
     }
 
+    /// <summary>
+    /// A friend of anybody playing may sweat the whole game, everyone in it named (owner, 2027-01-01). A player's
+    /// "friends can sweat" switch covers that player's own friends only: off, their friends can't come in through
+    /// them, but friends of the others still can. Blocks don't enter into it.
+    /// </summary>
     private async Task<bool> MaySweatAsync(Guid viewerId, IReadOnlyList<Guid> playing, CancellationToken ct)
     {
         if (playing.Contains(viewerId)) return true;
         foreach (var playerId in playing)
-            if (await friends.AreFriendsAsync(viewerId, playerId, ct))
+        {
+            if (await players.GetByIdAsync(playerId, ct) is { FriendsCanSweat: true }
+                && await friends.AreFriendsAsync(viewerId, playerId, ct))
                 return true;
+        }
         return false;
     }
 

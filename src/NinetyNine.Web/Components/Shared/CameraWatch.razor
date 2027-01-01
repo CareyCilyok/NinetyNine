@@ -1,5 +1,6 @@
 @using NinetyNine.Web.Camera
 @using Microsoft.JSInterop
+@using NinetyNine.Web.Services
 @implements IAsyncDisposable
 @inject CameraService Camera
 @inject IJSRuntime JS
@@ -10,9 +11,26 @@
 @if (Camera.IsAvailable && _on)
 {
     <figure class="nn-camera-watch" aria-label="Camera">
-        <video @ref="_video" class="nn-camera-watch__video" playsinline muted autoplay></video>
-        <figcaption class="nn-camera-watch__status" role="status">
-            @Status()
+        <div class="nn-camera-watch__frame">
+            <video @ref="_video" class="nn-camera-watch__video" playsinline muted autoplay></video>
+            @if (Score is { } score && _scoreLevel > 0)
+            {
+                <div class="nn-camera-watch__score" style="opacity: @((_scoreLevel / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture))">
+                    <ScoreFooter Footer="score" OnVideo />
+                </div>
+            }
+        </div>
+        <figcaption class="nn-camera-watch__status">
+            <span role="status">@Status()</span>
+            @if (Score is not null)
+            {
+                <label class="nn-camera-watch__level">
+                    Score on the video
+                    <input type="range" min="0" max="100" step="10" value="@_scoreLevel"
+                           aria-valuetext="@LevelText()" @oninput="SetLevelAsync" />
+                    <span>@LevelText()</span>
+                </label>
+            }
             @if (_failed)
             {
                 <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="RetryAsync">Try again</button>
@@ -26,6 +44,12 @@
     /// <summary>The table's rail id, as the sweat page has it.</summary>
     [Parameter, EditorRequired] public Guid TableId { get; set; }
     [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    /// <summary>The score to lay over the video: see-through, and each viewer sets how much, or turns it off.</summary>
+    [Parameter] public Footer? Score { get; set; }
+
+    private int _scoreLevel = 70;
+    private const string LevelKey = "nn-camera-score";
 
     private ElementReference _video;
     private IJSObjectReference? _js;
@@ -60,7 +84,11 @@
                 StateHasChanged();
                 return;
             }
-            _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/camera.js");
+            if (_js is null)
+            {
+                _js = await JS.InvokeAsync<IJSObjectReference>("import", "./js/camera.js");
+                if (int.TryParse(await _js.InvokeAsync<string?>("recall", LevelKey), out var level)) _scoreLevel = Math.Clamp(level, 0, 100);
+            }
             _self ??= DotNetObjectReference.Create(this);
             var ice = await Camera.IceServersAsync();
             var answer = await _js.InvokeAsync<string>("watch", _key, _video, ice, watch.Value!.OfferSdp, _self);
@@ -80,6 +108,16 @@
         }
         StateHasChanged();
     }
+
+    private async Task SetLevelAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var level)) return;
+        _scoreLevel = Math.Clamp(level, 0, 100);
+        try { if (_js is not null) await _js.InvokeVoidAsync("remember", LevelKey, _scoreLevel.ToString()); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+    }
+
+    private string LevelText() => _scoreLevel == 0 ? "Off" : $"{_scoreLevel}%";
 
     private async Task RetryAsync()
     {

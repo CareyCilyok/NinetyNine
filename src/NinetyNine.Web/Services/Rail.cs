@@ -34,6 +34,12 @@ public sealed class Rail
         return new Seat(this, tableId, viewerId);
     }
 
+    /// <summary>Who is on the rail, in the order they came. Two tabs are one person.</summary>
+    public IReadOnlyList<Guid> Who(Guid tableId)
+    {
+        lock (_lock) return _watching.TryGetValue(tableId, out var viewers) ? [.. viewers.Keys] : [];
+    }
+
     /// <summary>How many people are on the rail. Two tabs are one person.</summary>
     public int Count(Guid tableId)
     {

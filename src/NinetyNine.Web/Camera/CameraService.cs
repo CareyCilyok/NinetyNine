@@ -7,6 +7,9 @@ namespace NinetyNine.Web.Camera;
 
 public sealed record CameraWatch(Guid WatchId, string OfferSdp);
 
+/// <summary>A camera that started: Cloudflare's answer, the id that stops it, the table, and how many are playing.</summary>
+public sealed record CameraStarted(string AnswerSdp, Guid StartId, Guid TableId, int Playing);
+
 /// <summary>
 /// A player's camera, and friends watching it. Who may do either is the sweat rules, asked again on every change of
 /// score and every half minute, so turning off "friends can sweat", unfriending or blocking stops the video within
@@ -29,6 +32,7 @@ public sealed class CameraService : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<Guid, Sender> _senders = [];     // by table
     private readonly Dictionary<Guid, Watcher> _watchers = [];   // by watch id
+    private readonly List<(string SessionId, string Mid)> _unclosed = [];   // closes Cloudflare didn't confirm
     private readonly Rail _rail;
     private readonly Timer _timer;
 
@@ -66,19 +70,19 @@ public sealed class CameraService : IAsyncDisposable
     /// <see cref="CameraInUse"/>; the same player's (another tab) is replaced. Returns the answer for the browser and
     /// an id the page gives back to stop it.
     /// </summary>
-    public async Task<ServiceResult<(string AnswerSdp, Guid StartId, Guid TableId)>> StartAsync(
+    public async Task<ServiceResult<CameraStarted>> StartAsync(
         Guid playerId, CameraTable table, string offerSdp, string mid, CancellationToken ct = default)
     {
-        if (!_configured) return ServiceResult<(string, Guid, Guid)>.Fail(NotAvailable, "This site has no video.");
+        if (!_configured) return ServiceResult<CameraStarted>.Fail(NotAvailable, "This site has no video.");
         var access = await _tables.AccessAsync(playerId, table, ct);
         if (access is null || access.IsOver || !access.PlayerIds.Contains(playerId))
-            return ServiceResult<(string, Guid, Guid)>.Fail(NotYourTable, "Only somebody playing can show this game.");
+            return ServiceResult<CameraStarted>.Fail(NotYourTable, "Only somebody playing can show this game.");
 
         await _gate.WaitAsync(ct);
         try
         {
             if (_senders.TryGetValue(access.TableId, out var old) && old.PlayerId != playerId)
-                return ServiceResult<(string, Guid, Guid)>.Fail(CameraInUse, "Somebody else's camera is on this game.");
+                return ServiceResult<CameraStarted>.Fail(CameraInUse, "Somebody else's camera is on this game.");
 
             var session = await _cloudflare.NewSessionAsync(ct);
             var answer = await _cloudflare.PublishAsync(session, offerSdp, mid, Track, ct);
@@ -87,7 +91,7 @@ public sealed class CameraService : IAsyncDisposable
             lock (_senders) _senders[access.TableId] = sender;
             _log.LogInformation("Camera on for table {TableId}", access.TableId);
             Raise(access.TableId);
-            return ServiceResult<(string, Guid, Guid)>.Ok((answer, sender.StartId, access.TableId));
+            return ServiceResult<CameraStarted>.Ok(new CameraStarted(answer, sender.StartId, access.TableId, access.PlayerIds.Count));
         }
         finally { _gate.Release(); }
     }
@@ -150,11 +154,16 @@ public sealed class CameraService : IAsyncDisposable
     /// <summary>Asks the sweat rules again about everyone connected, and stops whatever they no longer allow.</summary>
     public async Task RecheckAsync(CancellationToken ct = default)
     {
-        try
+        // Each on its own: one that fails, or times out, must not spare the others.
+        List<(string SessionId, string Mid)> unclosed;
+        lock (_unclosed) { unclosed = [.. _unclosed]; _unclosed.Clear(); }
+        foreach (var (sessionId, mid) in unclosed) await CloseQuietlyAsync(sessionId, mid, ct);
+
+        List<KeyValuePair<Guid, Sender>> senders;
+        lock (_senders) senders = [.. _senders];
+        foreach (var (tableId, sender) in senders)
         {
-            List<KeyValuePair<Guid, Sender>> senders;
-            lock (_senders) senders = [.. _senders];
-            foreach (var (tableId, sender) in senders)
+            try
             {
                 var access = await _tables.AccessAsync(sender.PlayerId, sender.Table, ct);
                 if (access is null || access.IsOver || !access.PlayerIds.Contains(sender.PlayerId))
@@ -168,38 +177,53 @@ public sealed class CameraService : IAsyncDisposable
                     finally { _gate.Release(); }
                 }
             }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                _log.LogWarning(e, "Camera recheck failed for a table; it runs again shortly");
+            }
+        }
 
-            List<KeyValuePair<Guid, Watcher>> watchers;
-            lock (_watchers) watchers = [.. _watchers];
-            foreach (var (watchId, watcher) in watchers)
+        List<KeyValuePair<Guid, Watcher>> watchers;
+        lock (_watchers) watchers = [.. _watchers];
+        foreach (var (watchId, watcher) in watchers)
+        {
+            try
             {
                 var access = await _tables.AccessAsync(watcher.ViewerId, watcher.Table, ct);
                 if (access is null || access.IsOver || access.PlayerIds.Contains(watcher.ViewerId) || !IsOn(watcher.TableId))
                     await LeaveAsync(watchId, ct);
             }
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            _log.LogWarning(e, "Camera recheck failed; it runs again shortly");
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                _log.LogWarning(e, "Camera recheck failed for a viewer; it runs again shortly");
+            }
         }
     }
 
     private async Task StopLockedAsync(Guid tableId, Sender sender, CancellationToken ct)
     {
         lock (_senders) _senders.Remove(tableId);
-        List<KeyValuePair<Guid, Watcher>> watching;
-        lock (_watchers) watching = [.. _watchers.Where(w => w.Value.TableId == tableId)];
-        foreach (var (watchId, _) in watching) await LeaveAsync(watchId, ct);
-        await CloseQuietlyAsync(sender.SessionId, sender.Mid, ct);
-        _log.LogInformation("Camera off for table {TableId}", tableId);
-        Raise(tableId);
+        try
+        {
+            // The camera's own track first: with it closed, nothing reaches anybody, whatever happens to the rest.
+            await CloseQuietlyAsync(sender.SessionId, sender.Mid, ct);
+            List<KeyValuePair<Guid, Watcher>> watching;
+            lock (_watchers) watching = [.. _watchers.Where(w => w.Value.TableId == tableId)];
+            foreach (var (watchId, _) in watching) await LeaveAsync(watchId, ct);
+            _log.LogInformation("Camera off for table {TableId}", tableId);
+        }
+        finally { Raise(tableId); }
     }
 
+    /// <summary>A close Cloudflare doesn't confirm, timeouts included, is tried again at every recheck.</summary>
     private async Task CloseQuietlyAsync(string sessionId, string mid, CancellationToken ct)
     {
-        // A failed close is not retried: a track with nothing arriving is dropped by Cloudflare within 30 seconds.
         try { await _cloudflare.CloseAsync(sessionId, mid, ct); }
-        catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning(e, "Cloudflare did not close a track"); }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            _log.LogWarning(e, "Cloudflare did not close a track; trying again at the next recheck");
+            lock (_unclosed) _unclosed.Add((sessionId, mid));
+        }
     }
 
     private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds)

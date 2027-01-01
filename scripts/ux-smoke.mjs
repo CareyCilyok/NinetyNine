@@ -1886,6 +1886,9 @@ async function sweatChecks(shooter) {
   await friend.eval(`document.querySelector('a[href="sweat/${gameId}"]').click()`);
   check("sweat: one tap puts them on the rail", await sees(friend, /Shooting frame 1/), await body(friend));
   check("sweat: the shooter sees 1 on the rail", await railShows(shooter, /1 on the rail/));
+  check("sweat: and who it is, by name",
+        await shooter.waitFor(() => shooter.eval(`(document.querySelector('.nn-play__top .nn-rail-count')?.getAttribute('title') ?? '').includes('${FRIEND}')`), 8000));
+  check("sweat: the rail sees who is on it, by name", await sees(friend, new RegExp(`On the rail:[\\s\\S]{0,20}${FRIEND}`)), await body(friend));
 
   // The shooter's camera, when this site has the video keys.
   if (await shooter.eval(`!!document.querySelector('[data-nn-camera]')`)) {
@@ -1901,6 +1904,16 @@ async function sweatChecks(shooter) {
     check("camera: the shooter's camera goes live",
           await shooter.waitFor(async () => /Live to friends/.test(await status()), 20000), await status());
     check("camera: a friend sweating sees it without a reload", await friend.waitFor(playing, 20000), await body(friend));
+    const onVideo = () => friend.eval(`!!document.querySelector('.nn-camera-watch__score .nn-footer')`);
+    check("camera: the score is laid over the video, see-through",
+          await friend.waitFor(onVideo, 5000) && await friend.eval(
+            `parseFloat(document.querySelector('.nn-camera-watch__score').style.opacity) < 1`));
+    const level = (v) => friend.eval(`(() => { const r = document.querySelector('.nn-camera-watch__level input');
+      r.value = '${v}'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await level(0);
+    check("camera: the viewer can turn the score off", await friend.waitFor(async () => !(await onVideo()), 5000));
+    await level(70);
+    check("camera: and back on", await friend.waitFor(onVideo, 5000));
     await shooter.eval(`document.querySelector('.nn-camera__stop').click()`);
     check("camera: stopping it takes it off the friend's page",
           await friend.waitFor(() => friend.eval(`!document.querySelector('.nn-camera-watch')`), 10000));

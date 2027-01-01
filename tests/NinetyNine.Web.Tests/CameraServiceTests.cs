@@ -52,7 +52,7 @@ public sealed class CameraServiceTests : IAsyncDisposable
         var started = await _camera.StartAsync(Tom, Game, "offer", "0");
 
         started.Success.Should().BeTrue();
-        started.Value.TableId.Should().Be(Table);
+        started.Value!.TableId.Should().Be(Table);
         _camera.IsOn(Table).Should().BeTrue();
         _changed.Should().Equal(Table);
     }
@@ -75,7 +75,7 @@ public sealed class CameraServiceTests : IAsyncDisposable
         var again = await _camera.StartAsync(Tom, Game, "offer", "0");
         again.Success.Should().BeTrue();
         _cloudflare.Closed.Should().ContainSingle();        // the first one
-        await _camera.StopAsync(first.Value.StartId);       // an old page closing leaves the new camera on
+        await _camera.StopAsync(first.Value!.StartId);       // an old page closing leaves the new camera on
         _camera.IsOn(Table).Should().BeTrue();
     }
 
@@ -110,7 +110,7 @@ public sealed class CameraServiceTests : IAsyncDisposable
         var started = await _camera.StartAsync(Tom, Game, "offer", "0");
         await _camera.WatchAsync(Friend, Game);
 
-        await _camera.StopAsync(started.Value.StartId);
+        await _camera.StopAsync(started.Value!.StartId);
 
         _camera.IsOn(Table).Should().BeFalse();
         _cloudflare.Closed.Should().HaveCount(2);           // the friend's, then the camera
@@ -144,6 +144,27 @@ public sealed class CameraServiceTests : IAsyncDisposable
         _cloudflare.Closed.Should().HaveCount(2);
     }
 
+    [Fact]
+    public async Task A_close_Cloudflare_does_not_confirm_is_tried_again_and_does_not_spare_the_others()
+    {
+        var started = await _camera.StartAsync(Tom, Game, "offer", "0");
+        await _camera.WatchAsync(Friend, Game);
+        _cloudflare.FailCloses = 1;                          // the camera's own close times out
+
+        await _camera.StopAsync(started.Value!.StartId);
+        _cloudflare.Closed.Should().ContainSingle("the friend's close still went through");
+        _camera.IsOn(Table).Should().BeFalse();
+
+        await _camera.RecheckAsync();
+        _cloudflare.Closed.Should().HaveCount(2, "the camera's close was tried again");
+    }
+
+    [Fact]
+    public async Task The_player_is_told_how_many_are_playing()
+    {
+        (await _camera.StartAsync(Tom, Game, "offer", "0")).Value!.Playing.Should().Be(2);
+    }
+
     public ValueTask DisposeAsync() => _camera.DisposeAsync();
 
     private sealed class FakeTables : ICameraTables
@@ -172,8 +193,14 @@ public sealed class CameraServiceTests : IAsyncDisposable
             Renegotiated.Add(sessionId);
             return Task.CompletedTask;
         }
+        public int FailCloses { get; set; }
         public Task CloseAsync(string sessionId, string mid, CancellationToken ct = default)
         {
+            if (FailCloses > 0)
+            {
+                FailCloses--;
+                throw new TaskCanceledException("timed out");
+            }
             Closed.Add(sessionId);
             return Task.CompletedTask;
         }

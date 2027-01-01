@@ -451,8 +451,11 @@ Friends watch a game while it is being played. Use pool-room words: the button i
 list is **On the table**, the people watching are **on the rail**. Never "spectate", "live stream" or
 "sweaters".
 
-- `ISweatService` decides who may watch: a friend of someone playing, and only while everyone playing
-  has `Player.FriendsCanSweat` on. Anything else is `NotOnTheTable`, the same as a missing game.
+- `ISweatService` decides who may watch (owner, 2027-01-01): a friend of anybody playing, who then sees the whole game
+  with everyone in it named. `Player.FriendsCanSweat` covers that player's own friends only: off, their friends can't
+  come in through them, but friends of the others still can. Blocks don't enter into it. Anything else is
+  `NotOnTheTable`, the same as a missing game. Somebody who is nobody's friend will be able to ask to join (The Rail,
+  being designed).
   `Games/Details` sends an unfinished game there too, so its address is not a way round.
 - **Only finished frames reach the rail.** Never show what is being entered, and never announce a
   correction or an abandoned score.
@@ -462,8 +465,8 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 - Races follow the same rules. Every press on the race screen is final, so the rail also sees which
   balls are still up, but never a ball that is only tapped. `RailPlaySessionService` announces them.
 - A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
-- The people playing are **in the box**, not on the rail; the rail is the people sweating (owner, 2027-01-01). The scoring
-  screen shows how many are on the rail. Anything for a player during play goes to their notifications, if anywhere,
+- The people playing are **in the box**, not on the rail; the rail is the people sweating (owner, 2027-01-01). The players and
+  everyone on the rail see who is on it, by name and picture (`RailCount`). Anything for a player during play goes to their notifications, if anywhere,
   never a pop-up over the scoring screen. A chat for the rail, called **The Rail**, is planned; its design decides how
   the players take part. (The earlier line "the shooter sees 2 on the rail and nothing else" was never the owner's.)
 
@@ -478,8 +481,7 @@ site, NinetyNine sending to the platforms itself): `docs/design/live-stream/00-f
   player makes, renews (the old one stops) or turns it off at `/settings/stream`. Deleting an account removes it.
 - `IOverlayService.ScoreAsync` shows the owner's latest 99 game, match or set, live or finished within
   `ISweatService.LiveFor`, through `ISweatService` with the owner as the viewer: the rail's view, finished frames only.
-  The owner is in the game, so the score shows; another player is named only if they let friends sweat their games
-  (`FriendsCanSweat`), and is "Opponent" otherwise. A stream is public, and it was the owner who chose it.
+  The owner is in the game, so the score shows, and everyone playing is named, as on the rail (owner, 2027-01-01).
 - Every update checks the address again, and making or turning off a link announces on the `Rail`, so an old link
   open in a streaming app goes blank at once.
 - **Never put on it** where the game is played, the handicap notes, avatars or anything typed by a player other than
@@ -502,6 +504,10 @@ options not taken: `docs/design/live-stream/`.
 - The keys (`Realtime:*`, the `CF_*` GitLab variables) never leave the server; browsers get TURN credentials for 4 hours.
 - The camera ends with the page, the game, Stop, or an unplugged camera. Nothing about it is stored.
 - Not offered below 700px wide: a phone can't both score and film. The preview sits bottom right, over nothing.
+- Friends watching see the score laid over the bottom of the video (`ScoreFooter OnVideo`), see-through; each sets how
+  much, or turns it off, and it is kept in their browser (`localStorage`, `nn-camera-score`).
+- Under the sweat rules a friend of the opponent sees the camera too, even somebody the camera's owner has blocked
+  (owner, 2027-01-01: blocks don't enter into sweating).
 
 ### Unread counts (the menu)
 

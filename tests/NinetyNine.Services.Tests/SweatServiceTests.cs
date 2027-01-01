@@ -129,7 +129,11 @@ public class SweatServiceTests
 
         (await _service.OnTheTableAsync(george)).Should().BeEmpty("players are not on their own rail");
 
+        // tom's switch covers his own friends; the friend still comes in through george.
         await _service.SetFriendsCanSweatAsync(tom, false);
+        (await _service.OnTheTableAsync(friend)).Should().ContainSingle()
+            .Which.Cards.Select(c => c.Name).Should().Equal("george", "tom");
+        await _service.SetFriendsCanSweatAsync(george, false);
         (await _service.OnTheTableAsync(friend)).Should().BeEmpty();
     }
 
@@ -192,7 +196,7 @@ public class SweatServiceTests
     }
 
     [Fact]
-    public async Task ARace_FollowsTheSameRules_FriendsOnly_AndAnyoneCanStopIt()
+    public async Task ARace_FollowsTheSameRules_AFriendOfEitherPlayer_AndEachSwitchCoversItsOwnFriends()
     {
         var george = await Player("george");
         var tom = await Player("tom", george);
@@ -206,8 +210,12 @@ public class SweatServiceTests
         (await _service.GetRaceAsync(stranger, id)).ErrorCode.Should().Be("NotOnTheTable");
         (await _service.RacesOnTheTableAsync(tom)).Should().BeEmpty("players are not on their own rail");
 
-        // tom is not the viewer's friend, but it is his race too.
+        // tom's switch covers tom's friends only: the viewer is george's friend, and still sees both names.
         await _service.SetFriendsCanSweatAsync(tom, false);
+        (await _service.RacesOnTheTableAsync(friend)).Should().ContainSingle();
+        (await _service.GetRaceAsync(friend, id)).Value!.Names.Values.Should().BeEquivalentTo(["george", "tom"]);
+
+        await _service.SetFriendsCanSweatAsync(george, false);
         (await _service.RacesOnTheTableAsync(friend)).Should().BeEmpty();
         (await _service.GetRaceAsync(friend, id)).ErrorCode.Should().Be("NotOnTheTable");
     }

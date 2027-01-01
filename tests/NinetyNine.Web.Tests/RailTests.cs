@@ -35,4 +35,20 @@ public class RailTests
 
         heard.Should().Be(2);
     }
+
+    [Fact]
+    public void TheRail_SaysWhoIsOnIt_InTheOrderTheyCame()
+    {
+        var rail = new Rail();
+        var (table, tom, jeri) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        var first = rail.Join(table, tom);
+        rail.Join(table, jeri);
+        rail.Join(table, tom);
+        rail.Who(table).Should().Equal(tom, jeri);
+
+        first.Dispose();
+        rail.Who(table).Should().Equal([tom, jeri], "tom's other tab is still open");
+        rail.Who(Guid.NewGuid()).Should().BeEmpty();
+    }
 }

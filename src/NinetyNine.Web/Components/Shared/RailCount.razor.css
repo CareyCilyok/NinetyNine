@@ -3,3 +3,23 @@
     font-size: var(--nn-text-sm);
     white-space: nowrap;
 }
+
+.nn-rail-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+}
+
+.nn-rail-who {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35em 0.75em;
+}
+
+.nn-rail-who__one {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    font-size: var(--nn-text-sm);
+}

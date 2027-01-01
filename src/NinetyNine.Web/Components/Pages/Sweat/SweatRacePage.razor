@@ -33,12 +33,13 @@
             <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active && !inRuns ? $" · {(toPoints ? "rack" : "game")} {active.RackNumber}" : "")</span>
             @if (counts) { <span>@RaceText.OwedRule(view.Session.Options)</span> }
             @if (RaceText.UnusualRule(view.Session.Options) is { } unusual) { <span>@unusual</span> }
-            <RailCount TableId="_race.Id" />
+            <RailCount TableId="_race.Id" Names />
         </p>
 
         @if (!_race.IsOver && !_race.PlayerIds.Contains(_viewerId))
         {
-            <CameraWatch Table="new(SessionId, true)" TableId="_race.Id" ViewerId="_viewerId" />
+            <CameraWatch Table="new(SessionId, true)" TableId="_race.Id" ViewerId="_viewerId"
+                         Score="OverlayText.For(new OverlayScore(null, _race))" />
         }
 
         <ul class="nn-sweat-race__score" aria-label="Score">

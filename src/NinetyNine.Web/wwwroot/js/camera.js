@@ -96,3 +96,12 @@ export function leave(key) {
   if (w.video) w.video.srcObject = null;
   watching.delete(key);
 }
+
+/** A viewer's own settings, kept in this browser only. */
+export function recall(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+export function remember(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* private browsing */ }
+}

@@ -35,7 +35,7 @@
                 {
                     <span>@Shooting()</span>
                 }
-                <RailCount TableId="_view.Id" />
+                <RailCount TableId="_view.Id" Names />
             </p>
             @if (_view.Pace is { } pace)
             {
@@ -45,7 +45,8 @@
 
         @if (!_view.IsOver && !_view.PlayerIds.Contains(_viewerId))
         {
-            <CameraWatch Table="new(GameId, false)" TableId="_view.Id" ViewerId="_viewerId" />
+            <CameraWatch Table="new(GameId, false)" TableId="_view.Id" ViewerId="_viewerId"
+                         Score="OverlayText.For(new OverlayScore(_view, null))" />
         }
 
         @foreach (var card in _view.Cards)

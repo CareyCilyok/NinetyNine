@@ -1,30 +1,68 @@
 @implements IDisposable
 @using NinetyNine.Web.Services
 @inject Rail Rail
+@inject IPlayerRepository Players
 
-@* "2 on the rail", for the shooter and the rail alike. Quiet on purpose: it is
-   not a live region, so nobody is interrupted in the middle of a frame. *@
-@if (_count > 0)
+@* Who is on the rail, by name and picture (owner, 2027-01-01): for the players in the box and for the rail alike.
+   Quiet on purpose: it is not a live region, so nobody is interrupted in the middle of a frame. *@
+@if (_who.Count > 0)
 {
-    <span class="nn-rail-count">@_count on the rail</span>
+    @if (Names)
+    {
+        <span class="nn-rail-who" aria-label="@Said()">
+            <span class="nn-rail-count">On the rail:</span>
+            @foreach (var (id, name) in _who)
+            {
+                <span class="nn-rail-who__one" @key="id">
+                    <PlayerAvatar PlayerId="id" Name="@name" SizePx="24" />
+                    <span>@name</span>
+                </span>
+            }
+        </span>
+    }
+    else
+    {
+        <span class="nn-rail-count" title="@Said()" aria-label="@Said()">
+            <AvatarStack Players="_who.Select(w => ((Guid?)w.Id, w.Name))" SizePx="20" />
+            @_who.Count on the rail
+        </span>
+    }
 }
 
 @code {
-    /// <summary>Match id, or game id for a game played alone.</summary>
+    /// <summary>Match id, or game id for a game played alone, or a set's session id.</summary>
     [Parameter, EditorRequired] public Guid TableId { get; set; }
 
-    private int _count;
+    /// <summary>Every name written out, where there is room (the sweat pages). Otherwise pictures, names on hover.</summary>
+    [Parameter] public bool Names { get; set; }
+
+    private List<(Guid Id, string Name)> _who = [];
+    private readonly Dictionary<Guid, string> _names = [];
 
     protected override void OnInitialized() => Rail.RailChanged += OnRailChanged;
 
-    protected override void OnParametersSet() => _count = Rail.Count(TableId);
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var who = new List<(Guid, string)>();
+        foreach (var id in Rail.Who(TableId))
+        {
+            if (!_names.TryGetValue(id, out var name))
+                _names[id] = name = (await Players.GetByIdAsync(id))?.DisplayName ?? "Someone";
+            who.Add((id, name));
+        }
+        _who = who;
+    }
+
+    private string Said() => $"On the rail: {string.Join(", ", _who.Select(w => w.Name))}";
 
     private void OnRailChanged(Guid tableId)
     {
         if (tableId != TableId) return;
-        _ = InvokeAsync(() =>
+        _ = InvokeAsync(async () =>
         {
-            _count = Rail.Count(TableId);
+            await LoadAsync();
             StateHasChanged();
         });
     }

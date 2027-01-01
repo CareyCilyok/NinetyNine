@@ -3,7 +3,8 @@
 
 @if (Footer is { } footer)
 {
-    <div class="nn-footer" role="status" aria-live="polite">
+    <div class="@(OnVideo ? "nn-footer nn-footer--on-video" : "nn-footer")" role="@(OnVideo ? null : "status")"
+         aria-live="@(OnVideo ? null : "polite")">
         <span class="nn-footer__title">@footer.Title</span>
         <ul class="nn-footer__sides">
             @foreach (var side in footer.Sides)
@@ -16,10 +17,13 @@
             }
         </ul>
         @if (footer.Status is { } status) { <span class="nn-footer__status">@status</span> }
-        <span class="nn-footer__brand">winnerbreaks.com</span>
+        @if (!OnVideo) { <span class="nn-footer__brand">winnerbreaks.com</span> }
     </div>
 }
 
 @code {
     [Parameter] public Footer? Footer { get; set; }
+
+    /// <summary>Laid over a camera on the sweat page, sized from the video, rather than along a stream's bottom.</summary>
+    [Parameter] public bool OnVideo { get; set; }
 }

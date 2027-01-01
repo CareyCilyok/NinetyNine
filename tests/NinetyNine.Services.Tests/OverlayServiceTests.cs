@@ -125,7 +125,7 @@ public class OverlayServiceTests
     }
 
     [Fact]
-    public async Task APlayerWhoDoesNotLetFriendsSweat_IsNotNamedOnTheStream()
+    public async Task EveryonePlaying_IsNamedOnTheStream_WhateverTheirSweatSwitch()
     {
         var carey = await Player("carey", sweatable: false);
         var tom = await Player("tom", sweatable: false);
@@ -143,8 +143,8 @@ public class OverlayServiceTests
         (await _service.ScoreAsync(carey)).Set!.Names.Should().BeEquivalentTo(new Dictionary<Guid, string>
         {
             [carey] = "carey",
-            [tom] = OverlayService.Opponent,
-        }, "carey chose to stream and is named; tom did not");
+            [tom] = "tom",
+        }, "everyone playing is named, as on the rail");
     }
 
     private sealed class Clock : TimeProvider

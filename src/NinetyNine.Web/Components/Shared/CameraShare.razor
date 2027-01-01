@@ -59,6 +59,7 @@
     private string? _connection;
     private string? _message;
     private bool _friendsCanSweat = true;
+    private int _playing = 1;
     private Guid? _startId;
     private List<CameraChoice> _cameras = [];
 
@@ -85,8 +86,9 @@
                     : "The camera can't show this game.";
                 return;
             }
-            await _js.InvokeVoidAsync("accept", started.Value.AnswerSdp);
-            _startId = started.Value.StartId;
+            await _js.InvokeVoidAsync("accept", started.Value!.AnswerSdp);
+            _startId = started.Value!.StartId;
+            _playing = started.Value.Playing;
             _on = true;
             _cameras = await _js.InvokeAsync<List<CameraChoice>>("cameras");
         }
@@ -137,7 +139,8 @@
 
     private string Status() =>
         _message ?? (_starting ? "Starting the camera…"
-            : !_friendsCanSweat ? "Friends can't sweat your games, so nobody can see this. Turn it on in the menu."
+            : !_friendsCanSweat && _playing == 1 ? "Your sweat switch is off, so nobody can see this. Turn it on in the menu."
+            : !_friendsCanSweat ? "Your sweat switch is off: your friends can't see this, but friends of the others playing can."
             : _connection switch
             {
                 "connected" => "Live to friends sweating this game",
