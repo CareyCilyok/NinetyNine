@@ -574,8 +574,8 @@ app.Use(async (context, next) =>
         // as text; these are the backstop if that ever slips.
         "form-action 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none';";
     context.Response.Headers.XContentTypeOptions = "nosniff";
-    // The camera is for this site's own pages only, and nothing here ever needs the microphone.
-    context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
+    // Camera and microphone for this site's own pages only: the microphone when a player turns the camera's Sound on.
+    context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()";
     await next();
 });
 

@@ -70,7 +70,7 @@ public sealed class RailService(
     public async Task<ServiceResult> DeleteAsync(Guid callerId, RailRef table, Guid messageId, CancellationToken ct = default)
     {
         if (await AccessAsync(callerId, table, ct) is not { } access) return ServiceResult.Fail(NotOnTheRail, "That rail isn't one you're on.");
-        if (await rail.GetMessageAsync(messageId, ct) is not { } message || message.TableId != access.TableId)
+        if (await rail.GetMessageAsync(messageId, ct) is not { DeletedAt: null } message || message.TableId != access.TableId)
             return ServiceResult.Fail(NotYours, "That message isn't here.");
         if (message.AuthorId != callerId && !access.IsPlayer) return ServiceResult.Fail(NotYours, "Only its author or a player can delete that.");
         await rail.DeleteMessageAsync(messageId, ct);
@@ -106,6 +106,12 @@ public sealed class RailService(
         return ServiceResult.Ok();
     }
 
+    public async Task<bool> CanAskAsync(Guid requesterId, RailRef table, CancellationToken ct = default) =>
+        await sweat.SeatsAsync(table.Id, table.IsSet, ct) is { IsLive: true } seats
+        && !seats.PlayerIds.Contains(requesterId)
+        && !await BlockedAsync(requesterId, seats.PlayerIds, ct)
+        && await AccessAsync(requesterId, table, ct) is null;
+
     public async Task<bool> HasAskedAsync(Guid requesterId, RailRef table, CancellationToken ct = default) =>
         await sweat.SeatsAsync(table.Id, table.IsSet, ct) is { } seats
         && await rail.GetPassAsync(seats.TableId, requesterId, ct) is { Status: RailPassStatus.Waiting };
@@ -135,8 +141,10 @@ public sealed class RailService(
         pass.Status = letIn ? RailPassStatus.Allowed : RailPassStatus.Declined;
         pass.DecidedBy = playerId;
         pass.DecidedAt = DateTime.UtcNow;
-        await rail.UpdatePassAsync(pass, ct);
-        return ServiceResult.Ok();
+        // Two players answering at once: the first answer stands.
+        return await rail.UpdatePassAsync(pass, RailPassStatus.Waiting, ct)
+            ? ServiceResult.Ok()
+            : ServiceResult.Fail(Answered, "That's been answered.");
     }
 
     public async Task<ServiceResult> RemoveAsync(Guid playerId, RailRef table, Guid guestId, CancellationToken ct = default)
@@ -148,7 +156,7 @@ public sealed class RailService(
         pass.Status = RailPassStatus.Removed;
         pass.DecidedBy = playerId;
         pass.DecidedAt = DateTime.UtcNow;
-        await rail.UpdatePassAsync(pass, ct);
+        await rail.UpdatePassAsync(pass, RailPassStatus.Allowed, ct);
         return ServiceResult.Ok();
     }
 

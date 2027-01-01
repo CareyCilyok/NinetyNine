@@ -1,5 +1,4 @@
 @inject IRailService RailService
-@inject ISweatService SweatService
 
 @* For somebody who is nobody's friend at a live table: ask the players to be let on the rail (owner, 2027-01-01). The
    request waits in the players' notifications; any one of them lets you in, for this game only. *@
@@ -26,9 +25,9 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        var seats = await SweatService.SeatsAsync(Table.Id, Table.IsSet);
-        _live = seats is { IsLive: true } && !seats.PlayerIds.Contains(ViewerId);
-        _asked = _live && await RailService.HasAskedAsync(ViewerId, Table);
+        // The same question the request itself asks, so the button tells nobody more than asking would.
+        _asked = await RailService.HasAskedAsync(ViewerId, Table);
+        _live = _asked || await RailService.CanAskAsync(ViewerId, Table);
     }
 
     private async Task AskAsync()

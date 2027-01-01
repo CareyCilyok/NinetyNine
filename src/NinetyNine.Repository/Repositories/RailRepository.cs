@@ -7,7 +7,7 @@ public sealed class RailRepository(INinetyNineDbContext db) : IRailRepository
 {
     public async Task<IReadOnlyList<RailMessage>> ListMessagesAsync(Guid tableId, int limit, CancellationToken ct = default)
     {
-        var newest = await db.RailMessages.Find(m => m.TableId == tableId)
+        var newest = await db.RailMessages.Find(m => m.TableId == tableId && m.DeletedAt == null)
             .SortByDescending(m => m.PostedAt).Limit(limit).ToListAsync(ct);
         newest.Reverse();
         return newest;
@@ -23,7 +23,8 @@ public sealed class RailRepository(INinetyNineDbContext db) : IRailRepository
         db.RailMessages.InsertOneAsync(message, cancellationToken: ct);
 
     public Task DeleteMessageAsync(Guid messageId, CancellationToken ct = default) =>
-        db.RailMessages.DeleteOneAsync(m => m.MessageId == messageId, ct);
+        db.RailMessages.UpdateOneAsync(m => m.MessageId == messageId,
+            Builders<RailMessage>.Update.Set(m => m.Body, "").Set(m => m.DeletedAt, DateTime.UtcNow), cancellationToken: ct);
 
     public async Task<RailPass?> GetPassAsync(Guid passId, CancellationToken ct = default) =>
         await db.RailPasses.Find(p => p.PassId == passId).FirstOrDefaultAsync(ct);
@@ -44,8 +45,9 @@ public sealed class RailRepository(INinetyNineDbContext db) : IRailRepository
     public Task AddPassAsync(RailPass pass, CancellationToken ct = default) =>
         db.RailPasses.InsertOneAsync(pass, cancellationToken: ct);
 
-    public Task UpdatePassAsync(RailPass pass, CancellationToken ct = default) =>
-        db.RailPasses.ReplaceOneAsync(p => p.PassId == pass.PassId, pass, cancellationToken: ct);
+    public async Task<bool> UpdatePassAsync(RailPass pass, RailPassStatus expected, CancellationToken ct = default) =>
+        (await db.RailPasses.ReplaceOneAsync(p => p.PassId == pass.PassId && p.Status == expected, pass, cancellationToken: ct))
+            .ModifiedCount == 1;
 
     public async Task DeleteByPlayerAsync(Guid playerId, CancellationToken ct = default)
     {

@@ -250,6 +250,9 @@ public sealed class RailTalkService(IRailService inner, IRailRepository passes, 
     public Task<ServiceResult> AskAsync(Guid requesterId, RailRef table, CancellationToken ct = default) =>
         inner.AskAsync(requesterId, table, ct);
 
+    public Task<bool> CanAskAsync(Guid requesterId, RailRef table, CancellationToken ct = default) =>
+        inner.CanAskAsync(requesterId, table, ct);
+
     public Task<bool> HasAskedAsync(Guid requesterId, RailRef table, CancellationToken ct = default) =>
         inner.HasAskedAsync(requesterId, table, ct);
 

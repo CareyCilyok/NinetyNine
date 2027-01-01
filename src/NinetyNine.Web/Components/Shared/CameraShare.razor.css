@@ -16,6 +16,11 @@
     color: #fff;
 }
 
+.nn-camera__toggle--sound {
+    border-color: var(--nn-accent, #1fa37a);
+    color: var(--nn-accent, #1fa37a);
+}
+
 .nn-camera__toggle--on::before {
     content: "\25CF\00a0";
 }

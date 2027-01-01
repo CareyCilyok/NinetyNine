@@ -160,6 +160,22 @@ public sealed class CameraServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task With_sound_the_room_goes_to_the_rail_and_without_it_only_the_picture()
+    {
+        var quiet = await _camera.StartAsync(Tom, Game, "offer", "0");
+        _camera.HasSound(Table).Should().BeFalse();
+        await _camera.WatchAsync(Friend, Game);
+        _cloudflare.Pulled.Last().Should().Equal("camera");
+
+        await _camera.StopAsync(quiet.Value!.StartId);
+        await _camera.StartAsync(Tom, Game, "offer", "0", soundMid: "1");
+        _camera.HasSound(Table).Should().BeTrue();
+        _cloudflare.Published.Last().Should().Equal(("0", "camera"), ("1", "sound"));
+        await _camera.WatchAsync(Friend, Game);
+        _cloudflare.Pulled.Last().Should().Equal("camera", "sound");
+    }
+
+    [Fact]
     public async Task The_player_is_told_how_many_are_playing()
     {
         (await _camera.StartAsync(Tom, Game, "offer", "0")).Value!.Playing.Should().Be(2);
@@ -184,17 +200,25 @@ public sealed class CameraServiceTests : IAsyncDisposable
         public List<string> Renegotiated { get; } = [];
 
         public Task<string> NewSessionAsync(CancellationToken ct = default) => Task.FromResult($"s{++_sessions}");
-        public Task<string> PublishAsync(string sessionId, string offerSdp, string mid, string trackName, CancellationToken ct = default) =>
-            Task.FromResult("answer");
-        public Task<(string OfferSdp, string Mid)> PullAsync(string sessionId, string remoteSessionId, string trackName, CancellationToken ct = default) =>
-            Task.FromResult(("pull-offer", "1"));
+        public List<IReadOnlyList<string>> Pulled { get; } = [];
+        public List<IReadOnlyList<(string Mid, string TrackName)>> Published { get; } = [];
+        public Task<string> PublishAsync(string sessionId, string offerSdp, IReadOnlyList<(string Mid, string TrackName)> tracks, CancellationToken ct = default)
+        {
+            Published.Add(tracks);
+            return Task.FromResult("answer");
+        }
+        public Task<(string OfferSdp, IReadOnlyList<string> Mids)> PullAsync(string sessionId, string remoteSessionId, IReadOnlyList<string> trackNames, CancellationToken ct = default)
+        {
+            Pulled.Add(trackNames);
+            return Task.FromResult(("pull-offer", (IReadOnlyList<string>)[.. trackNames.Select((_, n) => n.ToString())]));
+        }
         public Task RenegotiateAsync(string sessionId, string answerSdp, CancellationToken ct = default)
         {
             Renegotiated.Add(sessionId);
             return Task.CompletedTask;
         }
         public int FailCloses { get; set; }
-        public Task CloseAsync(string sessionId, string mid, CancellationToken ct = default)
+        public Task CloseAsync(string sessionId, IReadOnlyList<string> mids, CancellationToken ct = default)
         {
             if (FailCloses > 0)
             {

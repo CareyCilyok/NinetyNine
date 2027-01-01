@@ -473,7 +473,7 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 **Sweat takes you to The Rail**: the live score, the camera and the talk on one page (`Shared/TheRailLayout`; design and
 mockup in `docs/design/the-rail/`, the owner's answers 2027-01-01).
 
-- **The rail types; the players in the box answer by voice** (push to talk, with the camera). `IRailService.SayAsync`
+- **The rail types; the players in the box answer by voice** (the camera's Sound switch). `IRailService.SayAsync`
   refuses a player. Players read The Rail in a panel on the scoring screens (`Shared/RailPanel`) that opens only when
   tapped: a quiet count on its button, never a pop-up, no notification for a message.
 - Messages are plain text (`FeedbackService.Clean`), 20 an hour, deletable by the author or any player, hidden both ways
@@ -516,8 +516,11 @@ options not taken: `docs/design/live-stream/`.
 - **Who may watch is the sweat rules** (`ICameraTables`, through `ISweatService`), asked again on every change of score
   and every 30 seconds. Losing the game, unfriending, a block or turning off "friends can sweat" cuts a viewer at
   Cloudflare, not just on the page. Only somebody playing may show a game, one camera a table.
-- **Never the microphone.** The browser is asked for video only, and `Permissions-Policy` forbids the microphone. A
-  change to that is an owner decision (the room's music, and whoever is talking at the table).
+- **Sound is the player's switch** (owner, 2027-01-01: on or off, no push to talk). Off, the browser is never asked for
+  the microphone. On, the room goes to the rail with the picture (a `sound` track beside `camera`); changing it while
+  streaming starts the stream again, so the microphone really stops. Both the switch and the camera chosen are kept
+  in the player's browser, so streaming is one click. Viewers hear it only after tapping "Turn on sound".
+  `Permissions-Policy` allows camera and microphone for this site only.
 - The keys (`Realtime:*`, the `CF_*` GitLab variables) never leave the server; browsers get TURN credentials for 4 hours.
 - The camera ends with the page, the game, Stop, or an unplugged camera. Nothing about it is stored.
 - Not offered below 700px wide: a phone can't both score and film. The preview sits bottom right, over nothing.

@@ -1904,10 +1904,21 @@ async function sweatChecks(shooter) {
     await sleep(400);
     check("camera: the button shows on a laptop",
           await shooter.eval(`getComputedStyle(document.querySelector('[data-nn-camera]')).display !== 'none'`));
+    // With the room's sound (a made-up microphone too).
+    if (await shooter.eval(`/Sound off/.test(document.querySelector('[data-nn-sound]')?.textContent ?? '')`)) {
+      await shooter.eval(`document.querySelector('[data-nn-sound]').click()`);
+      await sleep(400);
+    }
     await shooter.eval(`document.querySelector('[data-nn-camera]').click()`);
-    check("camera: the shooter's camera goes live",
-          await shooter.waitFor(async () => /Live on the rail/.test(await status()), 20000), await status());
+    check("camera: the shooter's camera goes live, with sound",
+          await shooter.waitFor(async () => /Live on the rail, with sound/.test(await status()), 20000), await status());
     check("camera: a friend sweating sees it without a reload", await friend.waitFor(playing, 20000), await body(friend));
+    check("camera: the friend's sound stays off until they turn it on",
+          await friend.waitFor(() => friend.eval(`!!document.querySelector('[data-nn-hear]') && document.querySelector('.nn-camera-watch__video').muted`), 8000));
+    await friend.eval(`document.querySelector('[data-nn-hear]').click()`);
+    check("camera: one tap and they hear the room",
+          await friend.waitFor(() => friend.eval(`!document.querySelector('.nn-camera-watch__video').muted
+            && document.querySelector('.nn-camera-watch__video').srcObject?.getAudioTracks().length === 1`), 8000));
     const onVideo = () => friend.eval(`!!document.querySelector('.nn-camera-watch__score .nn-footer')`);
     check("camera: the score is laid over the video, see-through",
           await friend.waitFor(onVideo, 5000) && await friend.eval(
@@ -1919,6 +1930,7 @@ async function sweatChecks(shooter) {
     await level(70);
     check("camera: and back on", await friend.waitFor(onVideo, 5000));
     await shooter.eval(`document.querySelector('.nn-camera__stop').click()`);
+    await shooter.eval(`document.querySelector('[data-nn-sound]').click()`);   // leave it as it was: off
     check("camera: stopping it takes it off the friend's page",
           await friend.waitFor(() => friend.eval(`!document.querySelector('.nn-camera-watch')`), 10000));
   } else {

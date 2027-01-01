@@ -6,8 +6,9 @@
 @inject IPlayerRepository Players
 @inject ILogger<CameraShare> Logger
 
-@* On the scoring screens: a player shows their camera to friends sweating the game. Only the picture: the browser is
-   never asked for the microphone. Leaving the page, finishing the game or pressing Stop ends it. *@
+@* On the scoring screens: a player streams their camera to the rail, in one click with the camera used last time. The
+   Sound switch (remembered too) adds the room's sound; off, the browser is never asked for the microphone. Leaving
+   the page, finishing the game or pressing Stop ends it. *@
 @if (Camera.IsAvailable)
 {
     @if (_on || _starting)
@@ -24,6 +25,11 @@
             Stream to the rail
         </button>
     }
+    <button type="button" class="@(_sound ? "nn-camera__toggle nn-camera__toggle--sound" : "nn-camera__toggle")"
+            aria-pressed="@(_sound ? "true" : "false")" @onclick="ToggleSoundAsync" disabled="@_starting" data-nn-sound
+            title="@(_sound ? "The rail hears the room. Tap for picture only." : "Picture only. Tap to let the rail hear the room.")">
+        @(_sound ? "Sound on" : "Sound off")
+    </button>
     <span class="nn-camera__preview" hidden="@(!_on && !_starting && _message is null)">
         <video @ref="_video" class="nn-camera__video" hidden="@(!_on && !_starting)" playsinline muted autoplay></video>
         <span class="nn-camera__status" role="status">@Status()</span>
@@ -63,6 +69,34 @@
     private int _playing = 1;
     private Guid? _startId;
     private List<CameraChoice> _cameras = [];
+    private bool _sound;
+    private bool _soundLive;
+    private const string SoundKey = "nn-camera-sound";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !Camera.IsAvailable) return;
+        try
+        {
+            _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/camera.js");
+            _sound = await _js.InvokeAsync<string?>("recall", SoundKey) == "on";
+            StateHasChanged();
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    /// <summary>Remembered for next time. While streaming it starts again with or without the microphone.</summary>
+    private async Task ToggleSoundAsync()
+    {
+        _sound = !_sound;
+        try { if (_js is not null) await _js.InvokeVoidAsync("remember", SoundKey, _sound ? "on" : "off"); }
+        catch (Exception e) when (e is JSException or JSDisconnectedException) { }
+        if (_on)
+        {
+            await StopAsync();
+            await StartAsync();
+        }
+    }
 
     public sealed record CameraChoice(string Id, string Label, bool Current);
 
@@ -78,8 +112,8 @@
             _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/camera.js");
             _self ??= DotNetObjectReference.Create(this);
             var ice = await Camera.IceServersAsync();
-            var offer = await _js.InvokeAsync<Offer>("offer", _video, ice, null, _self);
-            var started = await Camera.StartAsync(PlayerId, Table, offer.Sdp, offer.Mid);
+            var offer = await _js.InvokeAsync<Offer>("offer", _video, ice, null, _self, _sound);
+            var started = await Camera.StartAsync(PlayerId, Table, offer.Sdp, offer.Mid, offer.SoundMid);
             if (!started.Success)
             {
                 await StopBrowserAsync();
@@ -93,7 +127,9 @@
             _playing = started.Value.Playing;
             _on = true;
             _cameras = await _js.InvokeAsync<List<CameraChoice>>("cameras");
+            _soundLive = offer.SoundMid is not null;
             if (offer.FellBack) _notice = "Your usual camera isn't connected, so this is the default one.";
+            if (offer.SoundFailed) _notice = "The microphone didn't start, so the rail gets the picture only.";
         }
         catch (JSException e)
         {
@@ -147,7 +183,7 @@
             : !_friendsCanSweat ? "Your sweat switch is off: your friends can't see this, but friends of the others playing can."
             : _connection switch
             {
-                "connected" => "Live on the rail",
+                "connected" => _soundLive ? "Live on the rail, with sound" : "Live on the rail",
                 "failed" or "disconnected" => "Connection lost. Stop the camera and start it again.",
                 _ => "Connecting…",
             });
@@ -167,5 +203,5 @@
         _self?.Dispose();
     }
 
-    private sealed record Offer(string Sdp, string Mid, bool FellBack);
+    private sealed record Offer(string Sdp, string Mid, string? SoundMid, bool FellBack, bool SoundFailed);
 }

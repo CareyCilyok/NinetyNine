@@ -11,16 +11,16 @@ public interface IRealtimeClient
 {
     Task<string> NewSessionAsync(CancellationToken ct = default);
 
-    /// <summary>Sends the camera's offer for one video track; returns Cloudflare's answer.</summary>
-    Task<string> PublishAsync(string sessionId, string offerSdp, string mid, string trackName, CancellationToken ct = default);
+    /// <summary>Sends the camera's offer for its tracks (mid and name each); returns Cloudflare's answer.</summary>
+    Task<string> PublishAsync(string sessionId, string offerSdp, IReadOnlyList<(string Mid, string TrackName)> tracks, CancellationToken ct = default);
 
-    /// <summary>Asks for another session's track; returns Cloudflare's offer and the track's mid in this session.</summary>
-    Task<(string OfferSdp, string Mid)> PullAsync(string sessionId, string remoteSessionId, string trackName, CancellationToken ct = default);
+    /// <summary>Asks for another session's tracks; returns Cloudflare's offer and the tracks' mids in this session.</summary>
+    Task<(string OfferSdp, IReadOnlyList<string> Mids)> PullAsync(string sessionId, string remoteSessionId, IReadOnlyList<string> trackNames, CancellationToken ct = default);
 
     Task RenegotiateAsync(string sessionId, string answerSdp, CancellationToken ct = default);
 
-    /// <summary>Stops a track at Cloudflare. A session Cloudflare no longer knows counts as stopped.</summary>
-    Task CloseAsync(string sessionId, string mid, CancellationToken ct = default);
+    /// <summary>Stops tracks at Cloudflare. A session Cloudflare no longer knows counts as stopped.</summary>
+    Task CloseAsync(string sessionId, IReadOnlyList<string> mids, CancellationToken ct = default);
 
     /// <summary>Short-lived TURN credentials for one browser, as the <c>iceServers</c> of an RTCPeerConnection.</summary>
     Task<JsonElement> IceServersAsync(CancellationToken ct = default);
@@ -44,32 +44,34 @@ public sealed class HttpRealtimeClient(HttpClient http, IOptions<RealtimeOptions
         return json["sessionId"]?.GetValue<string>() ?? throw Fail("gave no session");
     }
 
-    public async Task<string> PublishAsync(string sessionId, string offerSdp, string mid, string trackName, CancellationToken ct = default)
+    public async Task<string> PublishAsync(string sessionId, string offerSdp, IReadOnlyList<(string Mid, string TrackName)> tracks, CancellationToken ct = default)
     {
         var json = await SfuAsync(HttpMethod.Post, $"/sessions/{Id(sessionId)}/tracks/new", new JsonObject
         {
             ["sessionDescription"] = new JsonObject { ["type"] = "offer", ["sdp"] = offerSdp },
-            ["tracks"] = new JsonArray(new JsonObject { ["location"] = "local", ["mid"] = mid, ["trackName"] = trackName }),
+            ["tracks"] = new JsonArray([.. tracks.Select(t =>
+                (JsonNode)new JsonObject { ["location"] = "local", ["mid"] = t.Mid, ["trackName"] = t.TrackName })]),
         }, ct);
         TrackOk(json);
         return json["sessionDescription"]?["sdp"]?.GetValue<string>() ?? throw Fail("gave no answer");
     }
 
-    public async Task<(string OfferSdp, string Mid)> PullAsync(string sessionId, string remoteSessionId, string trackName, CancellationToken ct = default)
+    public async Task<(string OfferSdp, IReadOnlyList<string> Mids)> PullAsync(string sessionId, string remoteSessionId, IReadOnlyList<string> trackNames, CancellationToken ct = default)
     {
         var json = await SfuAsync(HttpMethod.Post, $"/sessions/{Id(sessionId)}/tracks/new", new JsonObject
         {
-            ["tracks"] = new JsonArray(new JsonObject
+            ["tracks"] = new JsonArray([.. trackNames.Select(name => (JsonNode)new JsonObject
             {
                 ["location"] = "remote",
                 ["sessionId"] = remoteSessionId,
-                ["trackName"] = trackName,
-            }),
+                ["trackName"] = name,
+            })]),
         }, ct);
         TrackOk(json);
         var offer = json["sessionDescription"]?["sdp"]?.GetValue<string>() ?? throw Fail("gave no offer");
-        var mid = json["tracks"]?[0]?["mid"]?.ToString() ?? throw Fail("gave no track");
-        return (offer, mid);
+        var mids = (json["tracks"] as JsonArray)?.Select(t => t?["mid"]?.ToString()).OfType<string>().ToList() ?? [];
+        if (mids.Count != trackNames.Count) throw Fail("gave too few tracks");
+        return (offer, mids);
     }
 
     public async Task RenegotiateAsync(string sessionId, string answerSdp, CancellationToken ct = default) =>
@@ -78,13 +80,13 @@ public sealed class HttpRealtimeClient(HttpClient http, IOptions<RealtimeOptions
             ["sessionDescription"] = new JsonObject { ["type"] = "answer", ["sdp"] = answerSdp },
         }, ct);
 
-    public async Task CloseAsync(string sessionId, string mid, CancellationToken ct = default)
+    public async Task CloseAsync(string sessionId, IReadOnlyList<string> mids, CancellationToken ct = default)
     {
         try
         {
             var json = await SfuAsync(HttpMethod.Put, $"/sessions/{Id(sessionId)}/tracks/close", new JsonObject
             {
-                ["tracks"] = new JsonArray(new JsonObject { ["mid"] = mid }),
+                ["tracks"] = new JsonArray([.. mids.Select(mid => (JsonNode)new JsonObject { ["mid"] = mid })]),
                 ["force"] = true,
             }, ct);
             TrackOk(json);

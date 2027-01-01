@@ -22,6 +22,13 @@
         </div>
         <figcaption class="nn-camera-watch__status">
             <span role="status">@Status()</span>
+            @if (Camera.HasSound(TableId))
+            {
+                <button type="button" class="btn btn-sm @(_hearing ? "btn-outline-secondary" : "btn-primary")" @onclick="ToggleHearingAsync"
+                        data-nn-hear>
+                    @(_hearing ? "Mute" : "Turn on sound")
+                </button>
+            }
             @if (Score is not null)
             {
                 <label class="nn-camera-watch__level">
@@ -117,6 +124,15 @@
         catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
     }
 
+    private bool _hearing;
+
+    /// <summary>The viewer's tap: browsers play a page's sound only after one.</summary>
+    private async Task ToggleHearingAsync()
+    {
+        try { if (_js is not null) _hearing = await _js.InvokeAsync<bool>("hear", _key, !_hearing); }
+        catch (Exception e) when (e is JSException or JSDisconnectedException) { }
+    }
+
     private string LevelText() => _scoreLevel == 0 ? "Off" : $"{_scoreLevel}%";
 
     private async Task RetryAsync()
@@ -134,6 +150,7 @@
         {
             _on = Camera.IsOn(TableId);
             await LeaveAsync();     // on again: a new camera, so watch afresh; off: stop
+            _hearing = false;
             _failed = false;
             _connection = null;
             StateHasChanged();

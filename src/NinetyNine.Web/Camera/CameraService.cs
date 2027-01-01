@@ -23,7 +23,8 @@ public sealed class CameraService : IAsyncDisposable
     public const string NotYourTable = "NotYourTable";
     public const string CameraInUse = "CameraInUse";
     public const string NotAvailable = "CameraNotAvailable";
-    private const string Track = "camera";
+    private const string Picture = "camera";
+    private const string Sound = "sound";
 
     private readonly IRealtimeClient _cloudflare;
     private readonly ICameraTables _tables;
@@ -32,12 +33,13 @@ public sealed class CameraService : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<Guid, Sender> _senders = [];     // by table
     private readonly Dictionary<Guid, Watcher> _watchers = [];   // by watch id
-    private readonly List<(string SessionId, string Mid)> _unclosed = [];   // closes Cloudflare didn't confirm
+    private readonly List<(string SessionId, IReadOnlyList<string> Mids)> _unclosed = [];   // closes Cloudflare didn't confirm
     private readonly Rail _rail;
     private readonly Timer _timer;
 
-    private sealed record Sender(Guid PlayerId, CameraTable Table, IReadOnlyCollection<Guid> PlayerIds, string SessionId, string Mid, Guid StartId);
-    private sealed record Watcher(Guid ViewerId, Guid TableId, CameraTable Table, string SessionId, string Mid);
+    private sealed record Sender(Guid PlayerId, CameraTable Table, IReadOnlyCollection<Guid> PlayerIds, string SessionId,
+        IReadOnlyList<string> Mids, bool HasSound, Guid StartId);
+    private sealed record Watcher(Guid ViewerId, Guid TableId, CameraTable Table, string SessionId, IReadOnlyList<string> Mids);
 
     public CameraService(IRealtimeClient cloudflare, ICameraTables tables, Rail rail, IOptions<RealtimeOptions> options,
         ILogger<CameraService> log, TimeSpan? recheckEvery = null)
@@ -63,6 +65,12 @@ public sealed class CameraService : IAsyncDisposable
         lock (_senders) return _senders.ContainsKey(tableId);
     }
 
+    /// <summary>Whether the camera on this table carries the room's sound (the player's Sound switch).</summary>
+    public bool HasSound(Guid tableId)
+    {
+        lock (_senders) return _senders.TryGetValue(tableId, out var s) && s.HasSound;
+    }
+
     public Task<JsonElement> IceServersAsync(CancellationToken ct = default) => _cloudflare.IceServersAsync(ct);
 
     /// <summary>
@@ -71,7 +79,7 @@ public sealed class CameraService : IAsyncDisposable
     /// an id the page gives back to stop it.
     /// </summary>
     public async Task<ServiceResult<CameraStarted>> StartAsync(
-        Guid playerId, CameraTable table, string offerSdp, string mid, CancellationToken ct = default)
+        Guid playerId, CameraTable table, string offerSdp, string mid, string? soundMid = null, CancellationToken ct = default)
     {
         if (!_configured) return ServiceResult<CameraStarted>.Fail(NotAvailable, "This site has no video.");
         var access = await _tables.AccessAsync(playerId, table, ct);
@@ -85,8 +93,11 @@ public sealed class CameraService : IAsyncDisposable
                 return ServiceResult<CameraStarted>.Fail(CameraInUse, "Somebody else's camera is on this game.");
 
             var session = await _cloudflare.NewSessionAsync(ct);
-            var answer = await _cloudflare.PublishAsync(session, offerSdp, mid, Track, ct);
-            var sender = new Sender(playerId, table, access.PlayerIds, session, mid, Guid.NewGuid());
+            List<(string, string)> tracks = [(mid, Picture)];
+            if (soundMid is not null) tracks.Add((soundMid, Sound));
+            var answer = await _cloudflare.PublishAsync(session, offerSdp, tracks, ct);
+            var sender = new Sender(playerId, table, access.PlayerIds, session,
+                soundMid is null ? [mid] : [mid, soundMid], soundMid is not null, Guid.NewGuid());
             if (old is not null) await StopLockedAsync(access.TableId, old, ct);
             lock (_senders) _senders[access.TableId] = sender;
             _log.LogInformation("Camera on for table {TableId}", access.TableId);
@@ -125,9 +136,9 @@ public sealed class CameraService : IAsyncDisposable
             if (!_senders.TryGetValue(access.TableId, out var sender))
                 return ServiceResult<CameraWatch>.Fail(CameraOff, "The camera is off.");
             var session = await _cloudflare.NewSessionAsync(ct);
-            var (offer, mid) = await _cloudflare.PullAsync(session, sender.SessionId, Track, ct);
+            var (offer, mids) = await _cloudflare.PullAsync(session, sender.SessionId, sender.HasSound ? [Picture, Sound] : [Picture], ct);
             var watchId = Guid.NewGuid();
-            lock (_watchers) _watchers[watchId] = new Watcher(viewerId, access.TableId, table, session, mid);
+            lock (_watchers) _watchers[watchId] = new Watcher(viewerId, access.TableId, table, session, mids);
             return ServiceResult<CameraWatch>.Ok(new CameraWatch(watchId, offer));
         }
         finally { _gate.Release(); }
@@ -148,16 +159,16 @@ public sealed class CameraService : IAsyncDisposable
     {
         Watcher? watcher;
         lock (_watchers) _watchers.Remove(watchId, out watcher);
-        if (watcher is not null) await CloseQuietlyAsync(watcher.SessionId, watcher.Mid, ct);
+        if (watcher is not null) await CloseQuietlyAsync(watcher.SessionId, watcher.Mids, ct);
     }
 
     /// <summary>Asks the sweat rules again about everyone connected, and stops whatever they no longer allow.</summary>
     public async Task RecheckAsync(CancellationToken ct = default)
     {
         // Each on its own: one that fails, or times out, must not spare the others.
-        List<(string SessionId, string Mid)> unclosed;
+        List<(string SessionId, IReadOnlyList<string> Mids)> unclosed;
         lock (_unclosed) { unclosed = [.. _unclosed]; _unclosed.Clear(); }
-        foreach (var (sessionId, mid) in unclosed) await CloseQuietlyAsync(sessionId, mid, ct);
+        foreach (var (sessionId, mids) in unclosed) await CloseQuietlyAsync(sessionId, mids, ct);
 
         List<KeyValuePair<Guid, Sender>> senders;
         lock (_senders) senders = [.. _senders];
@@ -206,7 +217,7 @@ public sealed class CameraService : IAsyncDisposable
         try
         {
             // The camera's own track first: with it closed, nothing reaches anybody, whatever happens to the rest.
-            await CloseQuietlyAsync(sender.SessionId, sender.Mid, ct);
+            await CloseQuietlyAsync(sender.SessionId, sender.Mids, ct);
             List<KeyValuePair<Guid, Watcher>> watching;
             lock (_watchers) watching = [.. _watchers.Where(w => w.Value.TableId == tableId)];
             foreach (var (watchId, _) in watching) await LeaveAsync(watchId, ct);
@@ -216,13 +227,13 @@ public sealed class CameraService : IAsyncDisposable
     }
 
     /// <summary>A close Cloudflare doesn't confirm, timeouts included, is tried again at every recheck.</summary>
-    private async Task CloseQuietlyAsync(string sessionId, string mid, CancellationToken ct)
+    private async Task CloseQuietlyAsync(string sessionId, IReadOnlyList<string> mids, CancellationToken ct)
     {
-        try { await _cloudflare.CloseAsync(sessionId, mid, ct); }
+        try { await _cloudflare.CloseAsync(sessionId, mids, ct); }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
             _log.LogWarning(e, "Cloudflare did not close a track; trying again at the next recheck");
-            lock (_unclosed) _unclosed.Add((sessionId, mid));
+            lock (_unclosed) _unclosed.Add((sessionId, mids));
         }
     }
 

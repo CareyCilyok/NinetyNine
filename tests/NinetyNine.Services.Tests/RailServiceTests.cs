@@ -88,6 +88,38 @@ public class RailServiceTests
     }
 
     [Fact]
+    public async Task Deleting_messages_does_not_give_more_of_the_twenty()
+    {
+        var george = await Player("george");
+        var friend = await Player("friend", george);
+        var table = await Table(george);
+
+        for (var i = 0; i < IRailService.MaxPerHour; i++)
+        {
+            var said = (await _rail.SayAsync(friend, table, $"#{i}")).Value!;
+            (await _rail.DeleteAsync(friend, table, said.MessageId)).Success.Should().BeTrue();
+        }
+        (await _rail.SayAsync(friend, table, "one more")).ErrorCode.Should().Be(RailService.TooMany);
+        (await _rail.GetAsync(george, table)).Value!.Messages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Only_somebody_who_may_ask_is_offered_the_button()
+    {
+        var george = await Player("george");
+        var friend = await Player("friend", george);
+        var stranger = await Player("stranger");
+        var blocked = await Player("blocked");
+        var table = await Table(george);
+        await _friends.BlockPlayerAsync(george, blocked);
+
+        (await _rail.CanAskAsync(stranger, table)).Should().BeTrue();
+        (await _rail.CanAskAsync(friend, table)).Should().BeFalse("already on the rail");
+        (await _rail.CanAskAsync(george, table)).Should().BeFalse("playing");
+        (await _rail.CanAskAsync(blocked, table)).Should().BeFalse("blocked");
+    }
+
+    [Fact]
     public async Task The_author_or_a_player_can_delete_a_message_and_nobody_else()
     {
         var george = await Player("george");

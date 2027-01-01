@@ -44,6 +44,9 @@ public interface IRailService
     /// <summary>Somebody who can't sweat a live game asks to join its rail. The players hear in their notifications.</summary>
     Task<ServiceResult> AskAsync(Guid requesterId, RailRef table, CancellationToken ct = default);
 
+    /// <summary>Whether this person may ask to join: a live table, nobody's friend there, not blocked either way.</summary>
+    Task<bool> CanAskAsync(Guid requesterId, RailRef table, CancellationToken ct = default);
+
     /// <summary>Whether this person has asked to join this table's rail and is waiting.</summary>
     Task<bool> HasAskedAsync(Guid requesterId, RailRef table, CancellationToken ct = default);
 

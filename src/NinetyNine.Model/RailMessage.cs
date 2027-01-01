@@ -23,4 +23,7 @@ public class RailMessage
     public DateTime PostedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime ExpiresAt { get; set; } = DateTime.UtcNow + KeptFor;
+
+    /// <summary>Deleted: the text is gone and it isn't shown, but it still counts toward the hourly limit.</summary>
+    public DateTime? DeletedAt { get; set; }
 }

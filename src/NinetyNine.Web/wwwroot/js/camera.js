@@ -1,5 +1,6 @@
 // The browser half of a player's camera and of friends watching it. Video goes from here to Cloudflare and from
-// there to each friend; the server only brokers who may connect (Camera/CameraService.cs). No microphone, ever.
+// there to each friend; the server only brokers who may connect (Camera/CameraService.cs). The microphone only when
+// the player's Sound switch is on.
 
 let sender = null;              // { pc, stream, video, helper }
 const watching = new Map();     // key -> { pc, video, helper }
@@ -24,8 +25,8 @@ function show(video, stream) {
   video.play().catch(() => { });
 }
 
-/** Opens the camera and makes an offer for one video track. Returns { sdp, mid }. */
-export async function offer(video, iceServers, deviceId, helper) {
+/** Opens the camera (and the microphone, with sound) and makes an offer. Returns { sdp, mid, soundMid, ... }. */
+export async function offer(video, iceServers, deviceId, helper, sound) {
   stop();
   // The camera used last time, unless it's been unplugged: then the default one.
   const remembered = deviceId ?? recall(CAMERA);
@@ -42,11 +43,21 @@ export async function offer(video, iceServers, deviceId, helper) {
   const track = stream.getVideoTracks()[0];
   track.addEventListener("ended", () => report(helper, "ended"));
   const transceiver = pc.addTransceiver(track, { direction: "sendonly" });
+  // The room's sound, if the player wants it. Refused or missing, the picture still goes.
+  let soundTransceiver = null, soundFailed = false;
+  if (sound) {
+    try {
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const heard = mic.getAudioTracks()[0];
+      stream.addTrack(heard);
+      soundTransceiver = pc.addTransceiver(heard, { direction: "sendonly" });
+    } catch { soundFailed = true; }
+  }
   pc.addEventListener("connectionstatechange", () => report(helper, pc.connectionState));
   await pc.setLocalDescription(await pc.createOffer());
   show(video, stream);
   sender = { pc, stream, video, helper };
-  return { sdp: pc.localDescription.sdp, mid: transceiver.mid, fellBack };
+  return { sdp: pc.localDescription.sdp, mid: transceiver.mid, soundMid: soundTransceiver?.mid ?? null, fellBack, soundFailed };
 }
 
 /** Cloudflare's answer to the offer. */
@@ -68,9 +79,11 @@ export async function use(deviceId) {
   const stream = await open(deviceId);
   const track = stream.getVideoTracks()[0];
   track.addEventListener("ended", () => report(sender?.helper, "ended"));
-  await sender.pc.getSenders()[0].replaceTrack(track);
-  sender.stream.getTracks().forEach((t) => t.stop());
-  sender.stream = stream;
+  await sender.pc.getSenders().find((s) => s.track?.kind === "video" || s.track === null)?.replaceTrack(track);
+  // Keep the microphone; swap only the picture.
+  sender.stream.getVideoTracks().forEach((t) => { t.stop(); sender.stream.removeTrack(t); });
+  sender.stream.addTrack(track);
+  stream.getAudioTracks().forEach((t) => t.stop());
   show(sender.video, stream);
   remember(CAMERA, deviceId);
 }
@@ -87,12 +100,23 @@ export function stop() {
 export async function watch(key, video, iceServers, offerSdp, helper) {
   leave(key);
   const pc = new RTCPeerConnection({ iceServers, bundlePolicy: "max-bundle" });
-  pc.addEventListener("track", (e) => show(video, e.streams[0] ?? new MediaStream([e.track])));
+  // Picture and sound arrive as separate tracks: one stream for the video element, muted until the viewer says.
+  const incoming = new MediaStream();
+  pc.addEventListener("track", (e) => { incoming.addTrack(e.track); show(video, incoming); });
   pc.addEventListener("connectionstatechange", () => report(helper, pc.connectionState));
   await pc.setRemoteDescription({ type: "offer", sdp: offerSdp });
   await pc.setLocalDescription(await pc.createAnswer());
   watching.set(key, { pc, video, helper });
   return pc.localDescription.sdp;
+}
+
+/** The viewer's choice, with a tap: browsers play sound only after one. */
+export function hear(key, on) {
+  const w = watching.get(key);
+  if (!w?.video) return false;
+  w.video.muted = !on;
+  w.video.play().catch(() => { });
+  return !w.video.muted;
 }
 
 export function leave(key) {
