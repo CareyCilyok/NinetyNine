@@ -464,6 +464,23 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 - A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
 - The shooter sees "2 on the rail" and nothing else. No pop-ups and no messages during play.
 
+### Score footer for streaming (`/overlay/{token}`, `/settings/stream`)
+
+A see-through page with the score along the bottom, which a player adds to their own streaming app (OBS's browser
+source, or a phone app that takes a web overlay). NinetyNine sends no video: the streaming app lays the page over the
+camera and sends it to YouTube, Twitch or wherever. Design and the options not taken (friends watching video on the
+site, NinetyNine sending to the platforms itself): `docs/design/live-stream/00-feasibility.md`.
+
+- **The address is the secret** (`Player.OverlayToken`, 32 random bytes), because a streaming app can't sign in. The
+  player makes, renews (the old one stops) or turns it off at `/settings/stream`. Deleting an account removes it.
+- `IOverlayService.ScoreAsync` shows the owner's latest 99 game, match or set, live or finished within
+  `ISweatService.LiveFor`, through `ISweatService` with the owner as the viewer: the rail's view, finished frames only.
+  The owner is in the game, so their choice to stream shows the other players' names and scores.
+- **Never put on it** where the game is played, the handicap notes, avatars or anything typed by a player other than
+  display names. `OverlayText` writes what it says, for the page and the settings preview alike.
+- It follows the `Rail`, so a finished frame or a press in a set shows at once. An address that isn't one shows nothing,
+  never an error on somebody's stream, and the reconnect panel is hidden on it (`app.css`, `:has(.nn-overlay)`).
+
 ### Unread counts (the menu)
 
 `Web/Services/Inbox.cs` says when something waiting for a player has changed, and `Sidebar` counts again over its

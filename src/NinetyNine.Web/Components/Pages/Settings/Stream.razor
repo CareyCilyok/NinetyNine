@@ -1,0 +1,115 @@
+@page "/settings/stream"
+@attribute [Authorize]
+@using NinetyNine.Web.Services
+@inject IOverlayService Overlays
+@inject IHttpContextAccessor HttpContextAccessor
+@inject NavigationManager Navigation
+
+@*
+    The score footer for streaming: the player's own link to /overlay/{token}, which a streaming app lays over
+    their video. Making, renewing and removing it. A plain form post, so it needs no circuit.
+*@
+
+<PageTitle>Score footer for streaming &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-stream">
+    <h1>Score footer for streaming</h1>
+    <p>
+        Streaming your game with OBS, or another streaming app? Add this link to it and the score runs along the
+        bottom of your video, updating as you play: 99, a set, any game the app scores.
+    </p>
+
+    @if (_message is not null)
+    {
+        <div class="alert alert-info" role="status">@_message</div>
+    }
+
+    @if (_token is null)
+    {
+        <form method="post" @formname="stream" @onsubmit="ChangeAsync">
+            <AntiforgeryToken />
+            <button type="submit" name="Action" value="renew" class="btn btn-primary">Make my link</button>
+        </form>
+    }
+    else
+    {
+        <label class="form-label" for="overlay-link">Your link</label>
+        <input id="overlay-link" class="form-control nn-stream__link" readonly value="@Link" />
+        <p class="form-text">
+            Anybody with this link sees the score of whatever you're playing, so keep it to yourself. It never says
+            where you are playing.
+        </p>
+
+        <h2 class="h5 mt-4">Now</h2>
+        @if (_footer is { } footer)
+        {
+            <div class="nn-footer-preview"><ScoreFooter Footer="footer" /></div>
+        }
+        else
+        {
+            <p class="text-muted">Nothing on the table. Start a game or a set and the footer appears by itself.</p>
+        }
+
+        <h2 class="h5 mt-4">Adding it to OBS</h2>
+        <ol>
+            <li>In <strong>Sources</strong>, press <strong>+</strong> and choose <strong>Browser</strong>.</li>
+            <li>Paste your link as the <strong>URL</strong>, and set the width and height to your canvas, such as 1920 and 1080.</li>
+            <li>Put it above your camera in the list of sources.</li>
+        </ol>
+        <p class="form-text">
+            A phone streaming app works too if it can add a web page, or "browser overlay", over the camera.
+        </p>
+
+        <form method="post" @formname="stream" @onsubmit="ChangeAsync" class="nn-stream__actions">
+            <AntiforgeryToken />
+            <button type="submit" name="Action" value="renew" class="btn btn-outline-primary">Make a new link</button>
+            <button type="submit" name="Action" value="remove" class="btn btn-outline-danger">Turn it off</button>
+        </form>
+        <p class="form-text">A new link stops the old one working, wherever it was pasted.</p>
+    }
+
+    <p class="mt-4"><a href="/menu">Back to the menu</a></p>
+</div>
+
+@code {
+    [SupplyParameterFromForm(FormName = "stream")]
+    private string? Action { get; set; }
+
+    private Guid _playerId;
+    private string? _token;
+    private Footer? _footer;
+    private string? _message;
+
+    private string Link => $"{new Uri(Navigation.BaseUri).GetLeftPart(UriPartial.Authority)}/overlay/{_token}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Guid.TryParse(HttpContextAccessor.HttpContext?.User.FindFirst(ClaimNames.PlayerId)?.Value, out _playerId);
+        await ReadAsync();
+    }
+
+    private async Task ChangeAsync()
+    {
+        if (_playerId == Guid.Empty) return;
+        switch (Action)
+        {
+            case "renew":
+                var had = _token is not null;
+                await Overlays.RenewAsync(_playerId);
+                _message = had ? "Here's your new link. The old one has stopped working." : "Here's your link.";
+                break;
+            case "remove":
+                await Overlays.RemoveAsync(_playerId);
+                _message = "Your link is turned off. It shows nothing now.";
+                break;
+        }
+        await ReadAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        if (_playerId == Guid.Empty) return;
+        _token = await Overlays.TokenAsync(_playerId);
+        _footer = _token is null ? null : OverlayText.For(await Overlays.ScoreAsync(_playerId));
+    }
+}

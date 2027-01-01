@@ -403,6 +403,7 @@ public sealed partial class PlayerService(
         player.EmailVerificationTokenExpiresAt = null;
         player.PasswordResetToken = null;
         player.PasswordResetTokenExpiresAt = null;
+        player.OverlayToken = null;
         player.PendingEmailAddress = null;
         player.PendingEmailToken = null;
         player.PendingEmailTokenExpiresAt = null;

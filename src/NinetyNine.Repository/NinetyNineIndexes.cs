@@ -119,6 +119,15 @@ public static class NinetyNineIndexes
             new(Builders<Player>.IndexKeys.Ascending(p => p.DisplayName),
                 new CreateIndexOptions { Unique = true, Name = "idx_players_displayName_unique" }),
 
+            // The score footer's address. Only players who have one: the field is null for everybody else.
+            new(Builders<Player>.IndexKeys.Ascending(p => p.OverlayToken),
+                new CreateIndexOptions<Player>
+                {
+                    Unique = true,
+                    Name = "idx_players_overlayToken_unique",
+                    PartialFilterExpression = Builders<Player>.Filter.Type(p => p.OverlayToken, MongoDB.Bson.BsonType.String),
+                }),
+
             // Unique compound index on linkedIdentities array fields
             new(Builders<Player>.IndexKeys
                     .Ascending("linkedIdentities.provider")

@@ -92,6 +92,8 @@ public class AuthPageTests : BunitContext
             => Task.FromResult<Player?>(null);
         public Task<Player?> GetByPendingEmailTokenAsync(string token, CancellationToken ct = default)
             => Task.FromResult<Player?>(null);
+        public Task<Player?> GetByOverlayTokenAsync(string token, CancellationToken ct = default)
+            => Task.FromResult<Player?>(null);
         public Task<bool> EmailExistsAsync(string email, CancellationToken ct = default)
             => Task.FromResult(false);
         public Task<Player?> GetByIdAsync(Guid playerId, CancellationToken ct = default)

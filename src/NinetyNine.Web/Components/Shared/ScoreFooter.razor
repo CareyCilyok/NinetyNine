@@ -1,0 +1,25 @@
+@using NinetyNine.Web.Services
+@* The score footer for streaming: a bar along the bottom that a streaming app lays over the video. *@
+
+@if (Footer is { } footer)
+{
+    <div class="nn-footer" role="status" aria-live="polite">
+        <span class="nn-footer__title">@footer.Title</span>
+        <ul class="nn-footer__sides">
+            @foreach (var side in footer.Sides)
+            {
+                <li class="@(side.Up ? "nn-footer__side nn-footer__side--up" : "nn-footer__side")">
+                    <span class="nn-footer__name">@side.Name</span>
+                    @if (side.Note is { } note) { <span class="nn-footer__note">@note</span> }
+                    <span class="nn-footer__score">@side.Score</span>
+                </li>
+            }
+        </ul>
+        @if (footer.Status is { } status) { <span class="nn-footer__status">@status</span> }
+        <span class="nn-footer__brand">winnerbreaks.com</span>
+    </div>
+}
+
+@code {
+    [Parameter] public Footer? Footer { get; set; }
+}

@@ -21,6 +21,9 @@ public interface IPlayerRepository
 
     Task<Player?> GetByPasswordResetTokenAsync(string token, CancellationToken ct = default);
 
+    /// <summary>The player whose score footer has this address, or null.</summary>
+    Task<Player?> GetByOverlayTokenAsync(string token, CancellationToken ct = default);
+
     /// <summary>True if a player with the given email already exists (case-insensitive).</summary>
     Task<bool> EmailExistsAsync(string email, CancellationToken ct = default);
 

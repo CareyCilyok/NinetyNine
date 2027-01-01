@@ -1620,3 +1620,15 @@ h1[tabindex="-1"]:focus {
 .nn-fb__new > summary { list-style: none; cursor: pointer; }
 .nn-fb__new > summary::-webkit-details-marker { display: none; }
 .nn-fb__new[open] > summary { margin-bottom: var(--nn-space-4); }
+
+/* The score footer for streaming (/overlay/{token}): see-through, so only the footer shows over the video, and no
+   reconnect panel on somebody's stream (reconnect-ui.js reloads the page by itself when it has to). */
+html:has(.nn-overlay),
+html:has(.nn-overlay) body {
+    background: transparent !important;
+    overflow: hidden;
+}
+
+html:has(.nn-overlay) #components-reconnect-modal {
+    display: none !important;
+}

@@ -45,6 +45,13 @@ public class Player
     public bool FriendsCanSweat { get; set; } = true;
 
     /// <summary>
+    /// The secret in the address of this player's score footer for streaming
+    /// (<c>/overlay/{token}</c>), or null when they have none. Anybody with the address sees the
+    /// score of what the player is playing, so it can be renewed, which stops the old one, or removed.
+    /// </summary>
+    public string? OverlayToken { get; set; }
+
+    /// <summary>
     /// Indicates whether the player has verified ownership of their email address.
     /// Initially <c>false</c>; set to <c>true</c> when the verification link is clicked.
     /// </summary>

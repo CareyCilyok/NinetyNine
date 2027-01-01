@@ -494,6 +494,7 @@ async function main() {
   await communityChecks(cdp);
   await signedOutChecks(cdp);
   await adminChecks(cdp);
+  await overlayChecks(cdp);
   await emailChecks(cdp);
   await raceChecks(cdp);
   await countChecks(cdp);
@@ -1519,6 +1520,65 @@ async function emailChecks(page) {
   })()`);
   check("email: changing the address needs the password", await page.waitFor(async () => /password isn.t right/.test(await alert()), 8000), await alert());
   check("email: and nothing is waiting after a refusal", !/Waiting for you/.test(await page.eval(`document.querySelector('main').innerText`)));
+}
+
+/** The score footer for streaming: a link a streaming app shows without signing in, updating as frames finish. */
+async function overlayChecks(page) {
+  await page.goto(`${BASE}/settings/stream`);
+  await page.eval(`[...document.querySelectorAll('main button')].find(b => /Make my link|Make a new link/.test(b.textContent)).click()`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('#overlay-link')`), 8000);
+  const link = await page.eval(`document.querySelector('#overlay-link').value`);
+  check("overlay: the settings page gives a link", /\/overlay\/[A-Za-z0-9_-]{40,}$/.test(link), link);
+
+  await page.goto(`${BASE}/play`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('.nn-start__go') && !!window.Blazor`), 20000);
+  await sleep(1500);
+  await page.eval(`document.querySelector('.nn-start__go').click()`);
+  await page.waitFor(() => page.eval(`/\\/games\\/.*\\/play/.test(location.pathname)`), 15000);
+  await sleep(2000);
+  const key = (k) => page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true }))`);
+  const frame = async (...balls) => {
+    for (const b of balls) { await key(b); await sleep(250); }
+    await key("Enter"); await sleep(1100);   // Break
+    await key("Enter"); await sleep(1500);   // Finish
+  };
+  await frame("1", "2");
+
+  const viewer = await secondBrowser();   // a streaming app: not signed in
+  const footer = () => viewer.eval(`document.querySelector('.nn-footer')?.innerText.replace(/\\s+/g, ' ') ?? ''`);
+  await viewer.goto(link);
+  check("overlay: a streaming app sees the live game's score without signing in",
+        await viewer.waitFor(async () => /Frame 2 of 9/.test(await footer()), 10000), await footer());
+  check("overlay: the page is see-through", await viewer.eval(
+    `getComputedStyle(document.body).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(document.documentElement).backgroundColor === 'rgba(0, 0, 0, 0)'`));
+
+  await frame("3");
+  check("overlay: it follows the game without a reload", await viewer.waitFor(async () => /Frame 3 of 9/.test(await footer()), 10000), await footer());
+
+  await page.goto(`${BASE}/settings/stream`);
+  await page.eval(`[...document.querySelectorAll('main button')].find(b => /Make a new link/.test(b.textContent)).click()`);
+  await page.waitFor(() => page.eval(`document.querySelector('#overlay-link')?.value !== ${JSON.stringify(link)}`), 8000);
+  await viewer.goto(link);
+  await sleep(2500);
+  check("overlay: a new link stops the old one, which shows nothing", (await footer()) === "", await footer());
+
+  await page.eval(`[...document.querySelectorAll('main button')].find(b => /Turn it off/.test(b.textContent)).click()`);
+  await page.waitFor(() => page.eval(`!!document.querySelector('main button') && /Make my link/.test(document.querySelector('main').innerText)`), 8000);
+
+  // Leave the game as it was found.
+  await page.goto(`${BASE}/play`);
+  await sleep(1500);
+  const resume = await page.eval(`[...document.querySelectorAll('a[href*="/games/"]')].map(a => a.getAttribute('href')).find(h => /play$/.test(h))`);
+  if (resume) {
+    await page.goto(new URL(resume, `${BASE}/`).href);
+    await sleep(2000);
+    await page.eval(`document.querySelector('.nn-play__more').open = true`);
+    await sleep(300);
+    await page.eval(`[...document.querySelectorAll('.nn-play__menu button')].find(b => /Abandon/.test(b.textContent)).click()`);
+    await sleep(600);
+    await page.eval(`document.querySelector('.nn-play__menu-danger').click()`);
+    await sleep(1500);
+  }
 }
 
 /** The administrators' page: for carey here, and a missing page for anybody else. */

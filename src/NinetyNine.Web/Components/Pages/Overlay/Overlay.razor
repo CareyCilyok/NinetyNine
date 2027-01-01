@@ -1,0 +1,69 @@
+@page "/overlay/{Token}"
+@layout NinetyNine.Web.Components.Layout.OverlayLayout
+@rendermode InteractiveServer
+@implements IDisposable
+@using NinetyNine.Web.Services
+@inject IOverlayService Overlays
+@inject Rail Rail
+
+@*
+    The score footer for streaming. A streaming app (OBS's browser source, or a phone app that takes a web
+    overlay) shows this page over the video, so the page is see-through and shows nothing but the footer.
+    It cannot sign in, so the address itself is the secret (IOverlayService); an address that is not one shows
+    nothing at all rather than an error on somebody's stream. It follows the Rail, so a finished frame or a
+    press in a set shows within a moment, and a new game replaces the last one by itself.
+*@
+
+<PageTitle>Score footer</PageTitle>
+
+<div class="nn-overlay">
+    <ScoreFooter Footer="_footer" />
+</div>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+
+    private Guid? _owner;
+    private Footer? _footer;
+    private Timer? _timer;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _owner = await Overlays.OwnerAsync(Token);
+        await ReadAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || !RendererInfo.IsInteractive) return;
+        Rail.ScoreChanged += OnScoreChanged;
+        // A game that nobody has touched for a while drops off, and an address renewed elsewhere stops.
+        _timer = new Timer(_ => _ = InvokeAsync(RecheckAsync), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds)
+    {
+        if (_owner is { } owner && playerIds.Contains(owner)) _ = InvokeAsync(RefreshAsync);
+    }
+
+    private async Task RecheckAsync()
+    {
+        _owner = await Overlays.OwnerAsync(Token);
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        await ReadAsync();
+        StateHasChanged();
+    }
+
+    private async Task ReadAsync() =>
+        _footer = _owner is { } owner ? OverlayText.For(await Overlays.ScoreAsync(owner)) : null;
+
+    public void Dispose()
+    {
+        Rail.ScoreChanged -= OnScoreChanged;
+        _timer?.Dispose();
+    }
+}

@@ -1,0 +1,29 @@
+.nn-stream {
+    max-width: 44rem;
+}
+
+.nn-stream__link {
+    font-family: var(--nn-font-mono, ui-monospace, monospace);
+    font-size: 0.85rem;
+}
+
+.nn-stream__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.nn-footer-preview {
+    position: relative;
+    overflow: hidden;
+    padding-top: 0.5rem;
+    border-radius: 0.5rem;
+    background: repeating-linear-gradient(45deg, #2a2f36 0 12px, #23272d 12px 24px);
+}
+
+/* In the preview the footer sits in its box, not at the bottom of the window. */
+.nn-footer-preview ::deep .nn-footer {
+    position: static;
+    font-size: 1rem;
+}
