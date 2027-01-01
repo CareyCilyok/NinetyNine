@@ -43,17 +43,13 @@
 
     private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds)
     {
-        if (_owner is { } owner && playerIds.Contains(owner)) _ = InvokeAsync(RefreshAsync);
+        // Check the address again every time: it may have been renewed or turned off since.
+        if (_owner is { } owner && playerIds.Contains(owner)) _ = InvokeAsync(RecheckAsync);
     }
 
     private async Task RecheckAsync()
     {
         _owner = await Overlays.OwnerAsync(Token);
-        await RefreshAsync();
-    }
-
-    private async Task RefreshAsync()
-    {
         await ReadAsync();
         StateHasChanged();
     }

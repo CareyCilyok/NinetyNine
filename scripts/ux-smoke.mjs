@@ -1558,9 +1558,11 @@ async function overlayChecks(page) {
   await page.goto(`${BASE}/settings/stream`);
   await page.eval(`[...document.querySelectorAll('main button')].find(b => /Make a new link/.test(b.textContent)).click()`);
   await page.waitFor(() => page.eval(`document.querySelector('#overlay-link')?.value !== ${JSON.stringify(link)}`), 8000);
+  check("overlay: a new link blanks the old one at once, still open in the streaming app",
+        await viewer.waitFor(async () => (await footer()) === "", 8000), await footer());
   await viewer.goto(link);
   await sleep(2500);
-  check("overlay: a new link stops the old one, which shows nothing", (await footer()) === "", await footer());
+  check("overlay: and the old one shows nothing when opened again", (await footer()) === "", await footer());
 
   await page.eval(`[...document.querySelectorAll('main button')].find(b => /Turn it off/.test(b.textContent)).click()`);
   await page.waitFor(() => page.eval(`!!document.querySelector('main button') && /Make my link/.test(document.querySelector('main').innerText)`), 8000);

@@ -15,9 +15,9 @@ public sealed record OverlayScore(SweatView? Game, SweatRace? Set)
 /// <para>
 /// It is reached by a secret address, because a streaming app cannot sign in. The address shows only the score of what
 /// its owner is playing, the way the rail sees it: finished frames only, never where it is being played. The owner can
-/// renew it, which stops the old one, or remove it. The owner is in every game it shows, so their own agreement to
-/// stream is what lets it show the others' names and scores; <see cref="Model.Player.FriendsCanSweat"/> is about friends
-/// on the site, not about this.
+/// renew it, which stops the old one, or remove it. The owner is in every game it shows, so the score shows. Another
+/// player is named only if they let friends sweat their games (<see cref="Model.Player.FriendsCanSweat"/>), and is
+/// "Opponent" otherwise: a stream is public, and it was the owner who chose to stream.
 /// </para>
 /// </summary>
 public interface IOverlayService

@@ -122,6 +122,29 @@ public class OverlayServiceTests
         score.Set!.Names.Values.Should().BeEquivalentTo(["carey", "tom"]);
     }
 
+    [Fact]
+    public async Task APlayerWhoDoesNotLetFriendsSweat_IsNotNamedOnTheStream()
+    {
+        var carey = await Player("carey", sweatable: false);
+        var tom = await Player("tom", sweatable: false);
+        await _ctx.Friendships.InsertOneAsync(Friendship.Create(carey, tom));
+        var set = await _sets.StartAsync(carey, new StartSessionRequest
+        {
+            Discipline = GameDiscipline.NineBall,
+            Table = new TableSpec { Size = TableSize.NineFoot },
+            Opponent = OpponentKind.Friend,
+            FriendId = tom,
+            MyTarget = 5,
+        });
+        set.Success.Should().BeTrue(set.ErrorMessage);
+
+        (await _service.ScoreAsync(carey)).Set!.Names.Should().BeEquivalentTo(new Dictionary<Guid, string>
+        {
+            [carey] = "carey",
+            [tom] = OverlayService.Opponent,
+        }, "carey chose to stream and is named; tom did not");
+    }
+
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset _now = DateTimeOffset.UtcNow;

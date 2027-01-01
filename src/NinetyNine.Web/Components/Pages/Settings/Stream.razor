@@ -4,6 +4,7 @@
 @inject IOverlayService Overlays
 @inject IHttpContextAccessor HttpContextAccessor
 @inject NavigationManager Navigation
+@inject Rail Rail
 
 @*
     The score footer for streaming: the player's own link to /overlay/{token}, which a streaming app lays over
@@ -103,6 +104,8 @@
                 _message = "Your link is turned off. It shows nothing now.";
                 break;
         }
+        // An old link still open in a streaming app checks itself again and goes blank at once.
+        Rail.Announce(_playerId);
         await ReadAsync();
     }
 

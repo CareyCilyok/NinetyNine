@@ -475,7 +475,10 @@ site, NinetyNine sending to the platforms itself): `docs/design/live-stream/00-f
   player makes, renews (the old one stops) or turns it off at `/settings/stream`. Deleting an account removes it.
 - `IOverlayService.ScoreAsync` shows the owner's latest 99 game, match or set, live or finished within
   `ISweatService.LiveFor`, through `ISweatService` with the owner as the viewer: the rail's view, finished frames only.
-  The owner is in the game, so their choice to stream shows the other players' names and scores.
+  The owner is in the game, so the score shows; another player is named only if they let friends sweat their games
+  (`FriendsCanSweat`), and is "Opponent" otherwise. A stream is public, and it was the owner who chose it.
+- Every update checks the address again, and making or turning off a link announces on the `Rail`, so an old link
+  open in a streaming app goes blank at once.
 - **Never put on it** where the game is played, the handicap notes, avatars or anything typed by a player other than
   display names. `OverlayText` writes what it says, for the page and the settings preview alike.
 - It follows the `Rail`, so a finished frame or a press in a set shows at once. An address that isn't one shows nothing,
