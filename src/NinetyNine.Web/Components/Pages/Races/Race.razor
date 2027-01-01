@@ -57,6 +57,8 @@ else
                 </p>
             </div>
 
+            @if (!over) { <RailPanel Table="new(SessionId, true)" PlayerId="_viewerId" /> }
+
             <button type="button" class="nn-play__flag" data-nn-feedback-open
                     aria-label="Flag a problem with this screen" title="Flag a problem">
                 <img src="icons/nn/feedback.svg" alt="" />

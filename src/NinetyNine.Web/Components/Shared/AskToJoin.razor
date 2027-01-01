@@ -1,0 +1,41 @@
+@inject IRailService RailService
+@inject ISweatService SweatService
+
+@* For somebody who is nobody's friend at a live table: ask the players to be let on the rail (owner, 2027-01-01). The
+   request waits in the players' notifications; any one of them lets you in, for this game only. *@
+@if (_live)
+{
+    @if (_asked)
+    {
+        <p class="nn-ask" role="status">Asked. You&rsquo;ll be on the rail as soon as a player lets you in.</p>
+    }
+    else
+    {
+        <p>You&rsquo;re not a friend of anybody playing, but you can ask to join the rail.</p>
+        <button type="button" class="btn btn-primary" @onclick="AskAsync">Ask to join the rail</button>
+        @if (_error is not null) { <p class="nn-ask__error" role="alert">@_error</p> }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public RailRef Table { get; set; }
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+
+    private bool _live, _asked;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var seats = await SweatService.SeatsAsync(Table.Id, Table.IsSet);
+        _live = seats is { IsLive: true } && !seats.PlayerIds.Contains(ViewerId);
+        _asked = _live && await RailService.HasAskedAsync(ViewerId, Table);
+    }
+
+    private async Task AskAsync()
+    {
+        var asked = await RailService.AskAsync(ViewerId, Table);
+        _asked = asked.Success || asked.ErrorCode == NinetyNine.Services.RailService.AlreadyAsked;
+        _live = asked.ErrorCode != NinetyNine.Services.RailService.NotOnTheTable;
+        _error = asked.Success || _asked || !_live ? null : asked.ErrorMessage;
+    }
+}

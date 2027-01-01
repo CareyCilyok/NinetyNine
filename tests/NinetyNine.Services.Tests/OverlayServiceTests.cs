@@ -36,7 +36,7 @@ public class OverlayServiceTests
             NullLogger<FriendService>.Instance);
         var sessions = new PlaySessionRepository(_ctx, NullLogger<PlaySessionRepository>.Instance);
         var racks = new RackRepository(_ctx, NullLogger<RackRepository>.Instance);
-        var sweat = new SweatService(games, matches, _players, sessions, racks, friends);
+        var sweat = new SweatService(games, matches, _players, sessions, racks, friends, new RailRepository(_ctx));
         _sets = new PlaySessionService(sessions, racks, friends, NullLogger<PlaySessionService>.Instance);
         _service = new OverlayService(_players, games, sessions, sweat, _clock);
     }

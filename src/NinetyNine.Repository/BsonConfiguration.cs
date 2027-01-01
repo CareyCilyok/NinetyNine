@@ -62,6 +62,7 @@ public static class BsonConfiguration
         RegisterCommunityClassMap();
         RegisterCommunityMembershipClassMap();
         RegisterCommunityMessageClassMap();
+        RegisterRailClassMaps();
         RegisterCommunityInvitationClassMap();
         RegisterCommunityJoinRequestClassMap();
 
@@ -411,6 +412,36 @@ public static class BsonConfiguration
             cm.GetMemberMap(m => m.CommunityId).SetSerializer(new GuidSerializer(BsonType.String));
             cm.GetMemberMap(m => m.AuthorId).SetSerializer(new GuidSerializer(BsonType.String));
         });
+    }
+
+    private static void RegisterRailClassMaps()
+    {
+        if (!BsonClassMap.IsClassMapRegistered(typeof(RailMessage)))
+        {
+            BsonClassMap.RegisterClassMap<RailMessage>(cm =>
+            {
+                cm.AutoMap();
+                cm.SetIdMember(cm.GetMemberMap(m => m.MessageId));
+                cm.GetMemberMap(m => m.MessageId).SetSerializer(new GuidSerializer(BsonType.String));
+                cm.GetMemberMap(m => m.TableId).SetSerializer(new GuidSerializer(BsonType.String));
+                cm.GetMemberMap(m => m.AuthorId).SetSerializer(new GuidSerializer(BsonType.String));
+                cm.SetIgnoreExtraElements(true);
+            });
+        }
+        if (!BsonClassMap.IsClassMapRegistered(typeof(RailPass)))
+        {
+            BsonClassMap.RegisterClassMap<RailPass>(cm =>
+            {
+                cm.AutoMap();
+                cm.SetIdMember(cm.GetMemberMap(m => m.PassId));
+                cm.GetMemberMap(m => m.PassId).SetSerializer(new GuidSerializer(BsonType.String));
+                cm.GetMemberMap(m => m.TableId).SetSerializer(new GuidSerializer(BsonType.String));
+                cm.GetMemberMap(m => m.RefId).SetSerializer(new GuidSerializer(BsonType.String));
+                cm.GetMemberMap(m => m.RequesterId).SetSerializer(new GuidSerializer(BsonType.String));
+                cm.GetMemberMap(m => m.DecidedBy).SetSerializer(new NullableSerializer<Guid>(new GuidSerializer(BsonType.String)));
+                cm.SetIgnoreExtraElements(true);
+            });
+        }
     }
 
     private static void RegisterCommunityInvitationClassMap()

@@ -9,18 +9,22 @@
 
 @* Sweat a friend's race: the score, who is at the table and what is left on it. *@
 
-<PageTitle>@(_race is null ? "Sweat" : string.Join(" v ", Names())) &mdash; NinetyNine</PageTitle>
+<PageTitle>The Rail@(_race is null ? "" : ": " + string.Join(" v ", Names())) &mdash; NinetyNine</PageTitle>
 
 <div class="nn-page nn-sweat-race">
     @if (_race is null)
     {
         <h1>@(_wasLive ? "Game ended" : "Not on the table")</h1>
-        <p>
-            @(_wasLive
-                ? "That one's off the table."
-                : "You can sweat a friend's set while it's being played, if they allow it.")
-        </p>
-        <a class="btn btn-primary" href="">See who&rsquo;s on the table</a>
+        @if (_wasLive)
+        {
+            <p>That one&rsquo;s off the table.</p>
+        }
+        else
+        {
+            <p>You can sweat a set while it&rsquo;s being played if you&rsquo;re a friend of somebody playing.</p>
+            <AskToJoin Table="new(SessionId, true)" ViewerId="_viewerId" />
+        }
+        <a class="btn btn-outline-secondary" href="">See who&rsquo;s on the table</a>
     }
     else
     {
@@ -28,6 +32,8 @@
         var toPoints = RaceText.PlaysToPoints(view.Part.Discipline);
         var counts = RaceText.CountsBalls(view.Part.Discipline);
         var inRuns = RaceText.IsRuns(view.Part.Discipline);
+        <TheRailLayout>
+        <Head>
         <h1 aria-live="polite" aria-atomic="true">@RaceText.AtTheTable(view, _race.Names)</h1>
         <p class="nn-sweat-race__meta">
             <span>@RaceText.Game(view.Part.Discipline) &middot; @RaceText.Race(view.Session)@(view.ActiveRack is { } active && !inRuns ? $" · {(toPoints ? "rack" : "game")} {active.RackNumber}" : "")</span>
@@ -35,13 +41,15 @@
             @if (RaceText.UnusualRule(view.Session.Options) is { } unusual) { <span>@unusual</span> }
             <RailCount TableId="_race.Id" Names />
         </p>
-
+        </Head>
+        <Camera>
         @if (!_race.IsOver && !_race.PlayerIds.Contains(_viewerId))
         {
             <CameraWatch Table="new(SessionId, true)" TableId="_race.Id" ViewerId="_viewerId"
                          Score="OverlayText.For(new OverlayScore(null, _race))" />
         }
-
+        </Camera>
+        <Score>
         <ul class="nn-sweat-race__score" aria-label="Score">
             @for (var i = 0; i < view.Session.Seats.Count; i++)
             {
@@ -110,6 +118,11 @@
                 }
             </ol>
         }
+        </Score>
+        <Rail>
+            <RailChat Table="new(SessionId, true)" ViewerId="_viewerId" />
+        </Rail>
+        </TheRailLayout>
     }
 </div>
 
@@ -152,7 +165,7 @@
     private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds) =>
         _ = InvokeAsync(async () =>
         {
-            if (_race is null || !_race.PlayerIds.Any(playerIds.Contains)) return;
+            if (!playerIds.Contains(_viewerId) && (_race is null || !_race.PlayerIds.Any(playerIds.Contains))) return;
             await LoadAsync();
             StateHasChanged();
         });

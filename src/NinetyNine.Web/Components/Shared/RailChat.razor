@@ -1,0 +1,139 @@
+@implements IDisposable
+@using NinetyNine.Web.Services
+@inject IRailService RailService
+@inject Rail Rail
+@inject PlayerClock Clock
+
+@* The Rail's talk (owner, 2027-01-01): the people on the rail type, and the players in the box read it and answer
+   by voice. Plain text only, never rendered as markup or links. Newest at the bottom. *@
+@if (_view is { } view)
+{
+    <section class="nn-railchat" aria-label="The Rail">
+        @if (ShowTitle) { <h2 class="nn-railchat__title">The Rail</h2> }
+
+        @if (view.IsPlayer && view.Guests.Count > 0)
+        {
+            <div class="nn-railchat__guests">
+                <span class="nn-railchat__dim">Let in by asking:</span>
+                @foreach (var g in view.Guests)
+                {
+                    <span class="nn-railchat__guest" @key="g.PlayerId">
+                        <PlayerAvatar PlayerId="g.PlayerId" Name="@g.Name" SizePx="20" />
+                        @g.Name
+                        <button type="button" class="nn-railchat__remove" @onclick="() => RemoveAsync(g.PlayerId)"
+                                aria-label="@($"Remove {g.Name} from the rail")">Remove</button>
+                    </span>
+                }
+            </div>
+        }
+
+        <ol class="nn-railchat__list" aria-live="off">
+            @if (view.Messages.Count == 0)
+            {
+                <li class="nn-railchat__empty">@(view.IsPlayer ? "Nothing said on the rail yet." : "Nothing said yet. Say something to the rail.")</li>
+            }
+            @foreach (var said in view.Messages)
+            {
+                <li class="nn-railchat__msg" @key="said.Message.MessageId">
+                    <PlayerAvatar PlayerId="said.Message.AuthorId" Name="@said.AuthorName" SizePx="26" />
+                    <div class="nn-railchat__body">
+                        <div class="nn-railchat__who">
+                            <strong>@said.AuthorName</strong>
+                            <span class="nn-railchat__dim">@Clock.Local(said.Message.PostedAt).ToString("h:mm tt")</span>
+                            @if (said.CanDelete)
+                            {
+                                <button type="button" class="nn-railchat__delete" @onclick="() => DeleteAsync(said.Message.MessageId)"
+                                        aria-label="Delete this message">Delete</button>
+                            }
+                        </div>
+                        <p class="nn-railchat__text">@said.Message.Body</p>
+                    </div>
+                </li>
+            }
+        </ol>
+
+        @if (view.CanSay)
+        {
+            <form class="nn-railchat__say" @onsubmit="SayAsync" @onsubmit:preventDefault>
+                <label class="visually-hidden" for="@_inputId">Say something to the rail</label>
+                <input id="@_inputId" class="form-control" maxlength="@RailMessage.MaxBodyLength" autocomplete="off"
+                       placeholder="Say something to the rail…" @bind="_text" @bind:event="oninput" />
+                <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_text)">Send</button>
+            </form>
+            <p class="nn-railchat__dim nn-railchat__small">@(_error ?? "Text only · 20 an hour · the players answer by voice")</p>
+        }
+        else if (view.IsPlayer)
+        {
+            <p class="nn-railchat__dim nn-railchat__small">You're in the box: the rail types, and you answer by voice.</p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public RailRef Table { get; set; }
+    [Parameter, EditorRequired] public Guid ViewerId { get; set; }
+    [Parameter] public bool ShowTitle { get; set; } = true;
+
+    /// <summary>How many messages there are, for a button that counts new ones.</summary>
+    [Parameter] public EventCallback<int> Counted { get; set; }
+
+    private RailView? _view;
+    private string _text = "";
+    private string? _error;
+    private readonly string _inputId = $"rail-say-{Guid.NewGuid():N}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (RendererInfo.IsInteractive)
+        {
+            Rail.Talk += OnTalk;
+            Rail.ScoreChanged += OnScoreChanged;
+        }
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _view = (await RailService.GetAsync(ViewerId, Table)).Value;
+        await Counted.InvokeAsync(_view?.Messages.Count ?? 0);
+    }
+
+    private async Task SayAsync()
+    {
+        var said = await RailService.SayAsync(ViewerId, Table, _text);
+        _error = said.Success ? null : said.ErrorMessage;
+        if (said.Success) _text = "";
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(Guid messageId)
+    {
+        await RailService.DeleteAsync(ViewerId, Table, messageId);
+        await LoadAsync();
+    }
+
+    private async Task RemoveAsync(Guid guestId)
+    {
+        await RailService.RemoveAsync(ViewerId, Table, guestId);
+        await LoadAsync();
+    }
+
+    private void OnTalk(Guid tableId)
+    {
+        if (_view is null || tableId != _view.TableId) return;
+        _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    }
+
+    /// <summary>A player let somebody in or removed them, or a game changed: who may be here may have too.</summary>
+    private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds)
+    {
+        if (!playerIds.Contains(ViewerId) && _view?.PlayerIds.Any(playerIds.Contains) != true) return;
+        _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+    }
+
+    public void Dispose()
+    {
+        Rail.Talk -= OnTalk;
+        Rail.ScoreChanged -= OnScoreChanged;
+    }
+}

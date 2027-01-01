@@ -1,0 +1,23 @@
+@* The Rail: where Sweat takes you. The live score, the camera and the talk on one page. From 1024px the talk is a
+   column on the right; below that the camera stays on top and The Rail and the score are one tap apart. *@
+<div class="@Css">
+    <div class="nn-therail__head">@Head</div>
+    @if (Camera is not null) { <div class="nn-therail__camera">@Camera</div> }
+    <div class="nn-therail__tabs" role="tablist" aria-label="The Rail or the score">
+        <button type="button" role="tab" aria-selected="@(_rail ? "true" : "false")" @onclick="() => _rail = true">The Rail</button>
+        <button type="button" role="tab" aria-selected="@(_rail ? "false" : "true")" @onclick="() => _rail = false">Score</button>
+    </div>
+    <div class="nn-therail__score">@Score</div>
+    <aside class="nn-therail__rail">@Rail</aside>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment Head { get; set; } = default!;
+    [Parameter] public RenderFragment? Camera { get; set; }
+    [Parameter, EditorRequired] public RenderFragment Score { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment Rail { get; set; } = default!;
+
+    private bool _rail = true;
+
+    private string Css => _rail ? "nn-therail nn-therail--rail" : "nn-therail nn-therail--score";
+}

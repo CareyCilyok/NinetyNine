@@ -1,0 +1,57 @@
+@page "/rail/requests"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IRailService RailService
+
+@* Where a player answers people asking to join the rail of their game (owner, 2027-01-01). The request's notification
+   links here, so opening the page marks it read. Any one player's answer counts, for this game or set only. *@
+
+<PageTitle>Asking to join the rail &mdash; NinetyNine</PageTitle>
+
+<div class="nn-page nn-rail-requests">
+    <h1>Asking to join the rail</h1>
+    <p>Somebody who isn&rsquo;t a friend of anybody playing can ask to sweat your game. Let them in and they&rsquo;re on the
+       rail for this game only. You can remove them from The Rail later.</p>
+
+    @if (_waiting is null) { }
+    else if (_waiting.Count == 0)
+    {
+        <p class="nn-rail-requests__none">Nobody is waiting.</p>
+    }
+    else
+    {
+        <ul class="nn-rail-requests__list">
+            @foreach (var ask in _waiting)
+            {
+                <li @key="ask.Pass.PassId" class="nn-rail-requests__one">
+                    <PlayerAvatar PlayerId="ask.Pass.RequesterId" Name="@ask.RequesterName" SizePx="40" />
+                    <div class="nn-rail-requests__what">
+                        <strong>@ask.RequesterName</strong>
+                        <span>wants to sweat @ask.Players</span>
+                    </div>
+                    <button type="button" class="btn btn-primary" @onclick="() => AnswerAsync(ask, true)">Let in</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => AnswerAsync(ask, false)">No</button>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private Guid _playerId;
+    private List<RailAsk>? _waiting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Guid.TryParse((await AuthState).User.FindFirst(ClaimNames.PlayerId)?.Value, out _playerId)) return;
+        _waiting = [.. await RailService.WaitingAsync(_playerId)];
+    }
+
+    private async Task AnswerAsync(RailAsk ask, bool letIn)
+    {
+        await RailService.AnswerAsync(_playerId, ask.Pass.PassId, letIn);
+        _waiting = [.. await RailService.WaitingAsync(_playerId)];
+    }
+}

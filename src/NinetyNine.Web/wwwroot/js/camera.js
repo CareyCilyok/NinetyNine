@@ -27,11 +27,16 @@ function show(video, stream) {
 /** Opens the camera and makes an offer for one video track. Returns { sdp, mid }. */
 export async function offer(video, iceServers, deviceId, helper) {
   stop();
-  let stream;
+  // The camera used last time, unless it's been unplugged: then the default one.
+  const remembered = deviceId ?? recall(CAMERA);
+  let stream, fellBack = false;
   try {
-    stream = await open(deviceId);
+    stream = await open(remembered);
   } catch (e) {
-    throw new Error(e?.name === "NotAllowedError" ? "blocked" : e?.name === "NotFoundError" ? "none" : "failed");
+    if (remembered && (e?.name === "OverconstrainedError" || e?.name === "NotFoundError")) {
+      try { stream = await open(null); fellBack = true; } catch (e2) { e = e2; }
+    }
+    if (!stream) throw new Error(e?.name === "NotAllowedError" ? "blocked" : e?.name === "NotFoundError" ? "none" : "failed");
   }
   const pc = new RTCPeerConnection({ iceServers, bundlePolicy: "max-bundle" });
   const track = stream.getVideoTracks()[0];
@@ -41,7 +46,7 @@ export async function offer(video, iceServers, deviceId, helper) {
   await pc.setLocalDescription(await pc.createOffer());
   show(video, stream);
   sender = { pc, stream, video, helper };
-  return { sdp: pc.localDescription.sdp, mid: transceiver.mid };
+  return { sdp: pc.localDescription.sdp, mid: transceiver.mid, fellBack };
 }
 
 /** Cloudflare's answer to the offer. */
@@ -67,6 +72,7 @@ export async function use(deviceId) {
   sender.stream.getTracks().forEach((t) => t.stop());
   sender.stream = stream;
   show(sender.video, stream);
+  remember(CAMERA, deviceId);
 }
 
 export function stop() {
@@ -97,7 +103,9 @@ export function leave(key) {
   watching.delete(key);
 }
 
-/** A viewer's own settings, kept in this browser only. */
+const CAMERA = "nn-camera-device";
+
+/** A viewer's or player's own settings, kept in this browser only. */
 export function recall(key) {
   try { return localStorage.getItem(key); } catch { return null; }
 }

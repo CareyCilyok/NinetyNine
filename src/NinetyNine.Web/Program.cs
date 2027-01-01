@@ -77,6 +77,10 @@ builder.Services.AddScoped<IPlaySessionService>(sp => new NinetyNine.Web.Service
     ActivatorUtilities.CreateInstance<PlaySessionService>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
 
 // The same for what is waiting for a player, so the counts in the menu move at once.
+builder.Services.AddScoped<IRailService>(sp => new NinetyNine.Web.Services.RailTalkService(
+    ActivatorUtilities.CreateInstance<RailService>(sp),
+    sp.GetRequiredService<IRailRepository>(),
+    sp.GetRequiredService<NinetyNine.Web.Services.Rail>()));
 builder.Services.AddSingleton<NinetyNine.Web.Services.Inbox>();
 builder.Services.AddScoped<INotificationRepository>(sp => new NinetyNine.Web.Services.InboxNotificationRepository(
     ActivatorUtilities.CreateInstance<NotificationRepository>(sp), sp.GetRequiredService<NinetyNine.Web.Services.Inbox>()));

@@ -1,0 +1,59 @@
+.nn-therail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "head" "camera" "tabs" "score" "rail";
+    gap: 0.75rem;
+}
+
+.nn-therail__head { grid-area: head; }
+.nn-therail__camera { grid-area: camera; }
+.nn-therail__tabs { grid-area: tabs; display: flex; gap: 0.5rem; }
+.nn-therail__score { grid-area: score; min-width: 0; }
+.nn-therail__rail { grid-area: rail; min-width: 0; }
+
+.nn-therail__tabs button {
+    flex: 1 1 0;
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.4rem;
+    border: 1px solid var(--nn-border, #2c3138);
+    background: transparent;
+    color: var(--nn-text-secondary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.nn-therail__tabs button[aria-selected="true"] {
+    border-color: var(--nn-accent, #1fa37a);
+    color: inherit;
+    background: rgba(31, 163, 122, 0.15);
+}
+
+/* Below 1024px only one of the two shows. */
+@media (max-width: 1023.98px) {
+    .nn-therail--rail .nn-therail__score { display: none; }
+    .nn-therail--score .nn-therail__rail { display: none; }
+    .nn-therail__rail { min-height: 22rem; }
+}
+
+@media (min-width: 1024px) {
+    .nn-therail {
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+        grid-template-areas: "head rail" "camera rail" "score rail";
+        grid-template-rows: auto auto 1fr;
+        align-items: start;
+    }
+
+    .nn-therail__tabs { display: none; }
+
+    .nn-therail__rail {
+        position: sticky;
+        top: 1rem;
+        height: calc(100vh - 2rem);
+        max-height: 48rem;
+        padding: 0.9rem;
+        border: 1px solid var(--nn-border, #2c3138);
+        border-radius: 0.6rem;
+        background: var(--nn-surface, rgba(255, 255, 255, 0.02));
+    }
+}

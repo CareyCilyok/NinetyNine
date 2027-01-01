@@ -35,6 +35,7 @@ public static class NinetyNineIndexes
         await EnsurePlaySessionIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsureDrillSessionIndexes(context, cancellationToken).ConfigureAwait(false);
         await EnsureCommunityMessageIndexes(context, cancellationToken).ConfigureAwait(false);
+        await EnsureRailIndexes(context, cancellationToken).ConfigureAwait(false);
 
         // Friends + Communities — plan Sprint 0 S0.3 (15 indexes) + Sprint 2 S2.1 (5 more)
         await EnsureFriendshipIndexes(context, cancellationToken).ConfigureAwait(false);
@@ -436,6 +437,34 @@ public static class NinetyNineIndexes
                     .Descending(m => m.PostedAt),
                 new CreateIndexOptions { Name = "idx_community_messages_author_postedAt" }),
         ], cancellationToken);
+
+    /// <summary>
+    /// The Rail: a table's messages in order, one author's for the hourly limit, and both kinds deleted by their
+    /// <c>ExpiresAt</c>. The TTL's options must never change: changing them makes startup fail (drop the index first).
+    /// </summary>
+    private static async Task EnsureRailIndexes(INinetyNineDbContext context, CancellationToken cancellationToken)
+    {
+        await context.RailMessages.Indexes.CreateManyAsync(
+        [
+            new(Builders<RailMessage>.IndexKeys.Ascending(m => m.TableId).Descending(m => m.PostedAt),
+                new CreateIndexOptions { Name = "idx_rail_messages_table_postedAt" }),
+            new(Builders<RailMessage>.IndexKeys.Ascending(m => m.AuthorId).Descending(m => m.PostedAt),
+                new CreateIndexOptions { Name = "idx_rail_messages_author_postedAt" }),
+            new(Builders<RailMessage>.IndexKeys.Ascending(m => m.ExpiresAt),
+                new CreateIndexOptions { Name = "idx_rail_messages_ttl", ExpireAfter = TimeSpan.Zero }),
+        ], cancellationToken).ConfigureAwait(false);
+        await context.RailPasses.Indexes.CreateManyAsync(
+        [
+            new(Builders<RailPass>.IndexKeys.Ascending(p => p.TableId).Ascending(p => p.RequesterId),
+                new CreateIndexOptions { Name = "idx_rail_passes_table_requester_unique", Unique = true }),
+            new(Builders<RailPass>.IndexKeys.Ascending(p => p.PlayerIds).Ascending(p => p.Status),
+                new CreateIndexOptions { Name = "idx_rail_passes_players_status" }),
+            new(Builders<RailPass>.IndexKeys.Ascending(p => p.RequesterId).Descending(p => p.AskedAt),
+                new CreateIndexOptions { Name = "idx_rail_passes_requester_askedAt" }),
+            new(Builders<RailPass>.IndexKeys.Ascending(p => p.ExpiresAt),
+                new CreateIndexOptions { Name = "idx_rail_passes_ttl", ExpireAfter = TimeSpan.Zero }),
+        ], cancellationToken).ConfigureAwait(false);
+    }
 
     // ── Sprint 9 S9.1 indexes ──────────────────────────────────────
 

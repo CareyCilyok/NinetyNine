@@ -9,65 +9,78 @@
 @* Sweat a friend's game. Finished frames only: a frame being entered can hold
    a mistap, so the rail hears about it when the shooter finishes it. *@
 
-<PageTitle>@(_view is null ? "Sweat" : string.Join(" and ", _view.Cards.Select(c => c.Name))) &mdash; NinetyNine</PageTitle>
+<PageTitle>The Rail@(_view is null ? "" : ": " + string.Join(" and ", _view.Cards.Select(c => c.Name))) &mdash; NinetyNine</PageTitle>
 
 <div class="nn-page nn-sweat">
     @if (_view is null)
     {
         <h1>@(_wasLive ? "Game ended" : "Not on the table")</h1>
-        <p>
-            @(_wasLive
-                ? "That one's off the table."
-                : "You can sweat a friend's game while it's being played, if they allow it.")
-        </p>
-        <a class="btn btn-primary" href="">See who&rsquo;s on the table</a>
+        @if (_wasLive)
+        {
+            <p>That one&rsquo;s off the table.</p>
+        }
+        else
+        {
+            <p>You can sweat a game while it&rsquo;s being played if you&rsquo;re a friend of somebody playing.</p>
+            <AskToJoin Table="new(GameId, false)" ViewerId="_viewerId" />
+        }
+        <a class="btn btn-outline-secondary" href="">See who&rsquo;s on the table</a>
     }
     else
     {
-        <header class="nn-sweat__top">
-            <h1 aria-live="polite" aria-atomic="true">@SweatText.Headline(_view)</h1>
-            <p class="nn-sweat__state">
+        <TheRailLayout>
+            <Head>
+                <header class="nn-sweat__top">
+                    <h1 aria-live="polite" aria-atomic="true">@SweatText.Headline(_view)</h1>
+                    <p class="nn-sweat__state">
+                        @if (_view.IsOver)
+                        {
+                            <span>Final</span>
+                        }
+                        else
+                        {
+                            <span>@Shooting()</span>
+                        }
+                        <RailCount TableId="_view.Id" Names />
+                    </p>
+                    @if (_view.Pace is { } pace)
+                    {
+                        <p class="nn-sweat__pace">On pace for @pace. Best so far is @_view.BestBefore.</p>
+                    }
+                </header>
+            </Head>
+            <Camera>
+                @if (!_view.IsOver && !_view.PlayerIds.Contains(_viewerId))
+                {
+                    <CameraWatch Table="new(GameId, false)" TableId="_view.Id" ViewerId="_viewerId"
+                                 Score="OverlayText.For(new OverlayScore(_view, null))" />
+                }
+            </Camera>
+            <Score>
+                @foreach (var card in _view.Cards)
+                {
+                    <section @key="card.PlayerId" class="@CardClass(card)" aria-label="@card.Name">
+                        <div class="nn-sweat__line">
+                            <PlayerAvatar PlayerId="card.PlayerId" Name="@card.Name" SizePx="40" />
+                            <h2>@card.Name</h2>
+                            @if (card.Game.IsEfrenVariant) { <span class="nn-sweat__efren">Efren</span> }
+                            <span class="nn-sweat__thru">@SweatText.Thru(card.Game)</span>
+                            <span class="nn-sweat__total">@card.Game.TotalScore</span>
+                        </div>
+                        <ScoreStrip Game="card.Game" ReadOnly Live="@(card.PlayerId == _view.ShooterId)"
+                                    Label="@($"{card.Name}'s frames")" />
+                    </section>
+                }
+
                 @if (_view.IsOver)
                 {
-                    <span>Final</span>
+                    <a class="btn btn-outline-secondary" href="games/@_view.GameId">See the card</a>
                 }
-                else
-                {
-                    <span>@Shooting()</span>
-                }
-                <RailCount TableId="_view.Id" Names />
-            </p>
-            @if (_view.Pace is { } pace)
-            {
-                <p class="nn-sweat__pace">On pace for @pace. Best so far is @_view.BestBefore.</p>
-            }
-        </header>
-
-        @if (!_view.IsOver && !_view.PlayerIds.Contains(_viewerId))
-        {
-            <CameraWatch Table="new(GameId, false)" TableId="_view.Id" ViewerId="_viewerId"
-                         Score="OverlayText.For(new OverlayScore(_view, null))" />
-        }
-
-        @foreach (var card in _view.Cards)
-        {
-            <section @key="card.PlayerId" class="@CardClass(card)" aria-label="@card.Name">
-                <div class="nn-sweat__line">
-                    <PlayerAvatar PlayerId="card.PlayerId" Name="@card.Name" SizePx="40" />
-                    <h2>@card.Name</h2>
-                    @if (card.Game.IsEfrenVariant) { <span class="nn-sweat__efren">Efren</span> }
-                    <span class="nn-sweat__thru">@SweatText.Thru(card.Game)</span>
-                    <span class="nn-sweat__total">@card.Game.TotalScore</span>
-                </div>
-                <ScoreStrip Game="card.Game" ReadOnly Live="@(card.PlayerId == _view.ShooterId)"
-                            Label="@($"{card.Name}'s frames")" />
-            </section>
-        }
-
-        @if (_view.IsOver)
-        {
-            <a class="btn btn-outline-secondary" href="games/@_view.GameId">See the card</a>
-        }
+            </Score>
+            <Rail>
+                <RailChat Table="new(GameId, false)" ViewerId="_viewerId" />
+            </Rail>
+        </TheRailLayout>
     }
 </div>
 
@@ -111,7 +124,8 @@
     private void OnScoreChanged(IReadOnlyCollection<Guid> playerIds) =>
         _ = InvokeAsync(async () =>
         {
-            if (_view is null || !_view.PlayerIds.Any(playerIds.Contains)) return;
+            // Let in by a player, or removed: the viewer's own id comes with the word.
+            if (!playerIds.Contains(_viewerId) && (_view is null || !_view.PlayerIds.Any(playerIds.Contains))) return;
             await LoadAsync();
             StateHasChanged();
         });

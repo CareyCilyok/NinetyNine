@@ -386,6 +386,10 @@ public sealed partial class PlayerService(
         // What they wrote on community boards.
         await communityMessageRepository.DeleteByAuthorAsync(playerId, ct);
 
+        // What they said on The Rail, and their requests to join one.
+        await db.RailMessages.DeleteManyAsync(m => m.AuthorId == playerId, ct);
+        await db.RailPasses.DeleteManyAsync(p => p.RequesterId == playerId, ct);
+
         if (player.Avatar is not null)
         {
             await avatarStore.DeleteAsync(player.Avatar.StorageKey, ct);

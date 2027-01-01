@@ -14,14 +14,14 @@
     {
         <button type="button" class="nn-camera__toggle nn-camera__toggle--on" aria-pressed="true"
                 @onclick="StopAsync" disabled="@_starting" data-nn-camera>
-            @(_starting ? "Camera…" : "Camera on")
+            @(_starting ? "Starting…" : "Streaming")
         </button>
     }
     else
     {
         <button type="button" class="nn-camera__toggle" aria-pressed="false" @onclick="StartAsync"
-                title="Show friends sweating this game your camera" data-nn-camera>
-            Camera
+                title="Stream your camera to the rail, with the camera you used last time" data-nn-camera>
+            Stream to the rail
         </button>
     }
     <span class="nn-camera__preview" hidden="@(!_on && !_starting && _message is null)">
@@ -58,6 +58,7 @@
     private bool _starting, _on;
     private string? _connection;
     private string? _message;
+    private string? _notice;
     private bool _friendsCanSweat = true;
     private int _playing = 1;
     private Guid? _startId;
@@ -69,6 +70,7 @@
     {
         _starting = true;
         _message = null;
+        _notice = null;
         _connection = null;
         try
         {
@@ -91,6 +93,7 @@
             _playing = started.Value.Playing;
             _on = true;
             _cameras = await _js.InvokeAsync<List<CameraChoice>>("cameras");
+            if (offer.FellBack) _notice = "Your usual camera isn't connected, so this is the default one.";
         }
         catch (JSException e)
         {
@@ -119,6 +122,7 @@
     private async Task UseAsync(ChangeEventArgs e)
     {
         if (_js is null || e.Value is not string id) return;
+        _notice = null;
         try { await _js.InvokeVoidAsync("use", id); }
         catch (JSException) { _message = "That camera didn't start."; }
         _cameras = await _js.InvokeAsync<List<CameraChoice>>("cameras");
@@ -138,12 +142,12 @@
     });
 
     private string Status() =>
-        _message ?? (_starting ? "Starting the camera…"
+        _message ?? _notice ?? (_starting ? "Starting the camera…"
             : !_friendsCanSweat && _playing == 1 ? "Your sweat switch is off, so nobody can see this. Turn it on in the menu."
             : !_friendsCanSweat ? "Your sweat switch is off: your friends can't see this, but friends of the others playing can."
             : _connection switch
             {
-                "connected" => "Live to friends sweating this game",
+                "connected" => "Live on the rail",
                 "failed" or "disconnected" => "Connection lost. Stop the camera and start it again.",
                 _ => "Connecting…",
             });
@@ -163,5 +167,5 @@
         _self?.Dispose();
     }
 
-    private sealed record Offer(string Sdp, string Mid);
+    private sealed record Offer(string Sdp, string Mid, bool FellBack);
 }

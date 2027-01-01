@@ -1,0 +1,37 @@
+@* For the players in the box: The Rail, read when they choose (owner, 2027-01-01). A button with a quiet count of new
+   messages; the panel opens over the rack only when tapped, and never by itself. No sound, no pop-up. *@
+<button type="button" class="@(_open ? "nn-railpanel__button nn-railpanel__button--open" : "nn-railpanel__button")"
+        aria-expanded="@(_open ? "true" : "false")" @onclick="Toggle" data-nn-rail-panel>
+    The Rail@(New > 0 && !_open ? $" · {New} new" : "")
+</button>
+<div class="nn-railpanel" hidden="@(!_open)">
+    <div class="nn-railpanel__top">
+        <h2>The Rail</h2>
+        <button type="button" class="nn-railpanel__close" @onclick="Toggle" aria-label="Close The Rail">&times;</button>
+    </div>
+    <RailChat Table="Table" ViewerId="PlayerId" ShowTitle="false" Counted="OnCounted" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RailRef Table { get; set; }
+    [Parameter, EditorRequired] public Guid PlayerId { get; set; }
+
+    private bool _open;
+    private int _count;
+    private int? _seen;
+
+    private int New => _count - (_seen ?? _count);
+
+    private void OnCounted(int count)
+    {
+        _count = count;
+        _seen ??= count;              // what was there when the screen opened isn't new
+        if (_open) _seen = count;
+    }
+
+    private void Toggle()
+    {
+        _open = !_open;
+        _seen = _count;
+    }
+}

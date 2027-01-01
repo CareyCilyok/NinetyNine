@@ -39,7 +39,7 @@ public class SweatServiceTests
             NullLogger<FriendService>.Instance);
         var sessions = new PlaySessionRepository(_ctx, NullLogger<PlaySessionRepository>.Instance);
         var racks = new RackRepository(_ctx, NullLogger<RackRepository>.Instance);
-        _service = new SweatService(_games, _matches, players, sessions, racks, friends);
+        _service = new SweatService(_games, _matches, players, sessions, racks, friends, new RailRepository(_ctx));
         _races = new PlaySessionService(sessions, racks, friends, NullLogger<PlaySessionService>.Instance);
     }
 

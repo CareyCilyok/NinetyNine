@@ -51,6 +51,8 @@ public interface INinetyNineDbContext
 
     /// <summary>Messages on community boards.</summary>
     IMongoCollection<CommunityMessage> CommunityMessages { get; }
+    IMongoCollection<RailMessage> RailMessages { get; }
+    IMongoCollection<RailPass> RailPasses { get; }
 
     /// <summary>Feedback items players have flagged (collection <c>feedback_items</c>).</summary>
     IMongoCollection<FeedbackItem> FeedbackItems { get; }

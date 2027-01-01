@@ -60,6 +60,9 @@ public sealed record SweatRace(SessionView View, IReadOnlyDictionary<Guid, strin
 /// not be sweated looks the same as one that does not exist.
 /// </para>
 /// </summary>
+/// <summary>Who is playing at a table, whoever is asking: for somebody not on its rail yet to ask to join.</summary>
+public sealed record TableSeats(Guid TableId, IReadOnlyList<Guid> PlayerIds, bool IsLive);
+
 public interface ISweatService
 {
     /// <summary>How long after the last finished frame a game still counts as being played.</summary>
@@ -79,4 +82,11 @@ public interface ISweatService
 
     /// <summary>Lets friends sweat a player's games, or stops them.</summary>
     Task SetFriendsCanSweatAsync(Guid playerId, bool allowed, CancellationToken ct = default);
+
+    /// <summary>
+    /// The rail id and players of a 99 game (any game of a match) or a set, with no viewer check: it says only who is
+    /// playing and whether it is still on the table, which "ask to join the rail" needs. Null for a missing or
+    /// abandoned one.
+    /// </summary>
+    Task<TableSeats?> SeatsAsync(Guid gameOrSessionId, bool isSet, CancellationToken ct = default);
 }

@@ -89,6 +89,12 @@ public sealed class NinetyNineDbContext : INinetyNineDbContext
     public IMongoCollection<CommunityMessage> CommunityMessages =>
         _database.GetCollection<CommunityMessage>("community_messages");
 
+    public IMongoCollection<RailMessage> RailMessages =>
+        _database.GetCollection<RailMessage>("rail_messages");
+
+    public IMongoCollection<RailPass> RailPasses =>
+        _database.GetCollection<RailPass>("rail_passes");
+
     public IMongoCollection<FeedbackItem> FeedbackItems =>
         _database.GetCollection<FeedbackItem>("feedback_items");
 

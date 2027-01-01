@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<IPlaySessionRepository, PlaySessionRepository>();
         services.AddScoped<IDrillSessionRepository, DrillSessionRepository>();
         services.AddScoped<ICommunityMessageRepository, CommunityMessageRepository>();
+        services.AddScoped<IRailRepository, RailRepository>();
 
         return services;
     }

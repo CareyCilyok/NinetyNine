@@ -1,0 +1,103 @@
+.nn-railchat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 0;
+    height: 100%;
+}
+
+.nn-railchat__title {
+    font-size: 1.25rem;
+    margin: 0;
+}
+
+.nn-railchat__dim {
+    color: var(--nn-text-secondary);
+    font-size: var(--nn-text-sm);
+}
+
+.nn-railchat__small {
+    margin: 0;
+    font-size: 0.75rem;
+}
+
+.nn-railchat__guests {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    align-items: center;
+}
+
+.nn-railchat__guest {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: var(--nn-text-sm);
+}
+
+/* Newest at the bottom, and the list stays scrolled there as messages arrive. */
+.nn-railchat__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 8rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.nn-railchat__list > :first-child {
+    margin-top: auto;
+}
+
+.nn-railchat__empty {
+    color: var(--nn-text-secondary);
+    font-size: var(--nn-text-sm);
+}
+
+.nn-railchat__msg {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+}
+
+.nn-railchat__body {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.nn-railchat__who {
+    display: flex;
+    gap: 0.4rem;
+    align-items: baseline;
+    font-size: var(--nn-text-sm);
+}
+
+.nn-railchat__text {
+    margin: 0.1rem 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.nn-railchat__delete,
+.nn-railchat__remove {
+    margin-left: auto;
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--nn-text-secondary);
+    font-size: 0.75rem;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.nn-railchat__remove {
+    margin-left: 0.25rem;
+}
+
+.nn-railchat__say {
+    display: flex;
+    gap: 0.5rem;
+}

@@ -1462,6 +1462,10 @@ async function raceSweatChecks(shooter) {
   check("sweat a race: it appears on a friend's home page by itself",
         await friend.waitFor(() => friend.eval(`!!document.querySelector('a[href="sweat/set/${id}"]')`), 12000));
   await friend.eval(`document.querySelector('a[href="sweat/set/${id}"]').click()`);
+  // A phone opens on The Rail; the score is the other tab.
+  await friend.waitFor(() => friend.eval(`!!document.querySelector('.nn-therail__tabs')`), 10000);
+  await friend.eval(`[...document.querySelectorAll('.nn-therail__tabs button')].find(b => /Score/.test(b.textContent))?.click()`);
+  await sleep(300);
   check("sweat a race: the rail sees who is up", await sees(/to break/));
   check("sweat a race: the shooter sees 1 on the rail",
         await shooter.waitFor(() => shooter.eval(`/1 on the rail/.test(document.querySelector('.nn-play__top').innerText)`), 8000));
@@ -1902,7 +1906,7 @@ async function sweatChecks(shooter) {
           await shooter.eval(`getComputedStyle(document.querySelector('[data-nn-camera]')).display !== 'none'`));
     await shooter.eval(`document.querySelector('[data-nn-camera]').click()`);
     check("camera: the shooter's camera goes live",
-          await shooter.waitFor(async () => /Live to friends/.test(await status()), 20000), await status());
+          await shooter.waitFor(async () => /Live on the rail/.test(await status()), 20000), await status());
     check("camera: a friend sweating sees it without a reload", await friend.waitFor(playing, 20000), await body(friend));
     const onVideo = () => friend.eval(`!!document.querySelector('.nn-camera-watch__score .nn-footer')`);
     check("camera: the score is laid over the video, see-through",
@@ -1920,6 +1924,24 @@ async function sweatChecks(shooter) {
   } else {
     console.log("  (camera: this site has no video keys; camera checks skipped)");
   }
+
+  // The Rail: the rail types, the player sees a quiet count and reads it when they choose.
+  await friend.eval(`(() => { const i = document.querySelector('.nn-railchat__say input');
+    i.value = 'nice out'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(400);
+  await friend.eval(`document.querySelector('.nn-railchat__say button').click()`);
+  check("rail: a friend on the rail says something", await sees(friend, /nice out/), await body(friend));
+  const panel = () => shooter.eval(`document.querySelector('[data-nn-rail-panel]')?.textContent ?? ''`);
+  check("rail: the player sees a quiet count, nothing pops up",
+        await shooter.waitFor(async () => /1 new/.test(await panel()), 8000)
+        && await shooter.eval(`document.querySelector('.nn-railpanel').hidden`), await panel());
+  await shooter.eval(`document.querySelector('[data-nn-rail-panel]').click()`);
+  check("rail: and reads it when they open The Rail",
+        await shooter.waitFor(() => shooter.eval(`/nice out/.test(document.querySelector('.nn-railpanel')?.innerText ?? '')`), 5000));
+  check("rail: the player can't type, they answer by voice",
+        await shooter.eval(`!document.querySelector('.nn-railpanel .nn-railchat__say')`));
+  await shooter.eval(`document.querySelector('[data-nn-rail-panel]').click()`);
+  await sleep(300);
 
   // Entering a frame stays private until it is finished.
   await sleep(1200);
@@ -1944,6 +1966,16 @@ async function sweatChecks(shooter) {
   await stranger.goto(`${BASE}/mock/signin-as?displayName=rookie_brad&returnUrl=/sweat/${gameId}`);
   check("sweat: someone who is not a friend cannot watch", await sees(stranger, /Not on the table/));
 
+  // ...but can ask to join, and a player lets them in from the request in their notifications.
+  await stranger.eval(`[...document.querySelectorAll('button')].find(b => /Ask to join the rail/.test(b.textContent))?.click()`);
+  check("rail: somebody who is nobody's friend can ask to join", await sees(stranger, /Asked/), await body(stranger));
+  const answerer = await secondBrowser();
+  await answerer.goto(`${BASE}/mock/signin-as?displayName=${PLAYER}&returnUrl=/rail/requests`);
+  check("rail: the player sees who is asking", await sees(answerer, /rookie_brad/), await body(answerer));
+  await sleep(1200);
+  await answerer.eval(`[...document.querySelectorAll('button')].find(b => /Let in/.test(b.textContent)).click()`);
+  check("rail: let in, they're on the rail without a reload", await sees(stranger, /Shooting frame/, 12000), await body(stranger));
+
   // The shooter switches it off mid-game.
   const menu = async (pattern) => {
     await shooter.eval(`document.querySelector('.nn-play__more').open = true`);
@@ -1953,8 +1985,10 @@ async function sweatChecks(shooter) {
   };
   await menu(/sweat my games: on/);
   check("sweat: switching it off takes the game off the table", await sees(friend, /Game ended/));
-  check("sweat: and nobody is left on the rail",
-        await shooter.waitFor(() => shooter.eval(`!/on the rail/.test(document.querySelector('.nn-play__top').innerText)`), 8000));
+  const onRail = () => shooter.eval(`document.querySelector('.nn-play__top .nn-rail-count')?.getAttribute('title') ?? ''`);
+  check("sweat: and the friend is off the rail, while the one let in stays",
+        await shooter.waitFor(async () => { const t = await onRail(); return !t.includes(FRIEND) && t.includes('rookie_brad'); }, 8000),
+        await onRail());
   await menu(/sweat my games: off/);
 
   await menu(/Abandon/);

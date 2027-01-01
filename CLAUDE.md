@@ -454,8 +454,7 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 - `ISweatService` decides who may watch (owner, 2027-01-01): a friend of anybody playing, who then sees the whole game
   with everyone in it named. `Player.FriendsCanSweat` covers that player's own friends only: off, their friends can't
   come in through them, but friends of the others still can. Blocks don't enter into it. Anything else is
-  `NotOnTheTable`, the same as a missing game. Somebody who is nobody's friend will be able to ask to join (The Rail,
-  being designed).
+  `NotOnTheTable`, the same as a missing game. Somebody who is nobody's friend asks to join instead (The Rail, below).
   `Games/Details` sends an unfinished game there too, so its address is not a way round.
 - **Only finished frames reach the rail.** Never show what is being entered, and never announce a
   correction or an abandoned score.
@@ -467,8 +466,26 @@ list is **On the table**, the people watching are **on the rail**. Never "specta
 - A game with no finished frame for three hours (`ISweatService.LiveFor`) is off the table.
 - The people playing are **in the box**, not on the rail; the rail is the people sweating (owner, 2027-01-01). The players and
   everyone on the rail see who is on it, by name and picture (`RailCount`). Anything for a player during play goes to their notifications, if anywhere,
-  never a pop-up over the scoring screen. A chat for the rail, called **The Rail**, is planned; its design decides how
-  the players take part. (The earlier line "the shooter sees 2 on the rail and nothing else" was never the owner's.)
+  never a pop-up over the scoring screen. **The Rail** (below) is where the rail talks. (The earlier line "the shooter sees 2 on the rail and nothing else" was never the owner's.)
+
+### The Rail (`/sweat/...`, `IRailService`)
+
+**Sweat takes you to The Rail**: the live score, the camera and the talk on one page (`Shared/TheRailLayout`; design and
+mockup in `docs/design/the-rail/`, the owner's answers 2027-01-01).
+
+- **The rail types; the players in the box answer by voice** (push to talk, with the camera). `IRailService.SayAsync`
+  refuses a player. Players read The Rail in a panel on the scoring screens (`Shared/RailPanel`) that opens only when
+  tapped: a quiet count on its button, never a pop-up, no notification for a message.
+- Messages are plain text (`FeedbackService.Clean`), 20 an hour, deletable by the author or any player, hidden both ways
+  between two people who have blocked each other, and kept 27 hours (`RailMessage.KeptFor`, a TTL index) at most. They
+  are talk, not part of the game's record. Collection `rail_messages`.
+- **Asking to join** (`rail_passes`): somebody who is nobody's friend at a live table asks from the sweat page. The players
+  get a notification linking `/rail/requests`; any one lets them in, for this game or set only, or says no. Either is
+  final. A `RailPass` with `Allowed` passes the sweat rules (`SweatService.MaySweatAsync`), so the camera and everything
+  else follow. A player can remove somebody let in; a friend stays. Somebody blocked either way can't ask.
+- `Web/Services/RailTalkService` announces on the `Rail` (`Rail.Said` for messages, `Announce` for passes); a new way
+  to change The Rail goes through `IRailService` and needs nothing extra.
+- Account deletion removes what they said and their passes.
 
 ### Score footer for streaming (`/overlay/{token}`, `/settings/stream`)
 
@@ -815,7 +832,8 @@ Last tag is **v1.0.0**. Everything below has shipped. Deferred work — includin
 **Collections** — `players`, `venues`, `games`, `matches`, `friendships`, `friend_requests`,
 `communities`, `community_members`, `community_invitations`, `community_join_requests`,
 `ownership_transfers`, `notifications`, `player_blocks`, `polls`, `votes`, `feedback_items`,
-`feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions`, `drill_sessions`, `community_messages`, and the GridFS bucket `feedback_files`.
+`feedback_notes`, `feedback_diagnostics`, `counters`, `racks`, `play_sessions`, `drill_sessions`, `community_messages`,
+`rail_messages`, `rail_passes`, and the GridFS bucket `feedback_files`.
 
 **Seed modes** — `Development` (full mock dataset; local and the Docker stack), `Beta` (public
 venues plus any accounts named in `IDataSeeder.BetaTesterDisplayNames`, none now, and no

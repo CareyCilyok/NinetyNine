@@ -1,0 +1,57 @@
+.nn-railpanel__button {
+    border: 1px solid var(--nn-border, #3a4048);
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.35rem 0.7rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.nn-railpanel__button--open {
+    border-color: var(--nn-accent, #1fa37a);
+}
+
+/* Over the rack, on the right, only while open. Nothing on the scoring screen moves. */
+.nn-railpanel {
+    position: fixed;
+    top: 4.5rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 40;
+    width: min(24rem, calc(100vw - 1.5rem));
+    display: flex;
+    flex-direction: column;
+    padding: 0.8rem;
+    border: 1px solid var(--nn-accent, #1fa37a);
+    border-radius: 0.6rem;
+    background: var(--nn-bg, #15181c);
+    box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.5);
+}
+
+.nn-railpanel[hidden] {
+    display: none;
+}
+
+.nn-railpanel__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.nn-railpanel__top h2 {
+    font-size: 1.15rem;
+    margin: 0;
+}
+
+.nn-railpanel__close {
+    border: none;
+    background: none;
+    color: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}

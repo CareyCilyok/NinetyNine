@@ -10,7 +10,8 @@ public sealed class SweatService(
     IPlayerRepository players,
     IPlaySessionRepository sessions,
     IRackRepository racks,
-    IFriendService friends) : ISweatService
+    IFriendService friends,
+    IRailRepository rail) : ISweatService
 {
     public async Task<IReadOnlyList<SweatView>> OnTheTableAsync(Guid viewerId, CancellationToken ct = default)
     {
@@ -58,7 +59,8 @@ public sealed class SweatService(
             if (all.FirstOrDefault(g => g.PlayerId == playerId) is not { } card || player is null) continue;
             cards.Add(new SweatCard(playerId, player.DisplayName, card));
         }
-        if (cards.Count == 0 || !await MaySweatAsync(viewerId, order, ct)) return NotOnTheTable();
+        if (cards.Count == 0 || !await MaySweatAsync(viewerId, order, together ? match!.MatchId : gameId, ct))
+            return NotOnTheTable();
 
         Guid? shooter = null;
         if (together && match!.Status == MatchStatus.InProgress)
@@ -115,7 +117,7 @@ public sealed class SweatService(
             if (await players.GetByIdAsync(playerId, ct) is not { } player) continue;
             names[playerId] = player.DisplayName;
         }
-        if (!await MaySweatAsync(viewerId, playing, ct)) return gone;
+        if (!await MaySweatAsync(viewerId, playing, sessionId, ct)) return gone;
 
         return ServiceResult<SweatRace>.Ok(new SweatRace(
             PlaySessionService.View(session, await racks.GetBySessionAsync(sessionId, ct)), names));
@@ -128,14 +130,41 @@ public sealed class SweatService(
         await players.UpdateAsync(player, ct);
     }
 
+    public async Task<TableSeats?> SeatsAsync(Guid gameOrSessionId, bool isSet, CancellationToken ct = default)
+    {
+        var since = DateTime.UtcNow - ISweatService.LiveFor;
+        if (isSet)
+        {
+            if (await sessions.GetByIdAsync(gameOrSessionId, ct) is not { } session || session.Status == SessionStatus.Abandoned)
+                return null;
+            var racksPlayed = await racks.GetBySessionAsync(gameOrSessionId, ct);
+            var last = racksPlayed.SelectMany(r => r.Events).Select(e => e.At).Append(session.StartedAt).Max();
+            return new TableSeats(session.SessionId, [.. session.PlayerIds],
+                session.Status == SessionStatus.InProgress && last >= since);
+        }
+
+        if (await games.GetByIdAsync(gameOrSessionId, ct) is not { } game) return null;
+        var match = (await matches.GetByGameIdsAsync([gameOrSessionId], ct)).FirstOrDefault();
+        if (match?.Status == MatchStatus.Abandoned) return null;
+        if (match is { Rotation: MatchRotation.Concurrent })
+        {
+            var all = (await Task.WhenAll(match.GameIds.Select(id => games.GetByIdAsync(id, ct)))).OfType<Game>().ToList();
+            return new TableSeats(match.MatchId, match.PlayerIds,
+                match.Status == MatchStatus.InProgress && all.Any(g => LastActivity(g) >= since));
+        }
+        return new TableSeats(game.GameId, [game.PlayerId], game.IsInProgress && LastActivity(game) >= since);
+    }
+
     /// <summary>
     /// A friend of anybody playing may sweat the whole game, everyone in it named (owner, 2027-01-01). A player's
     /// "friends can sweat" switch covers that player's own friends only: off, their friends can't come in through
-    /// them, but friends of the others still can. Blocks don't enter into it.
+    /// them, but friends of the others still can. Blocks don't enter into it. Somebody who is nobody's friend gets in
+    /// only when a player lets them in (a <see cref="RailPass"/> for this table).
     /// </summary>
-    private async Task<bool> MaySweatAsync(Guid viewerId, IReadOnlyList<Guid> playing, CancellationToken ct)
+    private async Task<bool> MaySweatAsync(Guid viewerId, IReadOnlyList<Guid> playing, Guid tableId, CancellationToken ct)
     {
         if (playing.Contains(viewerId)) return true;
+        if (await rail.GetPassAsync(tableId, viewerId, ct) is { Status: RailPassStatus.Allowed }) return true;
         foreach (var playerId in playing)
         {
             if (await players.GetByIdAsync(playerId, ct) is { FriendsCanSweat: true }

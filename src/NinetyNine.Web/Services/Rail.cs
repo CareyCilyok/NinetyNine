@@ -22,6 +22,11 @@ public sealed class Rail
 
     public void Announce(params IReadOnlyCollection<Guid> playerIds) => Raise(ScoreChanged, playerIds);
 
+    /// <summary>Something was said, or taken back, on The Rail of this table.</summary>
+    public event Action<Guid>? Talk;
+
+    public void Said(Guid tableId) => Raise(Talk, tableId);
+
     /// <summary>Puts a viewer on the rail until the result is disposed.</summary>
     public IDisposable Join(Guid tableId, Guid viewerId)
     {
@@ -215,5 +220,54 @@ public sealed class RailPlaySessionService(IPlaySessionService inner, Rail rail)
         var result = await end();
         if (result.Success && playing is not null) rail.Announce(playing);
         return result;
+    }
+}
+
+/// <summary>
+/// Tells the <see cref="Rail"/> about The Rail: a message said or deleted, and somebody let in or removed, whose page
+/// then looks again (and whose camera the camera service checks again).
+/// </summary>
+public sealed class RailTalkService(IRailService inner, IRailRepository passes, Rail rail) : IRailService
+{
+    public Task<ServiceResult<RailView>> GetAsync(Guid viewerId, RailRef table, CancellationToken ct = default) =>
+        inner.GetAsync(viewerId, table, ct);
+
+    public async Task<ServiceResult<RailMessage>> SayAsync(Guid authorId, RailRef table, string? body, CancellationToken ct = default)
+    {
+        var said = await inner.SayAsync(authorId, table, body, ct);
+        if (said.Value is { } message) rail.Said(message.TableId);
+        return said;
+    }
+
+    public async Task<ServiceResult> DeleteAsync(Guid callerId, RailRef table, Guid messageId, CancellationToken ct = default)
+    {
+        var message = await passes.GetMessageAsync(messageId, ct);
+        var deleted = await inner.DeleteAsync(callerId, table, messageId, ct);
+        if (deleted.Success && message is not null) rail.Said(message.TableId);
+        return deleted;
+    }
+
+    public Task<ServiceResult> AskAsync(Guid requesterId, RailRef table, CancellationToken ct = default) =>
+        inner.AskAsync(requesterId, table, ct);
+
+    public Task<bool> HasAskedAsync(Guid requesterId, RailRef table, CancellationToken ct = default) =>
+        inner.HasAskedAsync(requesterId, table, ct);
+
+    public Task<IReadOnlyList<RailAsk>> WaitingAsync(Guid playerId, CancellationToken ct = default) =>
+        inner.WaitingAsync(playerId, ct);
+
+    public async Task<ServiceResult> AnswerAsync(Guid playerId, Guid passId, bool letIn, CancellationToken ct = default)
+    {
+        var answered = await inner.AnswerAsync(playerId, passId, letIn, ct);
+        if (answered.Success && await passes.GetPassAsync(passId, ct) is { } pass)
+            rail.Announce([.. pass.PlayerIds, pass.RequesterId]);
+        return answered;
+    }
+
+    public async Task<ServiceResult> RemoveAsync(Guid playerId, RailRef table, Guid guestId, CancellationToken ct = default)
+    {
+        var removed = await inner.RemoveAsync(playerId, table, guestId, ct);
+        if (removed.Success) rail.Announce(playerId, guestId);
+        return removed;
     }
 }
